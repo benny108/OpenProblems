@@ -1,5 +1,7 @@
 # CS-H-CI-0089 · A matching joint lower bound in a balanced binary submodel
 
+[Joint rates for the wider paired-text model proposed in PR 1441](Rates.md) · [Lean proof of the annotation-only floor](Floor.lean)
+
 Bin Huang (@benny108). AI-assisted by OpenAI Codex (derivation, Lean code and checks). Research note for [C11](https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0089.json), [attempt #1438](https://github.com/BoundlessResearch/OpenProblems/issues/1438). The catalogue and its §18.2 proposal are credited to Boundless Research under the [repository licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE). For the broader texts-as-treatments setting see [Causal Inference with Generative Artificial Intelligence](https://arxiv.org/abs/2410.00903).
 
 ## Observation model and estimand
