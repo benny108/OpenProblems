@@ -13,3 +13,9 @@ Leave the largest class untouched. The remaining disagreement count determines i
 SharedAudit.sharp proves the interior result for arbitrary lists of integer vectors. Feasible enumerates possible residual sums. can permits early stopping and arbitrary next queries with all feasible replies. Previously audited contributions are known translations. The design interpretation and numerical example are external to Lean. Checked with Lean 4.36.0 and tools/br_github.py check.
 
 This addresses scoring disagreement under a shared key. It does not identify internal knowledge, reasoning or corpus priors, or resolve the empirical conflict between studies.
+
+## What if the disagreement count is uncertain?
+
+SharedAudit.adjacent allows an arbitrary set P of possible counts. If it contains k and k+1 for some 0 ≤ k < n and all placements are allowed, the exact worst-case budget becomes the number of nonzero change vectors. This includes every non-singleton integer interval. In particular, when all four rows above are requested, every vector is nonzero because the rows are orthogonal and d has entries ±1. The 6, 3, 1 example now requires all ten audits when either two or three errors are possible.
+
+For any remaining nonzero vector, place k disagreements among the other items. Toggling that one label gives another admissible world with a different answer. After a query, an adversary can retain two adjacent feasible residual counts whenever at least one item remains. Answer “correct” if both counts still fit, otherwise answer “incorrect” and subtract one from each. This gives the lower bound. Reading all nonzero items attains it. The conclusion concerns exact worst-case recovery, without a distributional assumption or an allowance for approximate answers.
