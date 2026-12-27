@@ -81,3 +81,11 @@ The verification uses List.finRange, filtered lengths and ordered-field sums. Th
 Theorem oracleTest assumes the output on this instance encodes a maximizing bijection. A Boolean decider for the function's bit language suffices to recover this ranking and apply the block test. All bit queries are fixed before any answers arrive. For m=3n and r=2n, queryBounds limits the number of queries to the encoded matrix length and each query to three times that length. No length-language queries are needed. The final examples check two orders of the six edges of K4 and the 102-bit matrix encoding. A failed block test on an arbitrary order does not rule out colourability. Optimality is essential.
 
 This is a verified bound on query sizes and count. Formal polynomial running time for the surrounding machine and the exact Mathlib score interface remain open here.
+
+### Deterministic bit machines
+
+[Machine.lean](Machine.lean) imports the [repository machine model at 563ea0d](https://github.com/BoundlessResearch/OpenProblems/blob/563ea0d9cceef532a9058246be227e4aeea430ed/Boundless/Problems/Reserve/MachineModel.lean). Compile that module first with Lean 4.36.0 and make its compiled module available on LEAN_PATH. The remainder includes the preceding proofs.
+
+Slots.Graph.Machine.fpBatch extracts a single deterministic bit machine from FP f. On each valid instance where f encodes an optimal ranking, the batch test decides three-edge-colourability. A query of length d is run with its prescribed fuel c(d+1)^k. This detail matters because a negative result can arise from fuel exhaustion. Increasing that query's fuel could change the answer.
+
+Slots.Graph.Machine.steps counts the actual table lookups, including explicit halting instructions. For an encoded input of N bits there are at most N calls on strings of length at most 3N. The sum of the lookup counts is at most c·3^k·(N+1)^(k+1). The proof checks the returned bits against MachineModel.run. Preparing queries, resetting tapes and processing the answers still need a single-machine implementation and time bound. The Mathlib translation of the score remains separate.
