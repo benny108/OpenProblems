@@ -175,3 +175,13 @@ Slots.Graph.Machine.sharedBatch passes the actual returned tape to the next quer
     (15N + 4)N + 8 polyBound(c 3^k, k+1, N).
 
 The charge uses f+1+2 length(z) for staging, one unit per table lookup and one per cleanup move. Query generation, counters, output storage and checking are external to this charge. The controller is still Lean recursion over lists and natural numbers. This is not yet a single compiled transition table or a resolution of FP.
+
+### Clock and head tracking by tape markers
+
+[Control.lean](Control.lean) replaces numerical branching inside the simulation and reset with a finite set of modes and four auxiliary tape heads. Each tick reads the current cells and moves each participating head by at most one position. One marker limits the number of simulated transitions. Another tracks displacement by moving opposite the data head. The remaining two mark sweep lengths. Reaching the timer marker returns false, as in the reference fuel convention.
+
+Slots.Graph.Machine.fixedRun proves that after 5 length(z) + 9f + 8 ticks, the data tape is restored and the terminal mode contains the reference answer. Terminal modes remain unchanged under additional ticks. Slots.Graph.Machine.controlledBatch proves agreement with the batch checker and bounds total ticks by
+
+    (15N + 8)N + 9 polyBound(c 3^k, k+1, N).
+
+The data tape passes between queries. Auxiliary markers and the staged query are prepared separately for each run. Their preparation, the outer batch loop, output storage and single-tape compilation remain outside the tick count. This is a multitape simulation result.
