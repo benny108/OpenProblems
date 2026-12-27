@@ -2,6 +2,17 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Stopping and exact output
+
+[Stop.lean](Stop.lean) includes the forest proof below and verifies four additional facts for the catalogue scheduler on transitive inputs. The definitions through step match the catalogue after the same notation expansions. All indices are zero-based.
+
+* **threshold** proves that for m ≤ n the stopping test succeeds exactly when at least m vertices are resolved. If a resolved vertex y comes after x in key order, y cannot strictly precede x in reachability because strict precedence increases in-reach. So x reaches y. The forest property then makes x comparable with every vertex. Hence all resolved items form a prefix.
+* **outputCorrect** proves that at every stopping round the element in each position i of the returned prefix has hidden rank i. A resolved item has smaller hidden rank than every item after it. By induction, earlier positions already realize all smaller indices. Bijectivity supplies the item of rank i, which cannot occur later or earlier.
+* **persistent** proves that the resolved count never decreases. Every old comparison persists.
+* **lastBatch** proves that when at most k items remain unresolved, a single further step suffices for every requested prefix. Every pair either includes an already resolved item or occurs together in that final query.
+
+These are correctness and final-round results. A uniform bound on the number of earlier rounds remains open.
+
 ## Forest invariant for the actual selection rule
 
 [Forest.lean](Forest.lean) checks the structural premise used below. Its standalone definitions from TransitiveTournament through step match the [catalogue source](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json) after expanding bijectivity and spelling ℕ as Nat. The file uses its own namespace and imports Init. It does not import the curated target or assert the whole conjecture.
