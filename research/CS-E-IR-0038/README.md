@@ -225,3 +225,13 @@ The unary time budget starts with c marks and performs k passes, copying the pre
     (30N + 19)N + 13 polyBound(c 3^k, k+1, N).
 
 These are list algorithms. The charge counts emitted source bits and carry touches, without pricing intermediate copies or physical head travel. A complete single-tape compilation and the FP question remain open.
+
+### Intermediate unary copies and head travel
+
+[Copy.lean](Copy.lean) implements a unary expansion pass with the repository tape moves. Each copy advances the source and destination heads, then rewinds the source across a blank delimiter. A final rewind positions the destination at its first mark. For a source of m marks and r repetitions, expandSpec counts 4mr + 2r + 2 head moves, including the empty source case.
+
+Slots.Graph.Machine.Fuel.exactWord proves that after k passes the tape stores exactly the unary word expected by the loader. Fuel.total adds the intermediate head travel to the previous batch charges. With P = polyBound(c 3^k, k+1, N), the resulting bound is
+
+    (30N + 19)N + 13P + k(4P + (6N + 4)N).
+
+The expansion starts from a fixed c-mark word and uses a blank destination for each pass. The count covers head moves, not loop bookkeeping or allocating and recycling these destinations. The agreement theorem connects the tape representation to the list algorithm. Single-tape compilation and the original FP question remain open.
