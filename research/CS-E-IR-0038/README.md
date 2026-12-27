@@ -294,3 +294,6 @@ Scratch.lean extends Cost.lean. Index.duplicateSpec restores both copies of the 
 
 ### Optimizer workspace
 Space.lean extends Scratch.lean. Index.prepareSpec restores the input and allocates the optimizer data tape from an empty tape by scanning a triple input copy and the unary fuel schedule. Index.fpProvisioned includes the preparation schedule from Index.spaceCost. With p = polyBound c k (3N), this adds 18N+14+3p+k(3p+12N+6) scheduled ticks. Lengths and fuel limits are supplied. Outer control and single-tape compilation remain open.
+
+### Input scan
+Header.lean extends Space.lean. Index.readInputSpec derives the bit length N and the graph parameter n from the initial input tape with six parsing states and two natural-number counters. It restores a working copy of the input. Index.fpMeasured adds 3N+3 scheduled scan, copy and rewind ticks, with counter operations treated at the driver level. The final checker still takes the vertex list separately. Encoding the counters and outer control on a single tape remains open.
