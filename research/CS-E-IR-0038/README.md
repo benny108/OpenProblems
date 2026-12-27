@@ -37,3 +37,11 @@ The smallest distinct gain gap is 1/4. The mean value theorem on the discount fu
 Slots.lean proves the relaxed upper bound and its equality condition for rational discounts at α=1/2 with gains scaled to 4,2,1. Choose rational cutoffs u>v strictly separating the three weight blocks. Charge prices 2u+v, v, 0 for the three levels. In each slot its ideal level uniquely maximizes weighted gain minus price. The actual and ideal lists have the same total price by permutation. Summing proves the certificate. The Lean 4.36.0 repository CLI check passed for Slots.optimal with propext, Classical.choice and Quot.sound.
 
 The exchange proof above covers real logarithmic discounts directly. The graph reduction, real-valued inequalities and complexity consequences are paper proofs. This file does not prove the catalogue's positive FP statement or its unconditional negation.
+
+### Incidence-level verification
+
+[Graph.lean](Graph.lean) is self-contained and includes the slot lemma. Its theorem Slots.Graph.certificate takes a ranked cubic incidence list. Each vertex records its three incident edge positions in strictly increasing order. The concatenated incidences must be a permutation of two copies of all positions from 0 to 3n−1. These are the conditions imposed by ranking the edges of a loopless cubic graph. Edge colours are computed from positions by the two cut points n and 2n.
+
+The proof derives the gain multiplicities from the incidence list and shows that the sum of the weighted incident gains, scaled by four at α=1/2, is bounded by a graph-independent ceiling. Equality holds exactly when all three incident block colours differ at every vertex. The rational weight function must admit strict separating thresholds between the three blocks. The Lean hypothesis applies even beyond the last edge, where weights may simply be extended by the final weight. No within-block strict ordering is needed.
+
+Run lean Graph.lean with Lean 4.36.0. The repository CLI check passed using propext, Classical.choice and Quot.sound. Construction of the ordered incidences from an arbitrary graph permutation, the converse construction from a colouring, the logarithmic real weights and polynomial-time consequences remain paper arguments.
