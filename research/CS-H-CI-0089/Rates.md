@@ -67,3 +67,7 @@ Set g=G/n and h=H/n. In all contexts use learned features (0,1−g), learned bac
 Hidden.exchange proves invariance under permutation of the remaining positions. Hidden.pad handles early stopping and repeated queries by consuming a fresh position and ignoring its value. Hidden.adaptive uses the permutation identity at each node, allowing the next position to depend on previous replies. Hidden.fixedWorld sums excess squared losses over the estimator seeds before selecting a population, so the hard population is common to all seeds of that estimator.
 
 The Lean 4.36.0 CLI verified Hidden.viaContinuation. Its two unresolved premises are a terminal lower bound for a constant prediction under remaining weights and a nonnegative initial continuation for the desired excess-loss threshold. No unconditional BitClaim is asserted.
+
+### Terminal risk for every transcript (Leaf.lean)
+
+Hidden.terminal computes the remaining weighted loss exactly. Subtract the count outside the unseen list from n times the prediction. The resulting count prediction has Audit.risk under the eligible-position posterior, with total weight (l+r)! times the rising factorial of a+b of order r. This includes zero eligible positions and arbitrary prior values in unseen slots. Hidden.leaf drops the nonnegative squared bias to discharge the first premise of Hidden.viaContinuation. The initial continuation inequality remains open in Lean.
