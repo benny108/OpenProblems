@@ -2,6 +2,19 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Uniform bounds without restricting k to powers of two
+
+[AllWidths.lean](AllWidths.lean) proves two results for the executable transitive scheduler, from the empty edge list. They hold for all integer widths 2≤k≤n and every hidden total order.
+
+* **Growth.allWidths** gives a budget of floor(49n/k) whenever n≤k² and m²k≤n². For example, when n=k² one may request up to floor(k^(3/2)) items.
+* **Growth.powerRegime** gives a constant C for each pair of positive integers c,d. If n≤k^c and m^d k≤n^d, there exists a budget q with qk≤Cn that works simultaneously for every hidden order. The constant depends only on c,d. The proof gives a very large constant for the small-width case.
+
+For the first result, widths below 256 use the visit estimate with m−1≤17(k−1). Otherwise set s=floor(log₂(k)/4) and b=2^s. Then b⁴≤k<(2b)⁴. The growth estimate below applies with a=b, L=12 and T=8(s+1), using mb²≤n and T+1≤7b.
+
+For the general result write w=4d and A=wc. Set s=floor(log₂(k)/w). If s<2A+2 then n is bounded by B=2^(wc(2A+2)), and the finite visit estimate gives a common budget 4B²+1. For larger s, choose b=2^s. Then b^w≤k<(2b)^w, mb⁴≤n, and n<2^(A(s+1))≤b^(2A). Taking a=b, L=2A and T=A(s+1) satisfies both growth inequalities. This yields a budget floor((8A+1)n/k) in the large-width branch.
+
+The file includes the earlier executable derivation. Both new results passed a standalone Lean 4.36.0 check and a second local check importing the normalized catalogue definitions separately. This formally establishes the polynomial regime discussed below. The condition on m excludes full rankings, and the general conjecture remains open here.
+
 ## End-to-end bound beyond one query width
 
 [Reach.lean](Reach.lean) proves **Growth.family** for every integer s≥2, b=2^s, k=b⁴, n=b⁸ and m≤b⁶. Starting with no comparisons, the [catalogue scheduler](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json) stops within **37k** queries for every hidden total order. Since n=k² and m can reach k^(3/2), this verifies the conjectured order for a family with unbounded m/k.
