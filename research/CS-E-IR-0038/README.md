@@ -44,10 +44,18 @@ The exchange proof above covers real logarithmic discounts directly. The graph r
 
 The proof derives the gain multiplicities from the incidence list and shows that the sum of the weighted incident gains, scaled by four at α=1/2, is bounded by a graph-independent ceiling. Equality holds exactly when all three incident block colours differ at every vertex. The rational weight function must admit strict separating thresholds between the three blocks. The Lean hypothesis applies even beyond the last edge, where weights may simply be extended by the final weight. No within-block strict ordering is needed.
 
-Run lean Graph.lean with Lean 4.36.0. The repository CLI check passed using propext, Classical.choice and Quot.sound. Construction of the ordered incidences from an arbitrary graph permutation, the logarithmic real weights and polynomial-time consequences remain paper arguments.
+Run lean Graph.lean with Lean 4.36.0. The repository CLI check passed using propext, Classical.choice and Quot.sound. The real logarithmic weights and polynomial-time consequences remain paper arguments.
 
 ### From an edge colouring to an attaining ranking
 
 [Colour.lean](Colour.lean) includes the preceding incidence proof. Slots.Graph.colouredRanking starts with distinct edge IDs, one triple per vertex in arbitrary order, and an incidence multiset containing every edge twice. A proper colouring assigns the three different colours 0, 1 and 2 at each vertex. Filtering the edge list by colour and concatenating the three lists gives a permutation of the input. Each colour class has n edges because its projection onto the 2n vertices counts every member twice. Mapping each original ID to its index in the concatenated order puts the three incidences of every vertex in successive blocks. The proof checks preservation of every row up to permutation and equality with the ceiling.
 
-Lean 4.36.0 checked this direction for the rational separated-discount model with scaled gains 4, 2, 1. The remaining formal work includes arbitrary rankings, real logarithmic discounts and the computational reduction. This contribution does not decide the catalogue's FP proposition.
+Lean 4.36.0 checked this direction for the rational separated-discount model with scaled gains 4, 2, 1. The arbitrary-ranking direction is proved below. This contribution does not decide the catalogue's FP proposition.
+
+### Arbitrary rankings and the decision test
+
+[Ranking.lean](Ranking.lean) includes both earlier directions. For each vertex, the three edge IDs must be distinct. Slots.Graph.allRanks maps IDs to their positions in an arbitrary permutation and sorts each triple. It proves that all positions appear twice globally and in strictly increasing order locally. Slots.Graph.canonical shows that the sorted triple is independent of the original order of its entries.
+
+Slots.Graph.equivalence proves that the ceiling is attained exactly when a proper three-edge-colouring exists. Slots.Graph.optimizerTest uses only strict decrease of the rational weight sequence and a nonempty input. For **any** maximizing permutation, cut it into three consecutive blocks of n edges each. Accept exactly when every vertex meets every block. This test uses positions alone, so ties between maximizers need no special handling. On a colourable input, one permutation hits the ceiling and hence every maximizer does. Conversely, a passing permutation directly supplies the colouring.
+
+Lean 4.36.0 checks these results in the rational incidence model. Connecting this test to the repository's real logarithmic score, bit encodings and FP predicate remains separate. No unconditional separation of complexity classes is claimed.
