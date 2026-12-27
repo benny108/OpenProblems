@@ -267,3 +267,6 @@ directBatch uses those configurations in every query and proves equality of the 
     (27N + 16)N + 12P + k(3P + (12N + 6)N).
 
 This count includes pass scheduling, loading, simulation, marker return and answer tape operations. It excludes constructing the query list and initial tapes, outer control and arithmetic. The theorem is conditional. It does not construct an FP optimizer or a single-tape decision table.
+
+### Query index tape
+Counter.lean extends Direct.lean. Fuel.Index.increment verifies a three-state binary counter including carry, rewind and acceptance. Fuel.Index.batch recovers the reference query list and bounds total counter transitions by five times the input bit length for the reduction. The bound excludes query copying, outer control and optimizer execution. This remains partial progress.
