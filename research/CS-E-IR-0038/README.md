@@ -120,3 +120,13 @@ Thus deleting the B offending vertices leaves a properly edge-coloured subgraph.
     U − S < d/2 implies every vertex is proper.
 
 Assign the three blocks integer weights 1, 4 and 16. A triple sums to 21 exactly when all three blocks occur. The global sum is 21 times the number of vertices because each block has the same number of slots. Exactly one improper vertex would change this sum. Thus an improper ranking incurs at least two vertex charges. The strict threshold compares the ranking to the relaxed ceiling, which may be unattainable on a negative instance. This certificate does not prove or disprove the general FP statement.
+
+### Explicit gap at the second block boundary
+
+[Discount.lean](Discount.lean) removes the free margin and price parameters from the certificate. For n ≥ 1 and w(j) = log(2)/log(j+2), any improper block colouring incurs
+
+    U − S ≥ (w(2n−1) − w(2n))/4.
+
+Slots.Graph.logGap uses only strict increase on positive integers and the logarithm product identity there. The identity (i+4)(i+2)+1 = (i+3)² gives discrete concavity of the log denominators. Positive reciprocals then have decreasing successive drops. Thus the second boundary jump is no larger than the first. Half that jump is a valid margin at both boundaries, so doubledGap gives the displayed bound after undoing the factor of four.
+
+For the natural logarithm this is at least ln(2)/(4(2n+2) ln²(2n+2)), by integrating ln(2)/(x ln² x) from 2n+1 to 2n+2. This last estimate is a paper deduction. The Lean proof is generic over ordered fields and logarithms satisfying the two laws. Direct Mathlib Real.log instantiation and the full FP question remain open in this development.
