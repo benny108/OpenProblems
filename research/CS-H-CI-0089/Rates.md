@@ -44,12 +44,12 @@ Worst-case risk dominates the prior average and a maximizing world exists on thi
 
 ## Embedding into the exact public panel
 
-Fix distinct strings for every context-arm pair. Outside these strings extend all maps by zero. All labels are zero. Within each family keep texts and learned maps fixed across every bit vector. Denote the bit of context i by u. Both background maps are constant across the two arms of a context.
+Fix distinct strings for every context-arm pair. Values of the maps on other strings may be fixed by the same decoding convention. The public maps never depend on the bits. All labels are zero. Within each family keep texts and learned maps fixed across every bit vector. Denote the bit of context i by u. Both background maps are constant across the two arms of a context.
 
 | Active budget | Learned and true feature pairs | Learned and true backgrounds | Response at (x,y) |
 |---|---|---|---|
 | G | (0,0), (0,u) | 0, 0 | x |
-| H | (0,1), (0,1) | 0, u | xy |
+| H | (0,1), (0,1) | 0, u | max(0,x+y−1) |
 | A | (0,1), (0,1) | 0, 0 | ux |
 
 On the unit square all three surfaces are bounded and 1-Lipschitz for the sum metric. Gold contrast equals u. At most b ones occur. Each reply in either design is a function of the local bit and fixed information. For joint checking choose the largest budget b. Since b≥B/3, R(b)≥R(B)/9. This gives c=1/108 for the joint design. The A row also gives the annotation-only lower bound R(A)/12.
@@ -58,4 +58,4 @@ On the unit square all three surfaces are bounded and 1-Lipschitz for the sum me
 
 Set g=G/n and h=H/n. In all contexts use learned features (0,1−g), learned background g, and response max(0,x+y−1). With zero labels both rendered outcomes are zero. In one world truth equals the learned maps. In the other use true features (0,1) and background g+h. This respects all budgets since g+h≤1. The two gold effects are 0 and g+h. Each seed sees the same transcript under annotation checking. Averaging the two squared losses gives at least (g+h)²/4. Taking the maximum of this floor and R(A)/12 gives at least ((g+h)²+R(A))/24, sufficient for the common constant.
 
-[Floor.lean](Floor.lean) starts with the unchanged PR statement and proves floorBound for its actual adaptive Plan and Estimator types. The local Lean 4.36.0 CLI check passed using propext, Classical.choice and Quot.sound. The hidden-bit lower bound and its embedding are not yet verified end to end in Lean. The cloud check on PR 1441 concerns only the proposed statement. The result does not imply identification in an observational design with unmeasured treatment confounding.
+[Floor.lean](Floor.lean) starts with the unchanged PR statement and proves floorBound for its actual adaptive Plan and Estimator types. The local Lean 4.36.0 CLI check passed using propext, Classical.choice and Quot.sound. [Reduction.lean](Reduction.lean) checks the three world families, their budgets, the exact estimand and simulation of every adaptive validation plan by a bit reader with the same seed count and budget. Hidden.main proves BitClaim → OpenProblem for the unchanged PR statement, using the two upper bounds and the representation floor. BitClaim asks that for every finite uniform mixture of adaptive readers making at most m queries there exists a binary population with at most b ones and squared risk at least R(b)/12. It remains a hypothesis. The CLI check verifies the implication, not the unconditional lower bound. The cloud check on PR 1441 concerns only the proposed statement. The result does not imply identification in an observational design with unmeasured treatment confounding.
