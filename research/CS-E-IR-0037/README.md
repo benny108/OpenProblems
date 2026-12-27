@@ -2,6 +2,14 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## From the executable scheduler to visits
+
+[Advance.lean](Advance.lean) includes the stopping and forest proofs and connects the actual query selection to the per-item hypotheses of the repeated-visit estimate.
+
+**advance** shows that a selected item's old in-reach is at most the number resolved after the query. This step only needs sound comparisons. If some vertex remains unresolved, choose an unresolved vertex of least in-reach. Every strict predecessor is resolved. Choose a vertex of least in-reach among those incomparable with the first. Its strict predecessors are comparable with the first by minimality and must precede it, so they too are resolved. These two witnesses cannot both have been queried. The unselected witness was already unresolved before the round. Its old in-reach was at least that of every selected vertex by the ordering, and all of its old strict predecessors are now resolved. In particular **stopNext** proves termination after this round when a selected item's old in-reach is at least m, for m≤n.
+
+**gain** adds the old resolved count to the selected item's zero-based local outcome rank. These two disjoint sets of predecessors give a lower bound on its new in-reach. Reachability persists, so **revisit** bounds this sum by the resolved count after any later visit. **history** checks the full per-item validity predicate for every increasing list of nonterminal visits. The separate double-counting argument still requires assembling the same visits by query and proving the local ranks form a permutation.
+
 ## Stopping and exact output
 
 [Stop.lean](Stop.lean) includes the forest proof below and verifies four additional facts for the catalogue scheduler on transitive inputs. The definitions through step match the catalogue after the same notation expansions. All indices are zero-based.
