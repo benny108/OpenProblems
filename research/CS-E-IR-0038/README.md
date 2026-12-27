@@ -111,3 +111,12 @@ This accounting bounds specific operations. It does not count the internal arith
 The proof assigns a price to each occurrence level. Replacing a slot's ideal level by a different one loses at least d in net value. An improper vertex has at least one such slot, and summing cancels prices by the permutation of levels. Lean represents d B as one charge d per improper vertex and accepts any positive margin satisfying the block inequalities.
 
 Thus deleting the B offending vertices leaves a properly edge-coloured subgraph. For example a ranking within d/2 of U (strictly smaller loss) requires deleting at most one vertex by the bound. This is a guarantee relative to the relaxed ceiling. An optimal ranking of a graph without a proper three-edge-colouring may itself fall short of that ceiling. The logarithmic discount substitution and the graph deletion interpretation are paper deductions. This result does not settle the catalogue FP statement.
+
+### A score threshold certifying a proper colouring
+
+[Gap.lean](Gap.lean) strengthens the preceding example. Under the same cubic incidence and margin assumptions, Slots.Graph.doubledGap and Slots.Graph.nearCertificate give
+
+    any improper vertex implies 4S + 2d ≤ 4U,
+    U − S < d/2 implies every vertex is proper.
+
+Assign the three blocks integer weights 1, 4 and 16. A triple sums to 21 exactly when all three blocks occur. The global sum is 21 times the number of vertices because each block has the same number of slots. Exactly one improper vertex would change this sum. Thus an improper ranking incurs at least two vertex charges. The strict threshold compares the ranking to the relaxed ceiling, which may be unattainable on a negative instance. This certificate does not prove or disprove the general FP statement.
