@@ -1,6 +1,30 @@
 # BlitzRank on a transitive tournament with arbitrary query sizes
 
-Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [discussion #1440](https://github.com/BoundlessResearch/OpenProblems/issues/1440), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
+Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
+
+## A smaller uniform bound via repeated visits
+
+For the transitive scheduler in [Algorithm 1 and Conjecture 63](https://arxiv.org/pdf/2602.05448), write Q for the total number of queries. For 1 ≤ m ≤ k ≤ n and k ≥ 2 we obtain **Qk ≤ 7n**, improving the earlier 22n bound on Q(k−1) below. More generally, putting q = Q−1,
+
+    q k(k−1) ≤ 2[n(m+k−2) + k(m−1)].
+
+This uses only the primary in-reach ordering. It gives a uniform linear bound on Qk whenever m/k is bounded. It leaves the full conjecture for unrestricted growing m/k open.
+
+### Query progress
+
+Use the forest argument below to peel the unique-root prefix. A query is made only with at least two residual trees, so all residual vertices are unresolved. Omit the terminal query. Every counted query has k participants and a nonempty outside set, since querying all remaining vertices would finish. Let b and a be the peeled prefix lengths before this query and before the next one. Thus b ≤ a ≤ m−1.
+
+For a selected vertex of old residual in-reach p, each outside vertex has residual in-reach at least p by the ordering. Follow outside predecessors backwards until reaching an outside vertex with no outside predecessor. In-reach strictly decreases along this walk. At its end at least p predecessors are selected. Thus p ≤ k. For each i < p at least one selected predecessor has zero-based outcome rank j ≥ i. After the query, participant i therefore precedes this outside vertex and by transitivity the original outside vertex. This holds for every outside vertex, so the first p participants now form a resolved prefix. In particular b+p ≤ a.
+
+### Counting repeated appearances
+
+Each visit at outcome rank r certifies at least b+r permanent predecessors. At this item's next counted visit its total old in-reach is at most that visit's a by the preceding paragraph. Thus b+r ≤ a_next. For an item visited h times, summing these inequalities over the first h−1 visits and allowing k−1 for the last rank gives
+
+    sum of ranks ≤ m−1 + k−1 + sum over visits 2,...,h of (a−b).
+
+The same bound holds for an unvisited item with an empty sum. Summing across n items charges each prefix increase at most k times. The increases telescope to at most m−1. Each counted query contributes ranks 0 through k−1 exactly once, proving the displayed bound. For m ≤ k the right side is at most 6n(k−1). Divide by k−1 and restore the terminal query.
+
+[Prefix.lean](Prefix.lean) checks the predecessor descent and outcome-rank witness (forcedPrefix), the visit and query accounting (budget), and the uniform corollary (small). Its two lists of visits are required to agree up to permutation. The connection to the catalogue scheduler, including the forest representation and construction of these lists, is a paper argument. This file is an auxiliary proof, independent of the older files below.
 
 ## Two-item result
 
