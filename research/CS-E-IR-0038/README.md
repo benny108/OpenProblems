@@ -89,3 +89,15 @@ This is a verified bound on query sizes and count. Formal polynomial running tim
 Slots.Graph.Machine.fpBatch extracts a single deterministic bit machine from FP f. On each valid instance where f encodes an optimal ranking, the batch test decides three-edge-colourability. A query of length d is run with its prescribed fuel c(d+1)^k. This detail matters because a negative result can arise from fuel exhaustion. Increasing that query's fuel could change the answer.
 
 Slots.Graph.Machine.steps counts the actual table lookups, including explicit halting instructions. For an encoded input of N bits there are at most N calls on strings of length at most 3N. The sum of the lookup counts is at most c·3^k·(N+1)^(k+1). The proof checks the returned bits against MachineModel.run. Preparing queries, resetting tapes and processing the answers still need a single-machine implementation and time bound. The Mathlib translation of the score remains separate.
+
+### Tape footprint and ranking scans
+
+[Scans.lean](Scans.lean) imports the same MachineModel as Machine.lean. Slots.Graph.Machine.fpScans combines the bit-machine bound with a direct scan of the unary output for each incident document. seekSpec proves that scanning until the first matching unary word yields the same index as decoding the whole ranking and looking up the document. Each lookup reads at most the length of the answer string. This remains true when the ID is absent.
+
+For an encoded input of length N, the measured total is at most
+
+    12 N² + 3 c 3^k (N+1)^(k+1).
+
+The count includes one emission and one tape initialization per query bit, every machine table lookup, one traversal of the final stored tape halves per query, and the bits read by the output searches. Each transition grows the stored halves by at most two cells, which gives the factor three on machine lookups. The result is conditional on an FP function producing an optimal encoded ranking on the instance.
+
+This accounting bounds specific operations. It does not count the internal arithmetic used to generate query indices or update counters, physical repositioning of a shared tape head, or compilation of the whole procedure to one transition table. The full single-tape time theorem and Mathlib score interface remain outstanding.
