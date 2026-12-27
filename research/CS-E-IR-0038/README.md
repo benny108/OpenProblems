@@ -288,3 +288,6 @@ Build.lean extends Guard.lean. Index.wireBuild skips the two length fields on a 
 
 ### Construction cost
 Cost.lean extends Build.lean. Index.rowsTime counts 3T+4m+1 scheduled ticks for the row sweeps, where T=m(m+1)/2 and m is the document count. Index.wireBudget includes two field skips, a retreat and a final rewind and bounds the total by 10N+5 for N input bits. Index.fpConstructed adds that budget to the conditional colouring decision. Scratch input duplication, initial allocation and single-tape compilation are outside this bound.
+
+### Scratch copy and answer tape
+Scratch.lean extends Cost.lean. Index.duplicateSpec restores both copies of the input after a forward pass and two rewinds. Index.sparseLoop proves the loop gives the same result and cost starting with just one blank answer cell, including for zero queries. Index.fpScratch adds a scheduled 4N+5 ticks for duplication. The optimizer workspace, supplied lengths, outer control and single-tape compilation remain separate.
