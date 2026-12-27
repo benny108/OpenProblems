@@ -2,6 +2,23 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Amortizing the root depth across queries
+
+For the same transitive scheduler let q=Q−1 omit the last query. Choose integers a≥2, n<a^L and T=floor(log₂ n). Then
+
+    q k ≤ nL + 2a [q + m(2T+1)].
+    If 4a ≤ k, then Q k ≤ n(2L+1) + 4am(2T+1).
+
+The coefficient multiplying q on the right is independent of n. The earlier suffix estimate has a smaller m term in many cases. One can take the minimum of the applicable bounds. This calculation concerns the cost of a sequence of queries, without resolving Conjecture 63 for arbitrary parameters.
+
+Use the residual forest described below. Within a query, separate participants by their old depth and the dyadic interval [b,2b) of their old inclusive subtree size. At equal depth these old subtrees are disjoint. A participant with s members of its group at or after its outcome position gets a subtree of size at least sb. Consequently at most 2a visits in a group fail to multiply their old size by a. All other visits total at most nL by monotonicity along each item's history.
+
+Suppose the resolved prefix advances by h after the query. There are at most h occupied positive depths by the prefix argument, contributing at most h(T+1) groups. At depth zero let u and v be the least and greatest selected dyadic indices. This contributes at most 1+v−u groups. When h=0, the query cannot have included every root, since that would leave a unique root. It therefore combined k smallest root trees. Each untouched tree and the newly joined tree have size at least the largest selected size. Thus the next u is at least the current v. A positive advance allows a reset to zero.
+
+The sum of v−u over a run between resets is at most T, including the query causing the reset. There are at most m runs because total advance before the terminal query is at most m−1. Hence the group count is at most q + mT + (m−1)(T+1). Multiplying by 2a and adding the fast visits proves the first inequality. Absorb 2aq into qk/2 and use k≤n for the last query.
+
+[Phase.lean](Phase.lean) checks the minimum update, the interval sum with resets, disjoint subtree counting, and the combined finite inequalities. The correspondence of its visit lists and phase hypotheses to the catalogue scheduler is a paper argument.
+
 ## A depth bound without size buckets
 
 Use the [BlitzRank transitive scheduler](https://arxiv.org/pdf/2602.05448) and let q=Q−1 omit the last query. For integers a≥2, n<a^L and n≤2^T, we obtain
