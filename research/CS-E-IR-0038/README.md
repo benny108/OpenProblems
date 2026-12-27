@@ -285,3 +285,6 @@ Guard.lean extends Integrated.lean. Index.rawIssue proves that the query reader 
 
 ### Building the loop tape
 Build.lean extends Guard.lean. Index.wireBuild skips the two length fields on a scratch input tape, repeatedly sweeps the remaining document markers, erases one per round and rewinds the resulting unary control tape. Index.builtLoop verifies equality with the preloaded loop for arbitrary starting configurations, including the loop cost. Construction time is separate and has not yet been added to the decision bound. Scratch input allocation and single-tape compilation remain open.
+
+### Construction cost
+Cost.lean extends Build.lean. Index.rowsTime counts 3T+4m+1 scheduled ticks for the row sweeps, where T=m(m+1)/2 and m is the document count. Index.wireBudget includes two field skips, a retreat and a final rewind and bounds the total by 10N+5 for N input bits. Index.fpConstructed adds that budget to the conditional colouring decision. Scratch input duplication, initial allocation and single-tape compilation are outside this bound.
