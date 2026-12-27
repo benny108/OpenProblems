@@ -272,6 +272,177 @@ theorem adjacent (t : Nat) (xs : List V) (P : Nat → Prop) (k : Nat)
     (a : P k) (b : P (k+1)) (h : k < xs.length) :
     audit t xs P ↔ cost xs zero ≤ t :=
   ⟨lower t xs P k a b h, upper t xs P⟩
-#print axioms sharp
+def spaced (P : Nat → Prop) (d : Nat) :=
+  ∀ i j, P i → P j → i < j → i+d ≤ j
+
+theorem known (xs : List V) (v : V) (P : Nat → Prop) (d : Nat)
+    (h : cost xs v = 0) (gap : spaced P d) (sm : xs.length < d) : settled xs P := by
+  intro i j s u a b f g
+  have hi := bound f
+  have hj := bound g
+  have eq : i = j := by
+    have := gap i j a b
+    have := gap j i b a
+    omega
+  subst j
+  exact enough xs v i h _ _ f g
+
+theorem plan (t : Nat) (xs : List V) (v : V) (P : Nat → Prop) (d : Nat)
+    (pos : 0 < d) (gap : spaced P d) (sm : xs.length < d+t) (h : cost xs v ≤ t) :
+    audit t xs P := by
+  classical
+  induction t generalizing xs P with
+  | zero => exact known xs v P d (by omega) gap (by omega)
+  | succ t ih =>
+    rw [audit]
+    by_cases short : xs.length < d ∧ cost xs v = 0
+    · exact Or.inl (known xs v P d short.2 gap short.1)
+    have pick : ∃ (l r : List V) (x : V), xs = l++x::r ∧ cost (l++r) v ≤ t := by
+      by_cases z : cost xs v = 0
+      · cases xs with
+        | nil => simp [pos,z] at short
+        | cons x xs =>
+          refine ⟨[],xs,x,rfl,?_⟩
+          simp only [cost,List.countP_cons,List.nil_append] at z ⊢
+          split at z <;> omega
+      have other : ∃ x ∈ xs, x ≠ v := by
+        apply Classical.byContradiction
+        intro no
+        have f : ∀ x ∈ xs, x = v := fun x hx => Classical.byContradiction fun ne => no ⟨x,hx,ne⟩
+        clear no
+        apply z
+        clear h z short sm
+        induction xs with
+        | nil => rfl
+        | cons x xs i =>
+          simp only [List.forall_mem_cons] at f
+          specialize i f.2
+          simp [cost,f.1] at i ⊢
+          exact i
+      obtain ⟨x,hx,ne⟩ := other
+      obtain ⟨l,r,rfl⟩ := List.append_of_mem hx
+      have b : cost (l++r) v ≤ t := by
+        simp [cost,List.countP_append,ne] at h ⊢
+        omega
+      exact ⟨l,r,x,rfl,b⟩
+    obtain ⟨l,r,x,rfl,b⟩ := pick
+    have len : (l++r).length < d+t := by simp at sm ⊢; omega
+    refine Or.inr ⟨l,r,x,rfl,ih _ P gap len b,ih _ _ ?_ len b⟩
+    intro i j a c lt
+    have := gap (i+1) (j+1) a c (by omega)
+    omega
+
+theorem restrictCount (t : Nat) (xs : List V) (P : Nat → Prop) (k : Nat)
+    (a : P k) (g : audit t xs P) : can t xs k := by
+  induction t generalizing xs P k with
+  | zero => exact fun s u => (show settled xs P from g) k k s u a a
+  | succ t ih =>
+    rw [audit] at g
+    rw [can]
+    rcases g with f | ⟨l,r,x,rfl,u,v⟩
+    · exact Or.inl (fun s w => f k k s w a a)
+    refine Or.inr ⟨l,r,x,rfl,fun _ => ih _ P k a u,fun pos => ?_⟩
+    exact ih _ (fun n => P (n+1)) (k-1) (by simpa [Nat.sub_add_cancel pos] using a) v
+
+def separated (xs : List V) (k d : Nat) :=
+  ∀ s u, Feasible xs k s → Feasible xs (k+d) u → s ≠ u
+
+theorem embed (l r : List V) (x : V) (n : Nat) (s : V) (g : Feasible (l++r) n s) :
+    Feasible (l++x::r) n s ∧ Feasible (l++x::r) (n+1) (add x s) := by
+  have ins : ∀ (a b : List V) (n : Nat) (u : V), Feasible (a++b) n u →
+      Feasible (a++x::b) n u ∧ Feasible (a++x::b) (n+1) (add x u) := by
+    intro a
+    induction a with
+    | nil => intro b n u f; exact ⟨.skip x f, .take x f⟩
+    | cons z a ih =>
+      intro b n u f
+      simp only [List.cons_append] at *
+      cases f with
+      | skip _ g => exact ⟨.skip z (ih _ _ _ g).1, .skip z (ih _ _ _ g).2⟩
+      | take _ g =>
+        refine ⟨.take z (ih _ _ _ g).1, ?_⟩
+        rw [show ∀ w, add x (add z w) = add z (add x w) from by
+          intro w; funext i; simp [add]; omega]
+        exact .take z (ih _ _ _ g).2
+  exact ins l r n s g
+
+theorem gapLower (t : Nat) (xs : List V) (P : Nat → Prop) (k d : Nat)
+    (a : P k) (b : P (k+d)) (h : k+d ≤ xs.length) (sep : separated xs k d)
+    (g : audit t xs P) : xs.length < d+t := by
+  have never : ¬ settled xs P := by
+    obtain ⟨s,f⟩ := fill xs k (by omega)
+    obtain ⟨u,w⟩ := fill xs (k+d) h
+    exact fun e => sep s u f w (e _ _ _ _ a b f w)
+  induction t generalizing xs P k with
+  | zero => exact False.elim (never g)
+  | succ t ih =>
+    rw [audit] at g
+    rcases g with stop | ⟨l,r,x,rfl,u,v⟩
+    · contradiction
+    have step : (l++r).length < d+t := by
+      by_cases small : (l++r).length < d
+      · omega
+      by_cases fit : k+d ≤ (l++r).length
+      · have e : separated (l++r) k d := fun s w f z =>
+          sep s w (embed l r x _ _ f).1 (embed l r x _ _ z).1
+        apply ih _ P k a b fit e u
+        obtain ⟨s,f⟩ := fill (l++r) k (by omega)
+        obtain ⟨w,z⟩ := fill (l++r) (k+d) fit
+        exact fun q => e s w f z (q _ _ _ _ a b f z)
+      cases k with
+      | zero => omega
+      | succ n =>
+        rw [Nat.succ_add] at b h
+        have e : separated (l++r) n d := by
+          intro s w f z eq
+          subst w
+          apply sep _ _ (embed l r x _ _ f).2
+          · rw [Nat.succ_add]
+            exact (embed l r x _ _ z).2
+          · rfl
+        have le : n+d ≤ (l++r).length := by simp at h ⊢; omega
+        apply ih _ (fun m => P (m+1)) n a b le e v
+        obtain ⟨s,f⟩ := fill (l++r) n (by omega)
+        obtain ⟨w,z⟩ := fill (l++r) (n+d) le
+        exact fun q => e s w f z (q _ _ _ _ a b f z)
+    simp at step ⊢
+    omega
+
+theorem gapSharp (t : Nat) (xs : List V) (P : Nat → Prop) (k d j : Nat)
+    (pos : 0 < d) (gap : spaced P d) (a : P k) (b : P (k+d))
+    (h : k+d ≤ xs.length) (sep : separated xs k d)
+    (c : P j) (lo : 0 < j) (hi : j < xs.length) :
+    audit t xs P ↔ xs.length < d+t ∧ ∃ v, cost xs v ≤ t := by
+  constructor
+  · intro g
+    exact ⟨gapLower t xs P k d a b h sep g,
+      necessary t xs j lo hi (restrictCount t xs P j c g)⟩
+  · rintro ⟨sm,v,hv⟩
+    exact plan t xs v P d pos gap sm hv
+
+theorem oddGap (xs : List V) (k d i : Nat) (odd : d % 2 = 1)
+    (sign : ∀ x ∈ xs, x i = 1 ∨ x i = -1) : separated xs k d := by
+  have parity : ∀ l n s, Feasible l n s → (∀ x ∈ l, x i = 1 ∨ x i = -1) →
+      (s i - (n : Int)) % 2 = 0 := by
+    intro l n s f
+    induction f with
+    | nil => simp [zero]
+    | skip x _ ih =>
+      intro hx
+      exact ih (fun y hy => hx y (List.mem_cons_of_mem _ hy))
+    | take x _ ih =>
+      intro hx
+      specialize ih (fun y hy => hx y (List.mem_cons_of_mem _ hy))
+      have := hx x (by simp)
+      simp [add]
+      omega
+  intro s u f g eq
+  subst u
+  have := parity xs k s f sign
+  have := parity xs (k+d) s g sign
+  omega
+
+#print axioms gapSharp
+#print axioms oddGap
 #print axioms adjacent
 end SharedAudit
