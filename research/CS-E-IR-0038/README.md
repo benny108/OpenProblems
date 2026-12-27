@@ -215,3 +215,13 @@ Slots.Graph.Machine.answerBound proves agreement with batchTest and shows that t
     (27N + 16)N + 12 polyBound(c 3^k, k+1, N).
 
 The answer tape starts with one blank per query plus a trailing blank. The lookup charge counts scanned bits and return moves. Counter arithmetic, recursive control, colour checks, query generation and single-tape compilation are outside this charge. The complete FP question remains unresolved.
+
+### Generating bit queries from the encoded matrix
+
+[Generate.lean](Generate.lean) reads the unary document count after skipping two length prefixes. Descending runs of tokens give the triangular output length. Starting from the empty encoding of zero, a little-endian incrementer produces the next index. Slots.Graph.Machine.generateSpec proves exact list equality with the reference queries. Counting one touch per inspected bit or new high bit, the carry cost is at most twice the number of queries.
+
+The unary time budget starts with c marks and performs k passes, copying the previous word once per query bit plus one extra time. suppliedBoot proves that the resulting delimited source initializes the same controller. generatedSpec feeds the generated queries to the answer tape procedure and proves agreement with batchTest. Adding total source length and carry touches to the previous charges gives
+
+    (30N + 19)N + 13 polyBound(c 3^k, k+1, N).
+
+These are list algorithms. The charge counts emitted source bits and carry touches, without pricing intermediate copies or physical head travel. A complete single-tape compilation and the FP question remain open.
