@@ -1,8 +1,8 @@
-# BlitzRank on a transitive tournament with two-item queries
+# BlitzRank on a transitive tournament with arbitrary query sizes
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [discussion #1440](https://github.com/BoundlessResearch/OpenProblems/issues/1440), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
-## Result
+## Two-item result
 
 For k=2, every hidden total order and every 1≤m≤n, the number of queries of the ascending in-reach, ascending out-reach scheduler in [Agrawal, Nguyen and Kiela, Algorithm 1 and Conjecture 63, pp. 36–37](https://arxiv.org/pdf/2602.05448) is at most
 
@@ -30,4 +30,38 @@ by induction, since s≤L just before each removal. Apply this before the m-th r
 
 ## Verification scope
 
-Pairing.lean defines ordered link trees, free permutations of the forest, links constrained to two smallest trees and unique-root removal. Pairing.queries proves the finite bound for every such trace with fewer than m removals and a nonempty forest. The Lean 4.36.0 repository CLI check passed with propext, Classical.choice and Quot.sound. The mapping from the catalogue's reachability code to forest traces and the asymptotic simplification are paper proofs. This does not settle the uniform conjecture for larger arities. In particular a larger query may include non-roots and destroy the forest representation.
+Pairing.lean defines ordered link trees, free permutations of the forest, links constrained to two smallest trees and unique-root removal. Pairing.queries proves the finite bound for every such trace with fewer than m removals and a nonempty forest. The Lean 4.36.0 repository CLI check passed with propext, Classical.choice and Quot.sound. The mapping from the catalogue's reachability code to forest traces and the asymptotic simplification are paper proofs. This does not settle the uniform conjecture for larger arities.
+
+## Extension to all arities
+
+For every 2≤k≤n, 1≤m≤n, put h=k−1 and L=floor(log₂ n). The same transitive scheduler satisfies
+
+    Q h ≤ n + m(2h + 3L + 1).
+
+In particular this proves the conjectured order for each fixed k, allowing the constant to depend on k. Indeed m log₂ n = m log₂ m + O(n), and log₂ m = (log₂ k) logₖ m. It also matches the uniform order when m(k+log₂ n)≤n. The bound does not settle the conjectured universal constant for growing k.
+
+### Forest closure for mixed queries
+
+Correction to the first note: queries containing non-roots still preserve a forest representation of reachability. The forest represents the transitive reduction, not the raw list of queried arcs. As before, peel each unique root without a query until m vertices have been removed or at least two trees remain. In the latter case every remaining item is unresolved. Its in-reach is the number removed plus its depth. Thus the queried prefix is ancestor-closed. All ancestors of a selected vertex are selected as well.
+
+Detach all old parent edges internal to the selected set and chain the selected vertices in their true order. Retain every other forest edge. Each selected vertex now has at most one parent, and so does every unselected vertex. All edges respect the hidden total order. Every removed edge is implied by the new chain, and every new chain edge was disclosed. Consequently this is a forest with exactly the updated reachability. In particular the reachable subtree of a surviving vertex never shrinks, including when a unique root above it is peeled.
+
+### Counting full root queries
+
+When at least k roots exist, the query consists of k smallest trees. Write their sizes in winner-first order as x₁,…,xₖ, and let M be their maximum. The chain adds h edges. Mark link i fast if xᵢ ≤ 2 Σ_{j>i} xⱼ, slow otherwise. These labels are only assigned on full root queries. A fast link increases its parent's subtree size by a factor of at least 3/2. Hence any vertex creates at most 2L+1 fast links during its lifetime, including links later detached.
+
+If s links are slow, then 2^s xₖ ≤ M. To see this, scan from the last root backwards. The running sum at least doubles at each slow index. At the leftmost slow index the individual size already exceeds twice the suffix sum, proving the bound. For s=0 use xₖ≤M. Every untouched root has size at least M, and the joined tree also has size at least M. Thus a pre-query minimum of at least 2^b becomes at least 2^(b+s). Between removals the accumulated slow count cannot exceed L.
+
+### Accounting for non-root queries
+
+If there are r roots with 2≤r<k, all are selected, together with at most k−r non-roots. At most k−r old parent edges are detached. Every root is on the new chain, leaving a unique root. Group this mixed query with its immediate, free removal. Give no fast marks to edges constructed during a mixed query, even if a detached edge is reinserted.
+
+Let e count live fast marks, d removals, q queries, and b the slow count since the last removal. Initially all are zero. Maintain
+
+    q h ≤ e + d(2h+3L+1) + b.
+
+A full root query increases e by h−s and b by s. A free removal loses at most 2L+1 fast marks and resets b≤L. A mixed query with removal loses at most h additional marks through detachment, and increases qh by h. These changes preserve the inequality. After m removals b=0 and e≤n, proving the bound. The process terminates since each full root query decreases the root count by h and every other step removes a vertex.
+
+### Verification of the extension
+
+[Wide.lean](Wide.lean) checks the suffix estimate, minimum growth, vertex lifetime bound and accounting theorem Wide.budget for the abstract event ledger. The local Lean 4.36.0 repository CLI check passed with propext, Classical.choice and Quot.sound. The forest correspondence and extraction of ledger events from the scheduler are paper proofs. The remaining uniform gap comes from the per-removal mixed-query allowance and the binary logarithm in the bound.
