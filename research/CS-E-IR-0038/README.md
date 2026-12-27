@@ -247,3 +247,13 @@ buildWord verifies the resulting unary word for k passes. With P as above, loopT
     (30N + 19)N + 13P + k(3P + (12N + 5)N).
 
 This replaces the per-head accounting for the expansion passes. It assumes the starting c-mark tape and one blank destination per pass. The outer pass scheduler and the single-tape implementation remain separate obligations.
+
+### Alternating the same two unary tapes
+
+[Scheduler.lean](Scheduler.lean) proves that the previous source can serve as the next destination without clearing it. The new source is at least as long as the stale word. The first copy overwrites all stale marks, including the equal-length case where the old delimiter remains. The two heads exchange roles at a pass boundary. The query tape is restored after each pass.
+
+Slots.Graph.Machine.Fuel.bounded keeps the remaining pass count between zero and the fixed exponent k. fixedSchedule proves that the scheduled output is the exact unary fuel word, including k = 0 and an empty query. The schedule permits idle ticks after completion. With P as above, scheduleTotal bounds the generatedSpec charges plus the scheduled passes by
+
+    (30N + 19)N + 13P + k(3P + (12N + 6)N).
+
+This reuses the tapes within one query. It assumes an initial c-mark word and an empty destination for that query. The bounded pass count is represented by a natural number in Lean. Compiling these controls and the full query batch to the repository single-tape model remains open.
