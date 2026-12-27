@@ -65,3 +65,29 @@ A full root query increases e by h−s and b by s. A free removal loses at most 
 ### Verification of the extension
 
 [Wide.lean](Wide.lean) checks the suffix estimate, minimum growth, vertex lifetime bound and accounting theorem Wide.budget for the abstract event ledger. The local Lean 4.36.0 repository CLI check passed with propext, Classical.choice and Quot.sound. The forest correspondence and extraction of ledger events from the scheduler are paper proofs. The remaining uniform gap comes from the per-removal mixed-query allowance and the binary logarithm in the bound.
+
+## Uniform result when the requested list fits in one query
+
+For all 1≤m≤k≤n with k≥2, the transitive scheduler satisfies Q(k−1)≤22n. The constant is independent of k. Consequently Q=O(n/k) in this regime, matching the elimination lower bound up to a universal constant. The previous fixed-arity estimate alone does not imply this when k is large relative to √n.
+
+### Initial chain cover
+
+Put W=ceil(n/k). Unless the procedure stops earlier, the first W queries cover all vertices by W chains. Indeed untouched singletons have zero in-reach and zero out-reach. The first floor(n/k) disjoint groups of k therefore precede every previously queried item, since a participant in a k-way query has at least one comparison. While untouched vertices coexist with previously queried components there are no resolved vertices. Any final remainder is included in the next query. Assign each item to the query at which it first appeared. Comparability within each group persists forever. Removing resolved vertices only shortens these chains.
+
+### Depth paid for by resolved positions
+
+After this initial stage omit the last query from the count below. Immediately before each remaining query, conceptually peel the resolved prefix as above and use depth in the remaining forest. There must be more than k remaining vertices, since otherwise this query would be terminal. Write p for the minimum old depth of an unselected vertex. All k selected vertices have depth at most p, and all vertices at depth strictly below p are selected.
+
+Every unselected vertex has its first p ancestors in the query. After the query those ancestors belong to one ordered chain. Its first p members therefore precede the unselected vertex, irrespective of which p ancestors it had. These first p members are comparable with everything and can be peeled before the next query. This argument also allows p=0.
+
+On each original chain the selected depths increase strictly in chain order, since comparable vertices at distinct positions are ancestor and descendant. Thus k≤W(p+1). For q counted queries the disjoint peeled segments have total length at most m−1, whence
+
+    q k ≤ W (m−1+q).
+
+In particular whenever W<k one has Q≤W+1+W(m−1)/(k−W), without assuming m≤k. For 2W≤k and m≤k this gives q≤2W, so Q≤3W+1≤7n/k.
+
+### Complementary regime
+
+If 2W>k then k²≤4n since W≤2n/k. With L=floor(log₂ n), L²≤4·2^L≤4n and kL≤4n. Apply the arbitrary-arity theorem above with m≤k. The bound is at most n+2k²+3kL+k≤22n. This finishes the uniform result.
+
+[Width.lean](Width.lean) checks the chain capacity and summation over abstract depth traces, the small-width bound and the complementary arithmetic implication from the prior event budget. The repository CLI check passed on Lean 4.36.0. The chain cover, the resolved-prefix argument and the trace correspondence are paper proofs. General growing k with m>k outside the regimes above remains open.
