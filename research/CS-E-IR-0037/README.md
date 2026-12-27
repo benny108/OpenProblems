@@ -2,6 +2,20 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## End-to-end bound for m ≤ k
+
+[Budget.lean](Budget.lean) proves **Forest.topAtMostWidth** for the executable transitive scheduler, starting from an empty comparison list. Whenever 2 ≤ k ≤ n and 1 ≤ m ≤ k, the Boolean stopping predicate holds within **floor(7n/k)** queries for every hidden total order. The theorem needs no external forest, trace, accounting or termination assumptions. This proves the requested order of growth in this regime since n/k ≤ (n−1)/(k−1). The unrestricted Conjecture 63 remains open here.
+
+There is also an explicit finite guarantee for every m≤n. **Forest.finiteBound** proves termination within any q such that
+
+    q k(k−1) > 2[n((m−1)+(k−1)) + k(m−1)].
+
+Assume instead that stopping fails through round q. Every one of the q queries then has exactly k participants, since querying all remaining items resolves the entire list. Their local ranks are distinct and below k, hence permute 0 through k−1. The same visits can be listed in time order per item or grouped by round. The transpose lemma proves these lists agree up to permutation. Combining the per-item inequalities and summing the increases in the resolved count gives the reverse weak inequality. For m≤k it implies (q+1)k≤7n, contradicting q=floor(7n/k).
+
+Check the standalone file with Lean 4.36.0. The scheduler definitions through stopsWithin were compared with the [catalogue source](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json) with Nat notation and the definition of bijectivity expanded. A second local build imported those extracted definitions separately. These checks concern an executable mirror in its own namespace. No official whole-target comparator verification is claimed.
+
+The sections below describe earlier intermediate files. Budget.lean now closes the visit-list and rank-permutation steps for the finite estimate above. The other asymptotic regimes still rely on the paper arguments indicated there.
+
 ## From the executable scheduler to visits
 
 [Advance.lean](Advance.lean) includes the stopping and forest proofs and connects the actual query selection to the per-item hypotheses of the repeated-visit estimate.
