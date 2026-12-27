@@ -1,0 +1,664 @@
+import Init
+
+/-!
+CS-H-CI-0089, C11. Joint rates for paired text interventions with two validation designs.
+Bin Huang (@benny108), assisted by OpenAI Codex. Source and conventions in README.md.
+-/
+namespace Boundless.Curated.CS_H_CI_0089
+
+def unitRange (x : Rat) : Prop := 0 ≤ x ∧ x ≤ 1
+def dist (x y : Rat) : Rat := if x ≤ y then y-x else x-y
+def total {n : Nat} (f : Fin n → Rat) := ((List.finRange n).map f).sum
+
+/-- Two text interventions per context. g estimates the manipulated feature,
+h estimates the common background. The annotator scores both rendered arms. -/
+structure Panel (n : Nat) where
+  text : Fin n → Bool → String
+  g : String → Rat
+  h : String → Rat
+  label : Fin n → Bool → Rat
+
+structure World (n : Nat) extends Panel n where
+  feature : String → Rat
+  background : String → Rat
+  response : Fin n → Rat → Rat → Rat
+
+variable {n : Nat}
+def gold (w : World n) (i : Fin n) (t : Bool) :=
+  w.response i (w.feature (w.text i t)) (w.background (w.text i false))
+
+def rendered (w : World n) (i : Fin n) (t : Bool) :=
+  w.response i (w.g (w.text i t)) (w.h (w.text i false))
+
+def effect (w : World n) :=
+  total (fun i => gold w i true - gold w i false) / (n : Rat)
+
+/-- Budgets are total absolute errors per arm. No independence of the
+representation and annotation errors is imposed. -/
+def admissible (w : World n) (G H A : Nat) : Prop :=
+  (∀ i x y, unitRange x → unitRange y → unitRange (w.response i x y)) ∧
+  (∀ i x y u v, unitRange x → unitRange y → unitRange u → unitRange v →
+    dist (w.response i x y) (w.response i u v) ≤ dist x u + dist y v) ∧
+  (∀ i, w.text i false ≠ w.text i true ∧
+    w.background (w.text i false) = w.background (w.text i true) ∧
+    w.h (w.text i false) = w.h (w.text i true)) ∧
+  (∀ i t, unitRange (w.feature (w.text i t)) ∧ unitRange (w.g (w.text i t)) ∧
+    unitRange (w.background (w.text i t)) ∧ unitRange (w.h (w.text i t)) ∧
+    unitRange (w.label i t)) ∧
+  (∀ t, total (fun i => dist (w.feature (w.text i t)) (w.g (w.text i t))) ≤ (G : Rat)) ∧
+  total (fun i => dist (w.background (w.text i false)) (w.h (w.text i false))) ≤ (H : Rat) ∧
+  (∀ t, total (fun i => dist (rendered w i t) (w.label i t)) ≤ (A : Rat))
+
+inductive Design where
+  | annotation
+  | joint
+
+structure Reply where
+  checked : Bool → Rat
+  validation : Option ((Bool → Rat) × Rat × (Bool → Rat))
+
+def answer (w : World n) (d : Design) (i : Fin n) : Reply :=
+  ⟨rendered w i, match d with
+    | .annotation => none
+    | .joint => some (fun t => w.feature (w.text i t), w.background (w.text i false), gold w i)⟩
+
+/-- A policy may stop early or choose another context after seeing the reply. -/
+inductive Plan (n : Nat) : Nat → Type where
+  | stop {m : Nat} : Rat → Plan n m
+  | ask {m : Nat} : Fin n → (Reply → Plan n m) → Plan n (m+1)
+
+def run (w : World n) (d : Design) : {m : Nat} → Plan n m → Rat
+  | _, .stop y => y
+  | _, .ask i next => run w d (next (answer w d i))
+
+/-- A uniform finite seed with arbitrary positive support, independent of the world. -/
+structure Estimator (n m : Nat) where
+  seeds : Nat
+  positive : 0 < seeds
+  choose : Panel n → Fin seeds → Plan n m
+
+def risk {m : Nat} (d : Design) (e : Estimator n m) (w : World n) :=
+  total (fun j => (run w d (e.choose w.toPanel j) - effect w)^2) / (e.seeds : Rat)
+
+def auditRate (n m b : Nat) : Rat :=
+  ((b : Rat)/n)^2 * (1 - (m : Rat)/n) / (1 + (m : Rat)*b/n)
+
+def matchesRate (n m G H A : Nat) (d : Design) (r c C : Rat) : Prop :=
+  (∃ e : Estimator n m, ∀ w : World n, admissible w G H A → risk d e w ≤ C*r) ∧
+  (∀ e : Estimator n m, ∃ w : World n, admissible w G H A ∧ c*r ≤ risk d e w)
+
+/-- Uniform constants for both validation designs, including zero error,
+no validation and complete validation. -/
+def OpenProblem : Prop :=
+  ∃ c C : Rat, 0 < c ∧ c ≤ C ∧
+  ∀ n m G H A : Nat, 2 ≤ n → m ≤ n → G+H+A ≤ n →
+    matchesRate n m G H A .joint (auditRate n m (G+H+A)) c C ∧
+    matchesRate n m G H A .annotation
+      ((((G : Rat)+H)/n)^2 + auditRate n m A) c C
+
+end Boundless.Curated.CS_H_CI_0089
+-- CS-H-CI-0089. Bin Huang (@benny108) with OpenAI Codex.
+namespace Sampling
+
+-- Expected squared loss when selecting m positions without replacement.
+-- Reachable calls have integral 0 <= m <= length. Zero-weight branches
+-- are defined everywhere and contribute nothing.
+def loss : List Rat → Rat → Rat → Rat
+  | [], _, z => z^2
+  | x::xs, m, z =>
+    let n := (xs.length:Rat)+1
+    (m*loss xs (m-1) (z+x) + (n-m)*loss xs m z)/n
+
+def sq (xs : List Rat) := (xs.map fun x => x^2).sum
+
+def form (n m z s t : Rat) :=
+  n*(n-1)*z^2 + m*(n-1)*(2*z*s+t) + m*(m-1)*(s^2-t)
+
+theorem step (n m z s t x a b : Rat) (p : 1<n)
+    (ha : n*(n-1)*a = form n (m-1) (z+x) s t)
+    (hb : n*(n-1)*b = form n m z s t) :
+    (n+1)*n*((m*a+(n+1-m)*b)/(n+1)) =
+      form (n+1) m z (x+s) (x^2+t) := by
+  have e := Rat.div_mul_cancel (a := m*a+(n+1-m)*b) (show n+1≠0 by grind)
+  have k : (n-1)*(n*(m*a+(n+1-m)*b)) =
+      m*form n (m-1) (z+x) s t + (n+1-m)*form n m z s t := by
+    rw [← ha, ← hb]
+    grind
+  have j : m*form n (m-1) (z+x) s t + (n+1-m)*form n m z s t =
+      (n-1)*form (n+1) m z (x+s) (x^2+t) := by
+    unfold form
+    grind
+  rw [j] at k
+  have c : n*(m*a+(n+1-m)*b) = form (n+1) m z (x+s) (x^2+t) := by grind
+  rw [← c]
+  grind
+
+theorem exact (xs : List Rat) (m z : Rat) (len : 2 ≤ xs.length) :
+    (xs.length:Rat)*(xs.length-1:Rat)*loss xs m z =
+    form xs.length m z xs.sum (sq xs) := by
+  induction xs generalizing m z with
+  | nil => simp at len
+  | cons x xs ih =>
+    by_cases h : 2 ≤ xs.length
+    · have p : 1 < (xs.length:Rat) := by
+        have v : 0 < ((xs.length-1:Nat):Rat) := Rat.natCast_pos.mpr (by omega)
+        have w : (xs.length:Rat) = ((xs.length-1:Nat):Rat)+1 := by
+          conv => lhs; rw [show xs.length = xs.length-1+1 by omega]
+          simp
+        grind
+      have r := step _ m z xs.sum (sq xs) x _ _ p (ih (m-1) (z+x) h) (ih m z h)
+      rw [loss,List.length_cons,List.sum_cons]
+      have f : sq (x::xs) = x^2+sq xs := by simp [sq]
+      rw [f]
+      simp at r ⊢
+      rw [show (xs.length:Rat)+1-1=xs.length by grind]
+      exact r
+    · cases xs with
+      | nil => simp at len
+      | cons y ys =>
+        have t : ys=[] := by cases ys <;> simp_all
+        subst ys
+        simp [sq,form,loss]
+        grind
+
+theorem center (n m d s t : Rat) (h : 0<n) :
+    n * form n m (m*d-m*s/n) s t =
+      n^2*(n-1)*m^2*d^2 + m*(n-m)*(n*t-s^2) := by
+  have e := Rat.div_mul_cancel (a:=m*s) (show n≠0 by grind)
+  generalize m*s/n = u at *
+  have v : n*(m*d-u)=n*m*d-m*s := by grind
+  have j : n*form n m (m*d-u) s t =
+      (n-1)*(n*(m*d-u))^2 + m*(n-1)*(2*(n*(m*d-u))*s+n*t) +
+      n*m*(m-1)*(s^2-t) := by
+    unfold form
+    grind
+  rw [j,v]
+  grind
+
+def mse (xs : List Rat) (m d : Rat) :=
+  loss xs m (m*d-m*xs.sum/xs.length) / m^2
+
+theorem correction (xs : List Rat) (m d : Rat) (len : 2 ≤ xs.length) (pos : 0<m) :
+    let n := (xs.length:Rat)
+    n^2*(n-1)*m*(mse xs m d-d^2) =
+      (n-m)*(n*sq xs-xs.sum^2) := by
+  let n := (xs.length:Rat)
+  have hn : 0<n := Rat.natCast_pos.mpr (by omega)
+  have r := exact xs m (m*d-m*xs.sum/n) len
+  have a := center n m d xs.sum (sq xs) hn
+  rw [← r] at a
+  have b : mse xs m d*m^2=loss xs m (m*d-m*xs.sum/n) :=
+    Rat.div_mul_cancel (show m^2≠0 by simp only [ne_eq,Rat.pow_succ,Rat.pow_zero,Rat.mul_eq_zero]; grind)
+  rw [← b] at a
+  change n^2*(n-1)*m*(mse xs m d-d^2)=(n-m)*(n*sq xs-xs.sum^2)
+  unfold n at *
+  grind
+end Sampling
+#print axioms Sampling.correction
+
+namespace Sampling
+
+theorem nonnegSq (x : Rat) : 0 ≤ x^2 := by
+  rcases (Rat.le_total : 0 ≤ x ∨ x ≤ 0) with h|h
+  · have := Rat.mul_nonneg h h
+    grind
+  · have := Rat.mul_nonneg (show 0 ≤ -x by grind) (show 0 ≤ -x by grind)
+    grind
+
+theorem upper (xs : List Rat) (m d b : Rat) (len : 2 ≤ xs.length)
+    (pos : 0<m) (cap : m≤xs.length) (mass : sq xs ≤ 4*b) :
+    let n := (xs.length:Rat)
+    n^2*(n-1)*m*(mse xs m d-d^2) ≤ (n-m)*n*(4*b) := by
+  have hn : 0<(xs.length:Rat) := Rat.natCast_pos.mpr (by omega)
+  have t := nonnegSq xs.sum
+  have x := Rat.mul_nonneg (show 0 ≤ (xs.length:Rat) by grind) (show 0 ≤ 4*b-sq xs by grind)
+  have u : 0 ≤ (xs.length:Rat)*(4*b)-((xs.length:Rat)*sq xs-xs.sum^2) := by grind
+  have v := Rat.mul_nonneg (show 0 ≤ (xs.length:Rat)-m by grind) u
+  have r := correction xs m d len pos
+  grind
+
+theorem threshold (t q : Rat) (c : 1 ≤ t+q) :
+    (1+t ≤ 5*q) ∨ (2*(1+t) ≤ 5*t) := by grind
+
+theorem census (xs : List Rat) (d : Rat) (len : 2 ≤ xs.length) :
+    mse xs xs.length d = d^2 := by
+  have hn : 0<(xs.length:Rat) := Rat.natCast_pos.mpr (by omega)
+  have h : (xs.length:Rat) ≠ 1 := by
+    have y : 0 < ((xs.length-1:Nat):Rat) := Rat.natCast_pos.mpr (by omega)
+    have w : (xs.length:Rat) = ((xs.length-1:Nat):Rat)+1 := by
+      conv => lhs; rw [show xs.length = xs.length-1+1 by omega]
+      simp
+    grind
+  have r := correction xs xs.length d len hn
+  have e : (xs.length:Rat)^2 * (xs.length-1:Rat) * xs.length *
+      (mse xs xs.length d-d^2) = 0 := by grind
+  simp only [Rat.mul_eq_zero,Rat.pow_succ,Rat.pow_zero] at e
+  grind
+end Sampling
+#print axioms Sampling.upper
+#print axioms Sampling.census
+
+namespace Sampling
+theorem baseline (d x y r : Rat) (bias : d^2 ≤ 4*y) (residual : x^2 ≤ 20*r) :
+    (d+x)^2 ≤ 24*(y+r) := by
+  have := nonnegSq (5*d-x)
+  grind
+
+theorem corrected (z d y r : Rat) (bias : d^2 ≤ 4*y) (variance : z-d^2 ≤ 20*r)
+    (pos : 0 ≤ r) : z ≤ 24*(y+r) := by
+  have := nonnegSq d
+  grind
+end Sampling
+#print axioms Sampling.baseline
+#print axioms Sampling.corrected
+
+namespace Boundless.Curated.CS_H_CI_0089
+variable {n G H A : Nat}
+abbrev Arms (n : Nat) := Fin n → Bool → Rat
+
+def delta (a b : Arms n) (i : Fin n) :=
+  (a i true-a i false)-(b i true-b i false)
+
+def diffs (a b : Arms n) := (List.finRange n).map (delta a b)
+
+def controlled (a b : Arms n) (r : Rat) :=
+  ∀ t, total (fun i => dist (a i t) (b i t)) ≤ r
+
+theorem pairSum (u v w : Fin n → Rat) (h : ∀ i, u i ≤ v i+w i) :
+    total u ≤ total v + total w := by
+  unfold total
+  induction List.finRange n with
+  | nil => simp; grind
+  | cons i xs ih =>
+    have := h i
+    simp only [List.map_cons,List.sum_cons]
+    grind
+
+theorem bridge (a b c : Arms n) (r s : Rat)
+    (p : controlled a b r) (q : controlled b c s) : controlled a c (r+s) := by
+  intro t
+  have e := pairSum (fun i => dist (a i t) (c i t))
+    (fun i => dist (a i t) (b i t)) (fun i => dist (b i t) (c i t))
+    (by intro i; unfold dist; grind)
+  have := p t
+  have := q t
+  grind
+
+theorem representations (w : World n) (h : admissible w G H A) :
+    controlled (gold w) (rendered w) ((G:Rat)+H) := by
+  obtain ⟨_,lip,_,ranges,g,hb,_⟩ := h
+  intro t
+  have e := pairSum (fun i => dist (gold w i t) (rendered w i t))
+    (fun i => dist (w.feature (w.text i t)) (w.g (w.text i t)))
+    (fun i => dist (w.background (w.text i false)) (w.h (w.text i false)))
+    (fun i => lip i _ _ _ _ (ranges i t).1 (ranges i false).2.2.1
+      (ranges i t).2.1 (ranges i false).2.2.2.1)
+  have := g t
+  grind
+
+def bounded (a : Arms n) := ∀ i t, unitRange (a i t)
+
+theorem mass (a b : Arms n) (r : Rat) (ha : bounded a) (hb : bounded b)
+    (e : controlled a b r) :
+    total (fun i => dist (delta a b i) 0) ≤ 2*r ∧ Sampling.sq (diffs a b) ≤ 4*r := by
+  have p := pairSum (fun i => dist (delta a b i) 0)
+    (fun i => dist (a i true) (b i true)) (fun i => dist (a i false) (b i false))
+    (by intro i; unfold delta dist; grind)
+  have f := e false
+  have t := e true
+  have m : total (fun i => dist (delta a b i) 0) ≤ 2*r := by grind
+  refine ⟨m,?_⟩
+  have aux (i : Fin n) : delta a b i ^ 2 ≤ dist (delta a b i) 0 + dist (delta a b i) 0 := by
+    have u := ha i true
+    have v := ha i false
+    have x := hb i true
+    have y := hb i false
+    unfold unitRange at u v x y
+    have l : -2 ≤ delta a b i := by unfold delta; grind
+    have k : delta a b i ≤ 2 := by unfold delta; grind
+    unfold dist
+    split
+    · have := Rat.mul_nonneg (show 0 ≤ -delta a b i by grind) (show 0 ≤ 2+delta a b i by grind)
+      grind
+    · have := Rat.mul_nonneg (show 0 ≤ delta a b i by grind) (show 0 ≤ 2-delta a b i by grind)
+      grind
+  have q := pairSum (fun i => delta a b i ^ 2) (fun i => dist (delta a b i) 0)
+    (fun i => dist (delta a b i) 0) aux
+  have z : total (fun i => delta a b i ^ 2) ≤ 4*r := by grind
+  simpa [total,Sampling.sq,diffs,List.map_map,Function.comp_def] using z
+
+def checkedArms (w : World n) : Design → Arms n
+  | .annotation => rendered w
+  | .joint => gold w
+
+def allowance (G H A : Nat) : Design → Rat
+  | .annotation => A
+  | .joint => (G:Rat)+H+A
+
+theorem access (w : World n) (h : admissible w G H A) (d : Design) :
+    bounded (checkedArms w d) ∧ bounded w.label ∧
+    controlled (checkedArms w d) w.label (allowance G H A d) := by
+  have rep := representations w h
+  obtain ⟨out,_,_,v,_,_,lab⟩ := h
+  refine ⟨?_,fun i t => (v i t).2.2.2.2,?_⟩
+  · intro i t
+    cases d
+    · exact out i _ _ (v i t).2.1 (v i false).2.2.2.1
+    · exact out i _ _ (v i t).1 (v i false).2.2.1
+  · cases d
+    · exact lab
+    · exact bridge _ _ _ _ _ rep lab
+
+def avg (a : Arms n) := total (fun i => a i true-a i false)/(n:Rat)
+
+theorem sumDelta (a b : Arms n) :
+    (diffs a b).sum = total (fun i => a i true-a i false) -
+      total (fun i => b i true-b i false) := by
+  unfold diffs total
+  induction List.finRange n with
+  | nil => simp; grind
+  | cons i xs ih =>
+    simp only [List.map_cons,List.sum_cons]
+    unfold delta at *
+    grind
+
+theorem signed (a b : Arms n) (r : Rat) (ha : bounded a) (hb : bounded b)
+    (c : controlled a b r) :
+    -2*r ≤ (diffs a b).sum ∧ (diffs a b).sum ≤ 2*r := by
+  have l := (mass a b r ha hb c).1
+  have aux (xs : List (Fin n)) :
+      let u := (xs.map (fun i => dist (delta a b i) 0)).sum;
+      -u ≤ (xs.map (delta a b)).sum ∧ (xs.map (delta a b)).sum ≤ u := by
+    induction xs with
+    | nil => simp
+    | cons i xs ih =>
+      simp only [List.map_cons,List.sum_cons]
+      have v : -dist (delta a b i) 0 ≤ delta a b i ∧ delta a b i ≤ dist (delta a b i) 0 := by
+        unfold dist
+        grind
+      grind
+  have z := aux (List.finRange n)
+  unfold total at l
+  unfold diffs
+  grind
+
+theorem auditEnvelope (w : World n) (h : admissible w G H A) (d : Design)
+    (hn : 2 ≤ n) (m : Rat) (pos : 0<m) (cap : m≤n) :
+    let a := checkedArms w d
+    let b := allowance G H A d
+    let xs := diffs a w.label
+    let bias := avg a-effect w
+    (-2*b ≤ xs.sum ∧ xs.sum ≤ 2*b) ∧
+    (n:Rat)^2*(n-1:Rat)*m*(Sampling.mse xs m bias-bias^2) ≤
+      ((n:Rat)-m)*n*(4*b) := by
+  obtain ⟨ha,hb,c⟩ := access w h d
+  refine ⟨signed _ _ _ ha hb c,?_⟩
+  have len : (diffs (checkedArms w d) w.label).length = n := by simp [diffs]
+  have q := Sampling.upper _ m (avg (checkedArms w d)-effect w) _ (by rw [len]; exact hn)
+    pos (by rw [len]; exact cap) (mass _ _ _ ha hb c).2
+  rw [len] at q
+  exact q
+end Boundless.Curated.CS_H_CI_0089
+#print axioms Boundless.Curated.CS_H_CI_0089.auditEnvelope
+
+namespace Boundless.Curated.CS_H_CI_0089
+variable {n : Nat}
+
+def readPair (d : Design) (r : Reply) : Bool → Rat :=
+  match d,r.validation with
+  | .joint, some (_,_,y) => y
+  | _, _ => r.checked
+
+def visit (d : Design) : (is : List (Fin n)) → Rat → Plan n is.length
+  | [], z => .stop (z/n)
+  | i::is, z => .ask i fun r =>
+      visit d is (z+(readPair d r true - readPair d r false))
+
+theorem visits (w : World n) (d : Design) (is : List (Fin n)) (z : Rat) :
+    run w d (visit d is z) =
+    (z+(is.map (fun i => checkedArms w d i true-checkedArms w d i false)).sum)/n := by
+  induction is generalizing z with
+  | nil => simp [visit,run]; grind
+  | cons i is ih =>
+    have e : readPair d (answer w d i) = checkedArms w d i := by cases d <;> rfl
+    rw [visit,run,ih,e,List.map_cons,List.sum_cons]
+    grind
+
+def censusPlan (n : Nat) (d : Design) : Estimator n n :=
+  ⟨1,by decide,fun _ _ => cast (congrArg (Plan n) (List.length_finRange (n:=n))) (visit d (List.finRange n) 0)⟩
+
+theorem transport {a b : Nat} (h : a=b) (w : World n) (d : Design) (p : Plan n a) :
+    run w d (cast (congrArg (Plan n) h) p) = run w d p := by cases h; rfl
+
+theorem censusRisk (w : World n) (d : Design) :
+    risk d (censusPlan n d) w = (avg (checkedArms w d)-effect w)^2 := by
+  have z (j : Fin (censusPlan n d).seeds) :
+      run w d ((censusPlan n d).choose w.toPanel j) = avg (checkedArms w d) := by
+    have e := transport ((List.length_finRange (n:=n))) w d (visit d (List.finRange n) 0)
+    rw [visits] at e
+    simp only [avg,total]
+    unfold censusPlan
+    simp only
+    rw [e]
+    grind
+  unfold risk
+  simp only [z,total]
+  change ((List.finRange 1).map (fun _ => (avg (checkedArms w d)-effect w)^2)).sum / (1:Rat) = _
+  rw [show List.finRange 1 = [0] by decide]
+  simp
+  grind
+
+theorem jointExact (w : World n) : risk .joint (censusPlan n .joint) w = 0 := by
+  rw [censusRisk]
+  unfold avg checkedArms effect
+  grind
+end Boundless.Curated.CS_H_CI_0089
+#print axioms Boundless.Curated.CS_H_CI_0089.jointExact
+
+namespace Boundless.Curated.CS_H_CI_0089.Seed
+variable {α : Type}
+
+def copies (xs : List α) : Nat → List α
+  | 0 => []
+  | r+1 => xs ++ copies xs r
+
+theorem size (xs : List α) (r : Nat) : (copies xs r).length = r*xs.length := by
+  induction r with
+  | zero => simp [copies]
+  | succ r ih => simp [copies,ih,Nat.succ_mul,Nat.add_comm]
+
+theorem copiesSum (xs : List α) (r : Nat) (f : α → Rat) :
+    ((copies xs r).map f).sum = (r:Rat)*(xs.map f).sum := by
+  induction r with
+  | zero => simp [copies]
+  | succ r ih => simp [copies,ih]; grind
+
+def draws : List α → Nat → List (List α)
+  | [],_ => [[]]
+  | i::xs,m => copies ((draws xs (m-1)).map (i :: ·)) m ++
+      copies (draws xs m) (xs.length+1-m)
+
+def count : Nat → Nat
+  | 0 => 1
+  | n+1 => (n+1)*count n
+
+theorem countPos (n : Nat) : 0<count n := by
+  induction n with
+  | zero => decide
+  | succ n ih => exact Nat.mul_pos (by omega) ih
+
+theorem card (xs : List α) (m : Nat) (h : m≤xs.length) :
+    (draws xs m).length = count xs.length := by
+  induction xs generalizing m with
+  | nil => rfl
+  | cons i xs ih =>
+    rw [draws,List.length_append,size,size,List.length_map,List.length_cons,count]
+    simp only [List.length_cons] at h
+    rw [ih (m-1) (by omega)]
+    by_cases e : m≤xs.length
+    · rw [ih m e,← Nat.add_mul]; congr 1; omega
+    · rw [show xs.length+1-m=0 by omega,Nat.zero_mul,Nat.add_zero,
+          show m=xs.length+1 by omega]
+
+theorem short (xs : List α) (m : Nat) (ys : List α) (e : ys ∈ draws xs m) :
+    ys.length ≤ m := by
+  have sub {ys : List α} (l : List (List α)) (r : Nat) (h : ys ∈ copies l r) : ys ∈ l := by
+    induction r with
+    | zero => simp [copies] at h
+    | succ r ih => simp [copies] at h; exact h.elim id ih
+  induction xs generalizing m ys with
+  | nil => simp [draws] at e; simp [e]
+  | cons i xs ih =>
+    rw [draws,List.mem_append] at e
+    rcases e with a|b
+    · have p : m≠0 := by intro z; simp [z,copies] at a
+      obtain ⟨l,t,rfl⟩ := List.mem_map.mp (sub _ _ a)
+      have := ih (m-1) l t
+      simp; omega
+    · exact ih m ys (sub _ _ b)
+
+def err (f : α → Rat) (z : Rat) (l : List α) := (z+(l.map f).sum)^2
+
+theorem combine (n c a b m : Rat) (pos : 0<n) :
+    m*(c*a)+(n-m)*(c*b) = n*c*((m*a+(n-m)*b)/n) := by
+  have := Rat.div_mul_cancel (a:=m*a+(n-m)*b) (show n≠0 by grind)
+  grind
+
+theorem moment (xs : List α) (f : α → Rat) (z : Rat) (m : Nat) (h : m≤xs.length) :
+    ((draws xs m).map (err f z)).sum =
+    (count xs.length:Rat)*Sampling.loss (xs.map f) m z := by
+  induction xs generalizing m z with
+  | nil => simp [draws,err,count,Sampling.loss]; grind
+  | cons i xs ih =>
+    simp only [List.length_cons] at h
+    have take :
+        (m:Rat)*((((draws xs (m-1)).map (i :: ·)).map (err f z)).sum) =
+        (m:Rat)*((count xs.length:Rat)*Sampling.loss (xs.map f) ((m:Rat)-1) (z+f i)) := by
+      cases m with
+      | zero => simp
+      | succ m =>
+        have eq : err f z ∘ (i :: ·) = err f (z+f i) := by
+          funext l
+          simp [err]
+          grind
+        rw [List.map_map,eq,Nat.succ_sub_one,ih _ _ (by omega)]
+        simp
+        rw [show (m:Rat)+1-1=m by grind]
+    have skip :
+        ((xs.length+1-m:Nat):Rat)*((draws xs m).map (err f z)).sum =
+        ((xs.length:Rat)+1-m)*((count xs.length:Rat)*Sampling.loss (xs.map f) m z) := by
+      by_cases u : m≤xs.length
+      · rw [ih _ m u]
+        have e : ((xs.length+1-m:Nat):Rat)+(m:Rat)=(xs.length:Rat)+1 := by
+          rw [← Rat.natCast_add,Nat.sub_add_cancel h]
+          simp
+        grind
+      · rw [show m=xs.length+1 by omega]
+        simp
+        grind
+    rw [draws,List.map_append,List.sum_append,copiesSum,copiesSum,take,skip,
+        List.length_cons,count,List.map_cons,Sampling.loss,List.length_map,Rat.natCast_mul]
+    simp
+    apply combine
+    grind
+
+variable {n m : Nat}
+
+def collect (p : Panel n) (d : Design) (den : Rat) :
+    (k : Nat) → List (Fin n) → Rat → Plan n k
+  | 0,_,z => .stop (z/den)
+  | _+1,[],z => .stop (z/den)
+  | k+1,i::is,z => .ask i fun r =>
+      collect p d den k is (z+((readPair d r true-readPair d r false)-
+        (p.label i true-p.label i false)))
+
+theorem result (w : World n) (d : Design) (den : Rat) (k : Nat)
+    (is : List (Fin n)) (z : Rat) (h : is.length ≤ k) :
+    run w d (collect w.toPanel d den k is z) =
+      (z+(is.map (delta (checkedArms w d) w.label)).sum)/den := by
+  induction k generalizing is z with
+  | zero =>
+    have e : is=[] := by simpa using h
+    subst is
+    simp [collect,run]
+    grind
+  | succ k ih =>
+    cases is with
+    | nil => simp [collect,run]; grind
+    | cons i is =>
+      have e : readPair d (answer w d i) = checkedArms w d i := by cases d <;> rfl
+      rw [collect,run,ih _ _ (by simpa using h),e,List.map_cons,List.sum_cons]
+      unfold delta
+      grind
+
+def policy (n m : Nat) (h : m≤n) (d : Design) : Estimator n m :=
+  let deck := draws (List.finRange n) m
+  ⟨deck.length,by
+    unfold deck
+    rw [card _ _ (by simpa using h)]
+    exact countPos _,fun p j => collect p d m m (deck.get j) ((m:Rat)*avg p.label)⟩
+
+theorem getMap (l : List α) (f : α → Rat) :
+    total (fun i => f (l.get i)) = (l.map f).sum := by
+  unfold total
+  congr 1
+  apply List.ext_getElem
+  · simp
+  · intro i h₁ h₂
+    rw [List.getElem_map,List.getElem_map,List.getElem_finRange]
+    rfl
+
+theorem translate (w : World n) (d : Design) (u : Rat) :
+    u * (avg (checkedArms w d)-effect w) -
+    u * (diffs (checkedArms w d) w.label).sum / (diffs (checkedArms w d) w.label).length =
+    u*avg w.label-u*effect w := by
+  rw [sumDelta]
+  simp only [avg,diffs,List.length_map,List.length_finRange,Rat.div_def]
+  grind
+
+theorem scale (x t u y : Rat) (nz : u ≠ 0) :
+    ((u*x+t)/u-y)^2 = (u*x-u*y+t)^2/u^2 := by
+  have e := Rat.div_mul_cancel (a:=u*x+t) nz
+  have v : ((u*x+t)/u-y)*u=u*x-u*y+t := by grind
+  rw [← v]
+  grind
+
+theorem divSum (xs : List α) (f : α → Rat) (r : Rat) :
+    (xs.map (fun l => f l/r)).sum = (xs.map f).sum/r := by
+  induction xs with
+  | nil => simp [Rat.div_def]
+  | cons i xs ih =>
+    rw [List.map_cons,List.sum_cons,List.map_cons,List.sum_cons,ih]
+    simp only [Rat.div_def]
+    grind
+
+theorem actualRisk (w : World n) (d : Design) (h : m≤n) (pos : 0<m) :
+    risk d (policy n m h d) w =
+      Sampling.mse (diffs (checkedArms w d) w.label) m (avg (checkedArms w d)-effect w) := by
+  let is := List.finRange n
+  let deck := draws is m
+  let f := delta (checkedArms w d) w.label
+  let z := (m:Rat)*avg w.label-(m:Rat)*effect w
+  have len : m≤is.length := by simpa [is] using h
+  have nz : (m:Rat)≠0 := by have := Rat.natCast_pos.mpr pos; grind
+  have c : (count is.length:Rat)≠0 := by have := Rat.natCast_pos.mpr (countPos is.length); grind
+  have point (j : Fin deck.length) :
+      (run w d ((policy n m h d).choose w.toPanel j)-effect w)^2 =
+      err f z (deck.get j)/(m:Rat)^2 := by
+    change (run w d (collect w.toPanel d m m (deck.get j) ((m:Rat)*avg w.label))-effect w)^2 = _
+    rw [result _ _ _ _ _ _ (short is m _ (deck.get_mem j)),scale _ _ _ _ nz]
+    rfl
+  unfold risk
+  change total (fun j : Fin deck.length => (run w d ((policy n m h d).choose w.toPanel j)-effect w)^2) /
+    (deck.length:Rat) = _
+  simp only [point]
+  rw [getMap deck (fun l => err f z l/(m:Rat)^2),divSum deck (err f z)]
+  unfold deck
+  rw [moment is f z m len,card is m len]
+  unfold Sampling.mse
+  rw [translate]
+  change ((count is.length:Rat)*Sampling.loss (is.map f) m z / (m:Rat)^2) /
+    (count is.length:Rat) = Sampling.loss (is.map f) m z / (m:Rat)^2
+  grind
+end Boundless.Curated.CS_H_CI_0089.Seed
+#print axioms Boundless.Curated.CS_H_CI_0089.Seed.actualRisk
