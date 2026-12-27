@@ -185,3 +185,13 @@ Slots.Graph.Machine.fixedRun proves that after 5 length(z) + 9f + 8 ticks, the d
     (15N + 8)N + 9 polyBound(c 3^k, k+1, N).
 
 The data tape passes between queries. Auxiliary markers and the staged query are prepared separately for each run. Their preparation, the outer batch loop, output storage and single-tape compilation remain outside the tick count. This is a multitape simulation result.
+
+### Initializing the controller from a delimited query
+
+[Loader.lean](Loader.lean) supplies a finite-mode loader. Its source tape begins with f one bits, a zero delimiter and the query z. All four marker tapes start blank. The loader plants their markers, processes each fuel bit in two ticks, replaces the delimiter by a blank, copies the query and rewinds until it encounters that blank. The source cells are cleared. The proof covers zero fuel and an empty query.
+
+Slots.Graph.Machine.bootSpec proves that 2f + 2 length(z) + 5 ticks produce the exact earlier start configuration. Slots.Graph.Machine.loadedSpec includes initialization, execution and cleanup in 7 length(z) + 11f + 13 ticks. Slots.Graph.Machine.loadedBatch proves the same batch decision and data tape restoration with a bound of
+
+    (21N + 13)N + 11 polyBound(c 3^k, k+1, N).
+
+The six-tape setup allows a stationary write. Each call receives its own delimited source and blank auxiliary tapes. Generating the unary time limit and query stream, recycling auxiliary tapes across calls, storing answers and compiling to one tape are still separate obligations.
