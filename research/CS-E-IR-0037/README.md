@@ -2,6 +2,14 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Uniform logarithmic query bound
+
+[UniformLog.lean](UniformLog.lean) proves Growth.uniformLog. For all 2 ≤ k ≤ n and m ≤ n there is a single query budget q valid for every transitive tournament of size n, with qk ≤ n(12L+16), where L = floor(log₂ n).
+
+Growth.scaledWidths gives the more precise budget floor((nL + m(L+k−1))/(k−1)). Within a round with no new resolutions, two queried items at the same level cannot both keep their level. Their disjoint subtrees merge under the better item, promoting it. Consequently the number of unchanged items is at most the difference between the maximum queried level and the previous floor, plus one. The maximum becomes a valid new floor. Summed level gains and floor increases therefore pay k−1 units per round. Combining this estimate with variableBudget for k ≥ 4(L+2) gives the uniform theorem.
+
+The estimate still loses a factor of order log k for full rankings and does not achieve the conjectured top-m dependence in general. Local repository validation and a separate import of normalized portal definitions passed. No official comparator result is claimed.
+
 ## A query bound including binary comparisons
 
 [PhaseBudget.lean](PhaseBudget.lean) proves Growth.smallWidths for every k ≥ 2 and m ≤ n. With L = floor(log₂ n), the executable procedure stops within nL + m(L+1) queries. For full rankings this gives 2nL + n, matching the conjectured order for each fixed width. The estimate alone does not provide a uniform improvement as k grows or the sharp dependence on small m.
