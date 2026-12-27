@@ -195,3 +195,13 @@ Slots.Graph.Machine.bootSpec proves that 2f + 2 length(z) + 5 ticks produce the 
     (21N + 13)N + 11 polyBound(c 3^k, k+1, N).
 
 The six-tape setup allows a stationary write. Each call receives its own delimited source and blank auxiliary tapes. Generating the unary time limit and query stream, recycling auxiliary tapes across calls, storing answers and compiling to one tape are still separate obligations.
+
+### Reusing the four auxiliary marker tapes
+
+[Recycle.lean](Recycle.lean) proves Slots.Graph.Machine.reuseSpec and recycledBatch. A single seed step prepares the four blank marker tapes. After each query, the origin and sweep heads are already at their markers. Early termination may leave the timer head short of its marker. The simulation invariant bounds the remaining distance by the original fuel f, so a rightward scan needs at most f moves and one final test.
+
+The next query receives the actual returned data and marker tapes. The invariant permits arbitrary numbers of stored blank cells to the left of each marker. For the batch, the data tape is restored exactly and the output checker agrees with batchTest. After the one seed step the charged bound is
+
+    (21N + 14)N + 12 polyBound(c 3^k, k+1, N).
+
+Each call still takes a separately supplied delimited source. Generating the source, accumulating answers and compiling the outer computation to a single tape remain open.
