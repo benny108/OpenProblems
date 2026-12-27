@@ -291,3 +291,6 @@ Cost.lean extends Build.lean. Index.rowsTime counts 3T+4m+1 scheduled ticks for 
 
 ### Scratch copy and answer tape
 Scratch.lean extends Cost.lean. Index.duplicateSpec restores both copies of the input after a forward pass and two rewinds. Index.sparseLoop proves the loop gives the same result and cost starting with just one blank answer cell, including for zero queries. Index.fpScratch adds a scheduled 4N+5 ticks for duplication. The optimizer workspace, supplied lengths, outer control and single-tape compilation remain separate.
+
+### Optimizer workspace
+Space.lean extends Scratch.lean. Index.prepareSpec restores the input and allocates the optimizer data tape from an empty tape by scanning a triple input copy and the unary fuel schedule. Index.fpProvisioned includes the preparation schedule from Index.spaceCost. With p = polyBound c k (3N), this adds 18N+14+3p+k(3p+12N+6) scheduled ticks. Lengths and fuel limits are supplied. Outer control and single-tape compilation remain open.
