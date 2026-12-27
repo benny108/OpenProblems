@@ -2,6 +2,18 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Adjustable growth threshold for top-m queries
+
+[Multiscale.lean](Multiscale.lean) proves Growth.multiscale. Let L = floor(log₂ n), m ≤ n, a ≥ 2, n < a^l and 2a < k. A valid budget for every hidden order is
+
+    floor((n l + m (2a L + k)) / (k − 2a)).
+
+Growth.sparseRanking gives qk ≤ 4nl if 4a ≤ k and m(2aL+k) ≤ nl. For example, n = 2^1024, k = 256, m = n/1024, a = 64 and l = 171 give a budget of about 2.34n, compared with 4.02n from scaledWidths. This arithmetic example compares upper bounds only.
+
+In a flat round, group queried subtrees by dyadic level. Among items at one level, the first in hidden order whose size grows by less than a factor a covers the remaining suffix at that level. Disjointness bounds this suffix by 2a items. The spread of the levels telescopes until a new position resolves. Each item can grow by a factor a at most l times. Unlike variableBudget, the denominator here does not subtract a multiple of log n.
+
+This is a partial bound with local repository checks and a separate normalized definition import. It does not establish the full conjecture or carry official comparator validation.
+
 ## Uniform logarithmic query bound
 
 [UniformLog.lean](UniformLog.lean) proves Growth.uniformLog. For all 2 ≤ k ≤ n and m ≤ n there is a single query budget q valid for every transitive tournament of size n, with qk ≤ n(12L+16), where L = floor(log₂ n).
