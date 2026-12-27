@@ -273,3 +273,6 @@ Counter.lean extends Direct.lean. Fuel.Index.increment verifies a three-state bi
 
 ### Streaming reduction
 Stream.lean extends Counter.lean. Index.fusion proves that issuing queries one by one preserves both the answer tape and final configuration of the batch implementation. Index.fpStream carries the extra counter cost through to the conditional colouring decision. The driver still uses a unary iteration list and high-level query assembly. No full single-tape implementation or unconditional FP separation is claimed.
+
+### Query assembly
+Copy.lean extends Stream.lean. Index.assembled verifies three scans, delimiter insertion and rewinds, restoring both supplied source tapes. Index.copiedSpec feeds the resulting tape into the scheduler and loader and proves equality with resume. Index.copyBatch bounds the scheduled scan and rewind cost by (9N+10)N. Lengths and initial tape views are supplied. Integration with the streaming driver and compilation to a single tape remain open.

@@ -3100,3 +3100,942 @@ theorem total (q : Nat) (t : Table q) (c k n : Nat) (rs : List Vertex)
 #print axioms exactWord
 #print axioms total
 end Slots.Graph.Machine.Fuel
+
+namespace Slots.Graph.Machine.Fuel
+open Boundless.Problems.Reserve.MachineModel
+
+inductive State where
+  | emit | restore | test | returnQuery | returnWord | done
+
+structure Machine where
+  state : State
+  src : Tape
+  dst : Tape
+  query : Tape
+
+def retreat (x : Tape) := move x x.right.head?.join false
+
+def transition (a : Machine) : Machine :=
+  match a.state with
+  | .emit =>
+    if a.src.right.head?.join = none then ⟨.restore,retreat a.src,a.dst,a.query⟩
+    else ⟨.emit,push a.src,push a.dst,a.query⟩
+  | .restore =>
+    if a.src.right.head?.join = none then ⟨.test,move a.src none true,a.dst,a.query⟩
+    else ⟨.restore,retreat a.src,a.dst,a.query⟩
+  | .test =>
+    if a.query.right.head?.join = none then ⟨.returnQuery,a.src,a.dst,retreat a.query⟩
+    else ⟨.emit,a.src,a.dst,move a.query a.query.right.head?.join true⟩
+  | .returnQuery =>
+    if a.query.right.head?.join = none then
+      ⟨.returnWord,a.src,retreat a.dst,move a.query none true⟩
+    else ⟨.returnQuery,a.src,a.dst,retreat a.query⟩
+  | .returnWord =>
+    if a.dst.right.head?.join = none then ⟨.done,a.src,move a.dst none true,a.query⟩
+    else ⟨.returnWord,a.src,retreat a.dst,a.query⟩
+  | .done => a
+
+def ticks : Nat → Machine → Machine
+  | 0,a => a
+  | n+1,a => ticks n (transition a)
+
+theorem plus (n m : Nat) (a : Machine) :
+    ticks (n+m) a = ticks m (ticks n a) := by
+  induction n generalizing a with
+  | zero => simp [ticks]
+  | succ n ih => rw [Nat.succ_add,ticks]; exact ih _
+
+theorem emitTicks (i j k : Nat) (z : Tape) :
+    ticks (j+1) ⟨.emit,onesTape i j,sink k,z⟩ =
+      ⟨.restore,retreat (onesTape (i+j) 0),sink (k+j),z⟩ := by
+  induction j generalizing i k with
+  | zero => rfl
+  | succ j ih =>
+    have u : push (onesTape i (j+1)) = onesTape (i+1) j := by
+      simp [push,onesTape,move,List.replicate_succ]
+    have v : push (sink k) = sink (k+1) := by simp [push,sink,move,List.replicate_succ]
+    have h : (onesTape i (j+1)).right.head?.join = some true := by
+      simp [onesTape,List.replicate_succ]
+    rw [ticks]
+    simp only [transition,h,reduceCtorEq,ite_false,u,v,ih]
+    rw [show i+1+j=i+(j+1) by omega,show k+1+j=k+(j+1) by omega]
+
+theorem restoreTicks (i j : Nat) (d z : Tape) :
+    ticks (i+1) ⟨.restore,retreat (onesTape i j),d,z⟩ =
+      ⟨.test,onesTape 0 (i+j),d,z⟩ := by
+  induction i generalizing j with
+  | zero => cases j <;> simp [ticks,transition,retreat,onesTape,move,List.replicate_succ]
+  | succ i ih =>
+    have e : retreat (onesTape (i+1) j) = onesTape i (j+1) := by
+      cases j <;> simp [retreat,onesTape,move,List.replicate_succ]
+    have h : (onesTape i (j+1)).right.head?.join = some true := by
+      simp [onesTape,List.replicate_succ]
+    rw [ticks,e]
+    simp only [transition,h,reduceCtorEq,ite_false,ih]
+    rw [show i+(j+1)=i+1+j by omega]
+
+theorem returnTicks (i j : Nat) (d z : Tape) :
+    ticks (i+1) ⟨.returnWord,d,retreat (onesTape i j),z⟩ =
+      ⟨.done,d,onesTape 0 (i+j),z⟩ := by
+  induction i generalizing j with
+  | zero => cases j <;> simp [ticks,transition,retreat,onesTape,move,List.replicate_succ]
+  | succ i ih =>
+    have e : retreat (onesTape (i+1) j) = onesTape i (j+1) := by
+      cases j <;> simp [retreat,onesTape,move,List.replicate_succ]
+    have h : (onesTape i (j+1)).right.head?.join = some true := by
+      simp [onesTape,List.replicate_succ]
+    rw [ticks,e]
+    simp only [transition,h,reduceCtorEq,ite_false,ih]
+    rw [show i+(j+1)=i+1+j by omega]
+
+def view (xs ys : List Bool) := stored (xs.map some ++ [none]) ys
+
+theorem rewindQuery (xs ys : List Bool) (s d : Tape) :
+    ticks (xs.length+1) ⟨.returnQuery,s,d,retreat (view xs ys)⟩ =
+      ⟨.returnWord,s,retreat d,view [] (xs.reverse ++ ys)⟩ := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> rfl
+  | cons b xs ih =>
+    have e : retreat (view (b::xs) ys) = view xs (b::ys) := by cases ys <;> rfl
+    rw [List.length_cons,ticks,e,List.reverse_cons,List.append_assoc]
+    exact ih (b::ys)
+
+theorem repeatTicks (xs ys : List Bool) (m k : Nat) :
+    ticks ((2*m+3)*(ys.length+1))
+      ⟨.emit,onesTape 0 m,sink k,view xs ys⟩ =
+      ⟨.returnQuery,onesTape 0 m,sink (k+m*(ys.length+1)),
+        retreat (view (ys.reverse ++ xs) [])⟩ := by
+  have pass (x : Tape) (j : Nat) :
+      ticks (2*m+3) ⟨.emit,onesTape 0 m,sink j,x⟩ =
+        transition ⟨.test,onesTape 0 m,sink (j+m),x⟩ := by
+    rw [show 2*m+3 = (m+1+(m+1))+1 by omega,plus,plus (m+1) (m+1),
+      emitTicks,Nat.zero_add,restoreTicks]
+    rfl
+  induction ys generalizing xs k with
+  | nil =>
+    simp only [List.length_nil,Nat.zero_add,Nat.mul_one,pass,List.reverse_nil,List.nil_append]
+    rfl
+  | cons b ys ih =>
+    rw [List.length_cons,Nat.mul_succ (2*m+3),Nat.add_comm _ (2*m+3),
+      plus (2*m+3),pass]
+    have e : transition ⟨.test,onesTape 0 m,sink (k+m),view xs (b::ys)⟩ =
+        ⟨.emit,onesTape 0 m,sink (k+m),view (b::xs) ys⟩ := rfl
+    rw [e,ih,List.reverse_cons,List.append_assoc,Nat.mul_succ m (ys.length+1),
+      show k+m+m*(ys.length+1)=k+(m*(ys.length+1)+m) by omega]
+    rfl
+
+def duration (m r : Nat) := (2*m+3)*(r+1)+(r+1)+(m*(r+1)+1)
+
+theorem finitePass (z : List Bool) (m : Nat) :
+    ticks (duration m z.length) ⟨.emit,onesTape 0 m,sink 0,view [] z⟩ =
+      ⟨.done,onesTape 0 m,onesTape 0 (m*(z.length+1)),view [] z⟩ := by
+  unfold duration
+  rw [plus,plus ((2*m+3)*(z.length+1)) (z.length+1),repeatTicks,
+    List.append_nil,Nat.zero_add]
+  have h := rewindQuery z.reverse [] (onesTape 0 m) (sink (m*(z.length+1)))
+  rw [List.length_reverse,List.reverse_reverse,List.append_nil] at h
+  rw [h]
+  exact returnTicks _ 0 _ _
+#print axioms finitePass
+
+def build (c : Nat) (z : List Bool) : Nat → Tape × Tape × Nat
+  | 0 => (onesTape 0 c,view [] z,0)
+  | k+1 =>
+    let prev := build c z k
+    let cost := duration (polyBound c k z.length) z.length
+    let out := ticks cost ⟨.emit,prev.1,sink 0,prev.2.1⟩
+    (out.dst,out.query,prev.2.2+cost)
+
+theorem buildSpec (c : Nat) (z : List Bool) (k : Nat) :
+    let b := build c z k
+    b.1 = onesTape 0 (polyBound c k z.length) ∧ b.2.1 = view [] z ∧
+    b.2.2 ≤ k*(3*polyBound c k z.length+4*z.length+5) := by
+  induction k with
+  | zero => simp [build,polyBound]
+  | succ k ih =>
+    obtain ⟨e,r,h⟩ := ih
+    have eq : polyBound c (k+1) z.length = polyBound c k z.length * (z.length+1) := by
+      simp [polyBound,Nat.pow_succ,Nat.mul_assoc]
+    have le : polyBound c k z.length ≤ polyBound c (k+1) z.length := by
+      rw [eq]; exact Nat.le_mul_of_pos_right _ (by omega)
+    have u := Nat.mul_le_mul_left k
+      (show 3*polyBound c k z.length+4*z.length+5 ≤ 3*polyBound c (k+1) z.length+4*z.length+5 by omega)
+    simp only [build,e,r,finitePass,← eq]
+    refine ⟨True.intro,True.intro,?_⟩
+    have dur : duration (polyBound c k z.length) z.length =
+        3*polyBound c (k+1) z.length+4*z.length+5 := by
+      unfold duration
+      rw [Nat.add_mul,Nat.mul_assoc,← eq]
+      omega
+    rw [dur,Nat.succ_mul k]
+    omega
+
+theorem buildWord (c : Nat) (z : List Bool) (k : Nat) :
+    (build c z k).1 = stored [none] (unaryFuel c z k) := by
+  rw [(buildSpec c z k).1,fuelWord]
+  simp [onesTape,stored]
+def loopCost (c k : Nat) (zs : List (List Bool)) :=
+  (zs.map fun z => (build c z k).2.2).sum
+
+theorem loopSum (c k N : Nat) (zs : List (List Bool))
+    (h : ∀ z ∈ zs, z.length ≤ 3*N) :
+    loopCost c k zs ≤ k*(3*batchFuel zs c k + (12*N+5)*zs.length) := by
+  induction zs with
+  | nil => simp [loopCost,batchFuel]
+  | cons z zs ih =>
+    specialize ih (fun y hy => h y (by simp [hy]))
+    have len := h z (by simp)
+    have u := Nat.mul_le_mul_left k
+      (show 3*polyBound c k z.length+4*z.length+5 ≤ 3*polyBound c k z.length+(12*N+5) by omega)
+    have v := (buildSpec c z k).2.2
+    simp only [loopCost,batchFuel,List.map_cons,List.sum_cons,List.length_cons] at ih ⊢
+    rw [Nat.mul_succ (12*N+5),Nat.mul_add 3,
+      show ∀ a b d e : Nat, a+b+(d+e) = (a+e)+(b+d) by intros; omega,Nat.mul_add k]
+    exact Nat.add_le_add (Nat.le_trans v u) ih
+
+theorem loopTotal (q : Nat) (t : Table q) (c k n : Nat) (rs : List Vertex)
+    (len : rs.length=2*n) (L R : List Cell) :
+    let x := Wire.input (3*n) rs
+    let N := x.length
+    let b := generatedDecision t c k n rs L R
+    let P := polyBound (c*3^k) (k+1) N
+    b.1 = batchTest t c k n rs ∧
+    b.2.2 + ((sources c k x).map List.length).sum + ripple (triangle (docs x)) [] +
+      loopCost c k (generate x) ≤
+      (30*N+19)*N + 13*P + k*(3*P+(12*N+5)*N) := by
+  intro x N b P
+  obtain ⟨ok,old⟩ := generatedSpec t c k n rs len L R
+  refine ⟨ok,Nat.add_le_add old ?_⟩
+  have eq : generate x = queries x (3*n) := generateSpec _ _
+  rw [eq]
+  obtain ⟨count,size⟩ := Wire.queryBounds n rs len
+  have sub : ∀ z ∈ queries x (3*n), z.length ≤ 3*N := by
+    intro z hz
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hz
+    have h := size i (List.mem_range.mp hi)
+    rw [encEq] at h
+    exact h
+  apply Nat.le_trans (loopSum c k N _ sub)
+  apply Nat.mul_le_mul_left
+  apply Nat.add_le_add (Nat.mul_le_mul_left 3 (polynomial n rs len c k))
+  apply Nat.mul_le_mul_left
+  simpa only [queries,List.length_map,List.length_range] using count
+
+#print axioms buildWord
+#print axioms loopTotal
+end Slots.Graph.Machine.Fuel
+
+namespace Slots.Graph.Machine.Fuel
+open Boundless.Problems.Reserve.MachineModel
+
+def dest (k : Nat) (tail : List Cell) : Tape :=
+  ⟨List.replicate k (some true) ++ [none],tail⟩
+
+theorem emitOver (i j k : Nat) (z : Tape) (tail : List Cell) :
+    ticks (j+1) ⟨.emit,onesTape i j,dest k tail,z⟩ =
+      ⟨.restore,retreat (onesTape (i+j) 0),dest (k+j) (tail.drop j),z⟩ := by
+  induction j generalizing i k tail with
+  | zero => simp [ticks,transition,onesTape]
+  | succ j ih =>
+    have u : push (onesTape i (j+1)) = onesTape (i+1) j := by
+      simp [push,onesTape,move,List.replicate_succ]
+    have v : push (dest k tail) = dest (k+1) tail.tail := by
+      simp [push,dest,move,List.replicate_succ]
+    have h : (onesTape i (j+1)).right.head?.join = some true := by
+      simp [onesTape,List.replicate_succ]
+    rw [ticks]
+    simp only [transition,h,reduceCtorEq,ite_false,u,v,ih]
+    rw [show i+1+j=i+(j+1) by omega,show k+1+j=k+(j+1) by omega]
+    cases tail <;> simp
+
+theorem repeatOver (xs ys : List Bool) (m k : Nat) (tail : List Cell) :
+    ticks ((2*m+3)*(ys.length+1))
+      ⟨.emit,onesTape 0 m,dest k tail,view xs ys⟩ =
+      ⟨.returnQuery,onesTape 0 m,dest (k+m*(ys.length+1)) (tail.drop (m*(ys.length+1))),
+        retreat (view (ys.reverse ++ xs) [])⟩ := by
+  have pass (x : Tape) (j : Nat) (l : List Cell) :
+      ticks (2*m+3) ⟨.emit,onesTape 0 m,dest j l,x⟩ =
+        transition ⟨.test,onesTape 0 m,dest (j+m) (l.drop m),x⟩ := by
+    rw [show 2*m+3 = (m+1+(m+1))+1 by omega,plus,plus (m+1) (m+1),
+      emitOver,Nat.zero_add,restoreTicks]
+    rfl
+  induction ys generalizing xs k tail with
+  | nil =>
+    simp only [List.length_nil,Nat.zero_add,Nat.mul_one,pass,List.reverse_nil,List.nil_append]
+    rfl
+  | cons b ys ih =>
+    rw [List.length_cons,Nat.mul_succ (2*m+3),Nat.add_comm _ (2*m+3),
+      plus (2*m+3),pass]
+    have e : transition ⟨.test,onesTape 0 m,dest (k+m) (tail.drop m),view xs (b::ys)⟩ =
+        ⟨.emit,onesTape 0 m,dest (k+m) (tail.drop m),view (b::xs) ys⟩ := rfl
+    rw [e,ih,List.reverse_cons,List.append_assoc,List.drop_drop,Nat.mul_succ m (ys.length+1),
+      show k+m+m*(ys.length+1)=k+(m*(ys.length+1)+m) by omega,
+      Nat.add_comm m (m*(ys.length+1))]
+    rfl
+
+theorem overwrite (z : List Bool) (m old : Nat) (le : old ≤ m) :
+    ticks (duration m z.length) ⟨.emit,onesTape 0 m,onesTape 0 old,view [] z⟩ =
+      ⟨.done,onesTape 0 m,onesTape 0 (m*(z.length+1)),view [] z⟩ := by
+  let l := List.replicate old (some true : Cell) ++ [none]
+  let M := m*(z.length+1)
+  have tail : retreat (dest M (l.drop M)) = retreat (onesTape M 0) := by
+    have h : old ≤ M := Nat.le_trans le (Nat.le_mul_of_pos_right _ (by omega))
+    by_cases eq : old = M
+    · have a : l.drop M = [none] := by
+        unfold l; rw [← eq]; simp
+      rw [a]; rfl
+    have a : l.drop M = [] := List.drop_eq_nil_of_le (by simp [l]; omega)
+    rw [a]; rfl
+  rw [show onesTape 0 old = dest 0 l from rfl]
+  unfold duration
+  rw [plus,plus ((2*m+3)*(z.length+1)) (z.length+1),repeatOver,List.append_nil,Nat.zero_add]
+  have h := rewindQuery z.reverse [] (onesTape 0 m) (dest M (l.drop M))
+  rw [List.length_reverse,List.reverse_reverse,List.append_nil,tail] at h
+  rw [h]
+  exact returnTicks _ 0 _ _
+
+-- At a pass boundary only the roles of the two heads change.
+def dispatch : Nat × Machine → Nat × Machine
+  | (0,⟨.done,s,d,z⟩) => (0,⟨.done,s,d,z⟩)
+  | (k+1,⟨.done,s,d,z⟩) => (k,⟨.emit,d,s,z⟩)
+  | (k,a) => (k,transition a)
+
+def runPasses : Nat → Nat × Machine → Nat × Machine
+  | 0,a => a
+  | n+1,a => runPasses n (dispatch a)
+
+theorem runPlus (n m : Nat) (a : Nat × Machine) :
+    runPasses (n+m) a = runPasses m (runPasses n a) := by
+  induction n generalizing a with
+  | zero => simp [runPasses]
+  | succ n ih => rw [Nat.succ_add,runPasses]; exact ih _
+
+theorem doneStays (n : Nat) (s d z : Tape) :
+    ticks n ⟨.done,s,d,z⟩ = ⟨.done,s,d,z⟩ := by
+  induction n with
+  | zero => rfl
+  | succ n ih => exact ih
+
+theorem reachesDone (n k : Nat) (a : Machine) (s d z : Tape)
+    (h : ticks n a = ⟨.done,s,d,z⟩) :
+    ∃ j ≤ n, runPasses j (k,a) = (k,⟨.done,s,d,z⟩) := by
+  induction n generalizing a with
+  | zero => exact ⟨0,Nat.le_refl _,congrArg (fun x => (k,x)) h⟩
+  | succ n ih =>
+    obtain ⟨state,x,y,w⟩ := a
+    cases state with
+    | done =>
+      rw [doneStays] at h
+      exact ⟨0,Nat.zero_le _,congrArg (fun x => (k,x)) h⟩
+    | _ =>
+      rw [ticks] at h
+      obtain ⟨j,le,e⟩ := ih _ h
+      refine ⟨j+1,by omega,?_⟩
+      cases k <;> exact e
+
+theorem bounded (n : Nat) (a : Nat × Machine) : (runPasses n a).1 ≤ a.1 := by
+  induction n generalizing a with
+  | zero => exact Nat.le_refl _
+  | succ n ih =>
+    rw [runPasses]
+    apply Nat.le_trans (ih _)
+    obtain ⟨k,state,x,y,z⟩ := a
+    cases k <;> cases state <;> simp [dispatch]
+
+def boundary (m old : Nat) (z : List Bool) : Machine :=
+  ⟨.done,onesTape 0 old,onesTape 0 m,view [] z⟩
+
+theorem scheduled (k m old : Nat) (z : List Bool) (le : old ≤ m) :
+    let M := polyBound m k z.length
+    ∃ n ≤ k*(3*M+4*z.length+6), ∃ p ≤ M,
+      runPasses n (k,boundary m old z) = (0,boundary M p z) := by
+  induction k generalizing m old with
+  | zero =>
+    simp only [polyBound,Nat.pow_zero,Nat.mul_one]
+    exact ⟨0,Nat.zero_le _,old,le,rfl⟩
+  | succ k ih =>
+    let b := m*(z.length+1)
+    let M := polyBound b k z.length
+    have mb : m ≤ b := Nat.le_mul_of_pos_right _ (by omega)
+    have bm : b ≤ M := Nat.le_mul_of_pos_right _ (Nat.pow_pos (by omega))
+    have eq : polyBound m (k+1) z.length = M := by
+      unfold M b polyBound
+      rw [Nat.pow_succ,Nat.mul_assoc,Nat.mul_comm (z.length+1)]
+    obtain ⟨j,h,e⟩ := reachesDone _ k _ _ _ _ (overwrite z m old le)
+    obtain ⟨n,u,p,v,g⟩ := ih b m mb
+    change n ≤ k*(3*M+4*z.length+6) at u
+    have dur : duration m z.length = 3*b+4*z.length+5 := by
+      unfold duration b
+      rw [Nat.add_mul,Nat.mul_assoc]
+      omega
+    rw [eq]
+    refine ⟨1+j+n,by rw [Nat.succ_mul k]; omega,p,v,?_⟩
+    rw [runPlus,runPlus 1]
+    change runPasses n (runPasses j (k,⟨.emit,onesTape 0 m,onesTape 0 old,view [] z⟩)) = _
+    rw [e]
+    exact g
+
+def budget (c k : Nat) (z : List Bool) := k*(3*polyBound c k z.length+4*z.length+6)
+
+theorem fixedSchedule (c k : Nat) (z : List Bool) :
+    let out := runPasses (budget c k z) (k,boundary c 0 z)
+    out.1 = 0 ∧ out.2.state = .done ∧ out.2.query = view [] z ∧
+    out.2.dst = stored [none] (unaryFuel c z k) := by
+  obtain ⟨n,h,p,_,e⟩ := scheduled k c 0 z (Nat.zero_le _)
+  have idle (i : Nat) (a b : Nat) :
+      runPasses i (0,boundary a b z) = (0,boundary a b z) := by
+    induction i with
+    | zero => rfl
+    | succ i ih => exact ih
+  change n ≤ budget c k z at h
+  rw [← Nat.add_sub_of_le h,runPlus,e,idle]
+  simp [boundary,onesTape,stored,fuelWord]
+
+def scheduleCost (c k : Nat) (zs : List (List Bool)) := (zs.map (budget c k)).sum
+theorem scheduleSum (c k N : Nat) (zs : List (List Bool))
+    (h : ∀ z ∈ zs, z.length ≤ 3*N) :
+    scheduleCost c k zs ≤ k*(3*batchFuel zs c k + (12*N+6)*zs.length) := by
+  induction zs with
+  | nil => simp [scheduleCost,batchFuel]
+  | cons z zs ih =>
+    specialize ih (fun y hy => h y (by simp [hy]))
+    have len := h z (by simp)
+    have u := Nat.mul_le_mul_left k
+      (show 3*polyBound c k z.length+4*z.length+6 ≤ 3*polyBound c k z.length+(12*N+6) by omega)
+    simp only [scheduleCost,batchFuel,List.map_cons,List.sum_cons,List.length_cons] at ih ⊢
+    rw [Nat.mul_succ (12*N+6),Nat.mul_add 3,
+      show ∀ a b d e : Nat, a+b+(d+e) = (a+e)+(b+d) by intros; omega,Nat.mul_add k]
+    exact Nat.add_le_add u ih
+
+theorem scheduleTotal (q : Nat) (t : Table q) (c k n : Nat) (rs : List Vertex)
+    (len : rs.length=2*n) (L R : List Cell) :
+    let x := Wire.input (3*n) rs
+    let N := x.length
+    let b := generatedDecision t c k n rs L R
+    let P := polyBound (c*3^k) (k+1) N
+    b.1 = batchTest t c k n rs ∧
+    b.2.2 + ((sources c k x).map List.length).sum + ripple (triangle (docs x)) [] +
+      scheduleCost c k (generate x) ≤
+      (30*N+19)*N + 13*P + k*(3*P+(12*N+6)*N) := by
+  intro x N b P
+  obtain ⟨ok,old⟩ := generatedSpec t c k n rs len L R
+  refine ⟨ok,Nat.add_le_add old ?_⟩
+  have eq : generate x = queries x (3*n) := generateSpec _ _
+  rw [eq]
+  obtain ⟨count,size⟩ := Wire.queryBounds n rs len
+  have sub : ∀ z ∈ queries x (3*n), z.length ≤ 3*N := by
+    intro z hz
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hz
+    have h := size i (List.mem_range.mp hi)
+    rw [encEq] at h
+    exact h
+  apply Nat.le_trans (scheduleSum c k N _ sub)
+  apply Nat.mul_le_mul_left
+  apply Nat.add_le_add (Nat.mul_le_mul_left 3 (polynomial n rs len c k))
+  apply Nat.mul_le_mul_left
+  simpa only [queries,List.length_map,List.length_range] using count
+
+
+#print axioms fixedSchedule
+#print axioms scheduleTotal
+end Slots.Graph.Machine.Fuel
+
+namespace Slots.Graph.Machine.Fuel
+open Boundless.Problems.Reserve.MachineModel
+variable {q : Nat}
+
+-- The budget head reads the scheduler output. The query head stays parked
+-- until the budget head reaches its trailing blank.
+structure Dual (q : Nat) where
+  word : Tape
+  reader : Loader q
+
+def feed (a : Dual q) : Dual q :=
+  let b := a.reader
+  match b.phase with
+  | .budget =>
+    if a.word.right.head?.join = some true then
+      ⟨move a.word none true,⟨.extra,b.source,setupStep .fuel b.work⟩⟩
+    else ⟨a.word,⟨.copy,b.source,b.work⟩⟩
+  | _ => ⟨a.word,pulse b⟩
+
+def readBoth : Nat → Dual q → Dual q
+  | 0,a => a
+  | n+1,a => readBoth n (feed a)
+
+theorem readAdd (n m : Nat) (a : Dual q) :
+    readBoth (n+m) a = readBoth m (readBoth n a) := by
+  induction n generalizing a with
+  | zero => simp [readBoth]
+  | succ n ih => rw [Nat.succ_add,readBoth]; exact ih _
+
+theorem readFuel (f : Nat) (l : List Cell) (z : Tape) (a : Config q) :
+    readBoth (2*f+1) ⟨stored l (List.replicate f true),⟨.budget,z,a⟩⟩ =
+      ⟨⟨List.replicate f none ++ l,[none]⟩,⟨.copy,z,setupRun (fuelOps f) a⟩⟩ := by
+  induction f generalizing l a with
+  | zero => rfl
+  | succ f ih =>
+    rw [show 2*(f+1)+1=2*f+1+1+1 by omega,readBoth,readBoth]
+    rw [List.replicate_succ (n:=f) (a:=true)]
+    have e : fuelOps (f+1) = .fuel :: .extra :: fuelOps f := by
+      simp [fuelOps,List.replicate_succ]
+    rw [e,setupRun,setupRun,List.replicate_succ',List.append_assoc]
+    exact ih (none::l) (setupStep .extra (setupStep .fuel a))
+
+theorem readQuery (z : List Bool) (x : Cell) (xs : List Cell) (a : Config q) (w : Tape) :
+    readBoth (2*z.length+1) ⟨w,⟨.copy,stored (x::xs) z,a⟩⟩ =
+      ⟨w,⟨.back,⟨xs,x::List.replicate (z.length+1) none⟩,setupRun (writeOps z) a⟩⟩ := by
+  induction z generalizing x xs a with
+  | nil => rfl
+  | cons y ys ih =>
+    have e : writeOps (y::ys) = Setup.put y :: (writeOps ys ++ [.rewind]) := by
+      simp [writeOps,List.replicate_succ',List.append_assoc]
+    rw [e,setupRun,setupAppend,List.length_cons,
+        show 2*(ys.length+1)+1 = (2*ys.length+1+1)+1 by omega,readBoth,
+        readAdd (2*ys.length+1) 1]
+    change readBoth 1 (readBoth (2*ys.length+1)
+      ⟨w,⟨.copy,stored (some y::x::xs) ys,setupStep (.put y) a⟩⟩) = _
+    rw [ih,List.replicate_succ (n:=ys.length+1)]
+    rfl
+
+def directStart (c k : Nat) (z : List Bool) (a : Config q) :=
+  let r := (runPasses (budget c k z) (k,boundary c 0 z)).2
+  (readBoth (bootTime (polyBound c k z.length) z) ⟨r.dst,⟨.seed,r.query,a⟩⟩).reader.work
+
+theorem directSpec (c k : Nat) (z : List Bool) (a : Config q) :
+    directStart c k z a = resume (polyBound c k z.length) z a := by
+  obtain ⟨_,_,u,v⟩ := fixedSchedule c k z
+  unfold directStart
+  dsimp only at u v ⊢
+  rw [u,v,fuelWord]
+  let f := polyBound c k z.length
+  have e : bootTime f z = ((2*f+1+(2*z.length+1))+1)+1+1 := by unfold bootTime; omega
+  unfold resume
+  rw [e,readBoth,readBoth,readAdd (2*f+1+(2*z.length+1)) 1,readAdd (2*f+1),
+    boot,boot,bootAdd (2*f+1+(2*z.length+1)) 1,bootAdd (2*f+1)]
+  let s := setupStep .first (setupStep .seed a)
+  change (readBoth 1 (readBoth (2*z.length+1) (readBoth (2*f+1)
+    ⟨stored [none] (List.replicate f true),⟨.budget,stored [none] z,s⟩⟩))).reader.work =
+    (boot 1 (boot (2*z.length+1) (boot (2*f+1)
+    ⟨.budget,⟨[],(List.replicate f true ++ false::z).map some⟩,s⟩))).work
+  rw [readFuel,readQuery,budgetPhase,copyPhase]
+  rfl
+
+def directQuery (t : Table q) (c k : Nat) (z : List Bool) (a : Config q) : Bool × Config q :=
+  let f := polyBound c k z.length
+  let b := clocked t (limit f z) (directStart c k z a)
+  let ans := match b.mode with | .done bit => bit | _ => false
+  (ans,{b with mode := .sim 0, timer := seekMark f b.timer})
+
+def directSpool (t : Table q) (c k : Nat) : List (List Bool) → Config q → Tape → Tape × Config q × Nat
+  | [],s,a => (a,s,0)
+  | z::zs,s,a =>
+    let f := polyBound c k z.length
+    let b := directQuery t c k z s
+    let r := directSpool t c k zs b.2 (move a (some b.1) true)
+    (move r.1 r.1.right.head?.join false,r.2.1,
+      bootTime f z + limit f z + f + 3 + budget c k z + r.2.2)
+
+theorem directSpoolSpec (t : Table q) (c k : Nat) (zs : List (List Bool)) (a : Config q) (y : Tape) :
+    let b := spool t c k zs a y
+    directSpool t c k zs a y = (b.1,b.2.1,b.2.2 + scheduleCost c k zs) := by
+  induction zs generalizing a y with
+  | nil => rfl
+  | cons z zs ih =>
+    have e : directQuery t c k z a = reuseQuery t (polyBound c k z.length) z a := by
+      unfold directQuery
+      rw [directSpec]
+      rfl
+    simp only [directSpool,spool,e,ih,scheduleCost,List.map_cons,List.sum_cons]
+    congr 2 <;> omega
+
+def directDecision (t : Table q) (c k n : Nat) (rs : List Vertex) (L R : List Cell) :=
+  let x := Wire.input (3*n) rs
+  let N := x.length
+  let a := blank (3*N+2*polyBound c k (3*N)+2) L R
+  let zs := generate x
+  let b := directSpool t c k zs (prime q a) ⟨[],List.replicate (zs.length+1) none⟩
+  let result := tapeCheck n N rs b.1
+  (result.1,result.2.1,b.2.2+result.2.2)
+
+theorem directBatch (t : Table q) (c k n : Nat) (rs : List Vertex)
+    (len : rs.length=2*n) (L R : List Cell) :
+    let x := Wire.input (3*n) rs
+    let N := x.length
+    let P := polyBound (c*3^k) (k+1) N
+    let out := directDecision t c k n rs L R
+    out.1 = batchTest t c k n rs ∧
+    out.2.1 = stored [] (execute t c k (queries x (3*n))).1 ∧
+    out.2.2 ≤ (27*N+16)*N+12*P + k*(3*P+(12*N+6)*N) := by
+  intro x N P out
+  have eq : out = ((tapeDecision t c k n rs L R).1,(tapeDecision t c k n rs L R).2.1,
+      (tapeDecision t c k n rs L R).2.2 + scheduleCost c k (queries x (3*n))) := by
+    dsimp only [out,directDecision,tapeDecision]
+    rw [generateSpec,directSpoolSpec]
+    dsimp only
+    rw [Nat.add_right_comm _ (scheduleCost c k (queries x (3*n)))]
+  obtain ⟨a,b,h⟩ := answerBound t c k n rs len L R
+  rw [eq]
+  refine ⟨a,b,Nat.add_le_add h ?_⟩
+  obtain ⟨count,size⟩ := Wire.queryBounds n rs len
+  have sub : ∀ z ∈ queries x (3*n), z.length ≤ 3*N := by
+    intro z hz
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hz
+    have g := size i (List.mem_range.mp hi)
+    rw [encEq] at g
+    exact g
+  apply Nat.le_trans (scheduleSum c k N _ sub)
+  apply Nat.mul_le_mul_left
+  apply Nat.add_le_add (Nat.mul_le_mul_left 3 (polynomial n rs len c k))
+  apply Nat.mul_le_mul_left
+  simpa only [queries,List.length_map,List.length_range] using count
+#print axioms directSpec
+#print axioms directBatch
+end Slots.Graph.Machine.Fuel
+
+namespace Slots.Graph.Machine.Fuel
+open Boundless.Problems.Reserve.MachineModel
+theorem fpDirect (f : List Bool → List Bool) (hf : FP f) :
+    ∃ (c k q : Nat) (t : Table q),
+    ∀ (n : Nat), 0<n → ∀ (L : Nat → K), 0<L 0 → (∀ i j, i<j → L i<L j) →
+    ∀ rs : List Vertex, rs.length=2*n →
+      (rs.flatMap edges).Perm (List.range (3*n) ++ List.range (3*n)) →
+      (∀ r ∈ rs, (edges r).Nodup) →
+      (∃ π : Fin (3*n) → Fin (3*n), bij π ∧
+        f (Wire.input (3*n) rs) = Wire.encodeRanking π ∧
+        ∀ σ : Fin (3*n) → Fin (3*n), bij σ →
+          matrixScore (fun j => L 0/L j) rs σ ≤ matrixScore (fun j => L 0/L j) rs π) →
+      let x := Wire.input (3*n) rs
+      let N := x.length
+      let P := polyBound (c*3^k) (k+1) N
+      let out := directDecision t c k n rs [] []
+      out.2.2 ≤ (27*N+16)*N+12*P + k*(3*P+(12*N+6)*N) ∧
+      (out.1 = true ↔
+        ∃ colour : Nat → Nat, ∀ r ∈ rs, ((edges r).map colour).Perm [0,1,2]) := by
+  obtain ⟨c,k,q,t,h⟩ := fpBatch (K:=K) f hf
+  refine ⟨c,k,q,t,?_⟩
+  intro n hn L pos incL rs len inc dist sol
+  obtain ⟨e,_,u⟩ := directBatch t c k n rs len [] []
+  refine ⟨u,?_⟩
+  rw [e]
+  exact (h n hn L pos incL rs len inc dist sol).2
+#print axioms fpDirect
+end Slots.Graph.Machine.Fuel
+
+namespace Slots.Graph.Machine.Fuel.Index
+open Boundless.Problems.Reserve.MachineModel
+
+def table : Table 2 := fun s x _ =>
+  if s=0 then
+    if x=some true then .step 0 (some false) true else .step 1 (some true) false
+  else if s=1 then
+    if x=none then .step 2 none true else .step 1 x false
+  else .accept
+
+def outcome (f : Nat) (s : Fin 3) (a : Tape) :=
+  (counted table f s a,finishTape table f s a)
+
+theorem one (f : Nat) (s next : Fin 3) (a : Tape) (w : Cell) (dir : Bool)
+    (h : table s a.right.head?.join false = .step next w dir) :
+    outcome (f+1) s a = let b := outcome f next (move a w dir)
+                        ((b.1.1,b.1.2+1),b.2) := by
+  simp only [outcome,counted,finishTape,h]
+
+def digits (i : Nat) (bs : List Bool) : Tape :=
+  ⟨List.replicate i (some false) ++ [none],bs.map some⟩
+
+def before (i : Nat) (bs : List Bool) : Tape :=
+  ⟨(List.replicate i (some false) ++ [none]).tail,
+    (List.replicate i (some false) ++ [none]).head?.join :: bs.map some⟩
+
+theorem rewind (i extra : Nat) (bs : List Bool) :
+    outcome (extra+(i+2)) 1 (before i bs) =
+      ((true,i+2),digits 0 (List.replicate i false ++ bs)) := by
+  induction i generalizing bs with
+  | zero =>
+    rw [show extra+(0+2)=extra+1+1 by omega,one _ _ 2 _ none true rfl]
+    rfl
+  | succ i ih =>
+    rw [show extra+(i+1+2)=extra+(i+2)+1 by omega,
+      one _ _ 1 _ (some false) false (by simp [table,before,List.replicate_succ])]
+    rw [show move (before (i+1) bs) (some false) false = before i (false::bs) by
+          simp [move,before,List.replicate_succ],ih,List.replicate_succ']
+    simp
+
+theorem increment (bs : List Bool) (i extra : Nat) :
+    outcome (extra+(2*touches bs+i+1)) 0 (digits i bs) =
+      ((true,2*touches bs+i+1),digits 0 (List.replicate i false ++ bump bs)) := by
+  induction bs generalizing i with
+  | nil =>
+    rw [touches,show extra+(2*1+i+1)=extra+(i+2)+1 by omega,
+      one _ _ 1 _ (some true) false rfl,
+      show move (digits i []) (some true) false = before i [true] from rfl,rewind]
+    simp [bump,Nat.add_comm]
+  | cons b xs ih =>
+    cases b with
+    | false =>
+      rw [touches,show extra+(2*1+i+1)=extra+(i+2)+1 by omega,
+        one _ _ 1 _ (some true) false rfl,
+        show move (digits i (false::xs)) (some true) false = before i (true::xs) from rfl,rewind]
+      simp [bump,Nat.add_comm]
+    | true =>
+      rw [touches,show extra+(2*(touches xs+1)+i+1)=extra+(2*touches xs+(i+1)+1)+1 by omega,
+        one _ _ 0 _ (some false) true rfl,
+        show move (digits i (true::xs)) (some false) true = digits (i+1) xs by
+          simp [digits,move,List.replicate_succ],ih,List.replicate_succ']
+      simp [bump]
+      omega
+
+theorem uniform (bs : List Bool) :
+    outcome (2*bs.length+3) 0 (digits 0 bs) = ((true,2*touches bs+1),digits 0 (bump bs)) := by
+  have h : touches bs ≤ bs.length+1 := by
+    induction bs with
+    | nil => decide
+    | cons b xs ih => cases b <;> simp [touches] <;> omega
+  obtain ⟨k,hk⟩ := Nat.exists_eq_add_of_le
+    (show 2*touches bs+0+1 ≤ 2*bs.length+3 by omega)
+  rw [hk,Nat.add_comm]
+  simpa using increment bs 0 k
+
+def tapeQueries (x : List Bool) : List Unit → Tape → List (List Bool) × Nat
+  | [],_ => ([],0)
+  | _::xs,a =>
+    let b := outcome (2*a.right.length+3) 0 a
+    let r := tapeQueries x xs b.2
+    ((x.map (fun _ => true) ++ [false] ++ x ++ a.right.filterMap id)::r.1,b.1.2+r.2)
+
+theorem tapeSpec (x : List Bool) (l : List Unit) (bs : List Bool) :
+    tapeQueries x l (digits 0 bs) = (makeQueries x l bs,2*ripple l bs+l.length) := by
+  induction l generalizing bs with
+  | nil => rfl
+  | cons u xs ih =>
+    have h : (digits 0 bs).right.filterMap id = bs := by
+      change (bs.map some).filterMap id = bs
+      induction bs with
+      | nil => rfl
+      | cons b xs hi => exact congrArg (List.cons b) hi
+    rw [tapeQueries,h,show (digits 0 bs).right.length = bs.length by simp [digits],uniform]
+    simp only [ih,makeQueries,ripple,List.length_cons,Prod.mk.injEq,true_and]
+    omega
+
+theorem batch (n : Nat) (rs : List Vertex) (len : rs.length=2*n) :
+    let x := Wire.input (3*n) rs
+    let r := tapeQueries x (triangle (docs x)) (digits 0 [])
+    r.1 = queries x (3*n) ∧ r.2 ≤ 5*x.length := by
+  let x := Wire.input (3*n) rs
+  have h := rippleBound (triangle (docs x)) []
+  have num := (Wire.queryBounds n rs len).1
+  dsimp only
+  rw [tapeSpec]
+  refine ⟨generateSpec _ _,?_⟩
+  change 2*ripple (triangle (docs x)) [] + (triangle (docs x)).length ≤ 5*x.length
+  rw [triangleLength,parseDocs] at h ⊢
+  rw [show ones [] = 0 from rfl] at h
+  change 3*n*(3*n+1)/2 ≤ x.length at num
+  omega
+
+#print axioms increment
+#print axioms batch
+end Slots.Graph.Machine.Fuel.Index
+
+namespace Slots.Graph.Machine.Fuel.Index
+open Boundless.Problems.Reserve.MachineModel
+variable {q : Nat}
+
+-- Issue each query immediately, retaining only the current index between calls.
+def stream (t : Table q) (c k : Nat) (x : List Bool) :
+    List Unit → Tape → Config q → Tape → Tape × Config q × Nat
+  | [],_,s,a => (a,s,0)
+  | _::xs,i,s,a =>
+    let z := x.map (fun _ => true) ++ [false] ++ x ++ i.right.filterMap id
+    let f := polyBound c k z.length
+    let b := directQuery t c k z s
+    let j := outcome (2*i.right.length+3) 0 i
+    let r := stream t c k x xs j.2 b.2 (move a (some b.1) true)
+    (move r.1 r.1.right.head?.join false,r.2.1,
+      bootTime f z + limit f z + f + 3 + budget c k z + j.1.2 + r.2.2)
+
+theorem fusion (t : Table q) (c k : Nat) (x : List Bool) (l : List Unit)
+    (i : Tape) (s : Config q) (a : Tape) :
+    let z := tapeQueries x l i
+    let r := directSpool t c k z.1 s a
+    stream t c k x l i s a = (r.1,r.2.1,r.2.2+z.2) := by
+  induction l generalizing i s a with
+  | nil => rfl
+  | cons u xs ih =>
+    simp only [stream,tapeQueries,directSpool,ih]
+    congr 2 <;> omega
+
+def decideStream (t : Table q) (c k n : Nat) (rs : List Vertex) :=
+  let x := Wire.input (3*n) rs
+  let N := x.length
+  let a := blank (3*N+2*polyBound c k (3*N)+2) [] []
+  let l := triangle (docs x)
+  let b := stream t c k x l (digits 0 []) (prime q a) ⟨[],List.replicate (l.length+1) none⟩
+  let result := tapeCheck n N rs b.1
+  (result.1,result.2.1,b.2.2+result.2.2)
+
+theorem streamEq (t : Table q) (c k n : Nat) (rs : List Vertex) :
+    let x := Wire.input (3*n) rs
+    let d := directDecision t c k n rs [] []
+    decideStream t c k n rs =
+      (d.1,d.2.1,d.2.2+(tapeQueries x (triangle (docs x)) (digits 0 [])).2) := by
+  let x := Wire.input (3*n) rs
+  have h : (generate x).length = (triangle (docs x)).length := by
+    rw [generateSpec,triangleLength,parseDocs]
+    simp [queries]
+  dsimp only [decideStream,directDecision]
+  rw [fusion,h]
+  dsimp only
+  rw [show (tapeQueries x (triangle (docs x)) (digits 0 [])).1 = generate x by
+        rw [tapeSpec]; rfl]
+  rw [Nat.add_right_comm _ (tapeQueries x (triangle (docs x)) (digits 0 [])).2]
+theorem fpStream (f : List Bool → List Bool) (hf : FP f) :
+    ∃ (c k q : Nat) (t : Table q),
+    ∀ (n : Nat), 0<n → ∀ (L : Nat → K), 0<L 0 → (∀ i j, i<j → L i<L j) →
+    ∀ rs : List Vertex, rs.length=2*n →
+      (rs.flatMap edges).Perm (List.range (3*n) ++ List.range (3*n)) →
+      (∀ r ∈ rs, (edges r).Nodup) →
+      (∃ π : Fin (3*n) → Fin (3*n), bij π ∧
+        f (Wire.input (3*n) rs) = Wire.encodeRanking π ∧
+        ∀ σ : Fin (3*n) → Fin (3*n), bij σ →
+          matrixScore (fun j => L 0/L j) rs σ ≤ matrixScore (fun j => L 0/L j) rs π) →
+      let x := Wire.input (3*n) rs
+      let N := x.length
+      let P := polyBound (c*3^k) (k+1) N
+      let out := decideStream t c k n rs
+      out.2.2 ≤ (27*N+21)*N+12*P + k*(3*P+(12*N+6)*N) ∧
+      (out.1 = true ↔
+        ∃ colour : Nat → Nat, ∀ r ∈ rs, ((edges r).map colour).Perm [0,1,2]) := by
+  obtain ⟨c,k,q,t,h⟩ := fpDirect (K:=K) f hf
+  refine ⟨c,k,q,t,?_⟩
+  intro n hn L pos incL rs len inc dist sol
+  obtain ⟨bound,ok⟩ := h n hn L pos incL rs len inc dist sol
+  have extra := (batch n rs len).2
+  dsimp only
+  rw [streamEq]
+  refine ⟨?_,ok⟩
+  dsimp only
+  apply Nat.le_trans (Nat.add_le_add bound extra)
+  simp only [Nat.add_mul,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
+  omega
+
+#print axioms fusion
+#print axioms fpStream
+end Slots.Graph.Machine.Fuel.Index
+
+namespace Slots.Graph.Machine.Fuel.Index
+open Boundless.Problems.Reserve.MachineModel
+
+-- Copy from the scanned cell until the first blank. The unary pass emits the length prefix.
+def forward (unary : Bool) : Nat → Tape → Tape → Tape × Tape
+  | 0,s,d => (s,d)
+  | f+1,s,d =>
+    match s.right.head?.join with
+    | none => (s,d)
+    | some b => forward unary f (move s (some b) true) (move d (some (unary || b)) true)
+
+def endAt (xs : List Bool) : Tape := ⟨xs.map some ++ [none],[]⟩
+
+theorem pass (u : Bool) (xs ys zs : List Bool) :
+    forward u (ys.length+1) (view xs ys) (endAt zs) =
+    (view (ys.reverse ++ xs) [],endAt ((ys.map (fun b => u || b)).reverse ++ zs)) := by
+  induction ys generalizing xs zs with
+  | nil => rfl
+  | cons b ys ih =>
+    rw [List.length_cons,forward]
+    change forward u (ys.length+1) (view (b::xs) ys) (endAt ((u || b)::zs)) = _
+    rw [ih]
+    simp
+
+def reset (n : Nat) (a : Tape) :=
+  (ticks (n+1) ⟨.returnQuery,a,a,retreat a⟩).query
+
+theorem resetEnd (xs : List Bool) :
+    reset xs.length (endAt xs) = view [] xs.reverse := by
+  unfold reset
+  rw [show retreat (endAt xs) = retreat (view xs []) from rfl,rewindQuery]
+  simp
+
+theorem resetSrc (xs : List Bool) :
+    reset xs.length (view xs.reverse []) = view [] xs := by
+  unfold reset
+  rw [← List.length_reverse (as := xs),rewindQuery]
+  simp
+
+def assemble (n m : Nat) (s i : Tape) :=
+  let a := forward true (n+1) s (endAt [])
+  let b := forward false (n+1) (reset n a.1) (move a.2 (some false) true)
+  let d := forward false (m+1) i b.2
+  (reset n b.1,reset m d.1,reset (n+1+n+m) d.2)
+
+theorem assembled (x bs : List Bool) :
+    assemble x.length bs.length (view [] x) (view [] bs) =
+    (view [] x,view [] bs,view [] (x.map (fun _ => true) ++ [false] ++ x ++ bs)) := by
+  unfold assemble
+  simp only [pass,List.append_nil,resetSrc]
+  rw [show move (endAt (x.map (fun b => true || b)).reverse) (some false) true =
+        endAt (false::(x.map (fun b => true || b)).reverse) from rfl]
+  simp only [pass,List.append_nil,resetSrc]
+  simp
+  generalize h : bs.reverse ++ (x.reverse ++ false :: (x.map (fun _ => true)).reverse) = w
+  have hw := congrArg List.length h
+  simp at hw
+  rw [show x.length+1+x.length+bs.length = w.length by omega,resetEnd,← h]
+  simp
+
+#print axioms assembled
+end Slots.Graph.Machine.Fuel.Index
+
+namespace Slots.Graph.Machine.Fuel.Index
+open Boundless.Problems.Reserve.MachineModel
+variable {q : Nat}
+
+def copiedStart (c k n m : Nat) (s i : Tape) (a : Config q) :=
+  let z := (assemble n m s i).2.2
+  let len := n+1+n+m
+  let f := polyBound c k len
+  let r := (runPasses (k*(3*f+4*len+6)) (k,⟨.done,onesTape 0 0,onesTape 0 c,z⟩)).2
+  (readBoth (2*f+2*len+5) ⟨r.dst,⟨.seed,r.query,a⟩⟩).reader.work
+
+theorem copiedSpec (c k : Nat) (x bs : List Bool) (a : Config q) :
+    let z := x.map (fun _ => true) ++ [false] ++ x ++ bs
+    copiedStart c k x.length bs.length (view [] x) (view [] bs) a =
+      resume (polyBound c k z.length) z a := by
+  intro z
+  rw [← directSpec]
+  unfold copiedStart
+  rw [assembled,show x.length+1+x.length+bs.length = z.length by simp [z,Nat.add_assoc]; omega]
+  rfl
+
+-- Three forward scans (including blank tests), delimiter, four retreats and rewinds.
+def copyTicks (n m : Nat) :=
+  (n+1)+(n+1)+(m+1)+1+(n+2)+(n+2)+(m+2)+(n+1+n+m+2)
+
+theorem copyBatch (n : Nat) (rs : List Vertex) (len : rs.length=2*n) :
+    let x := Wire.input (3*n) rs
+    let l := List.range (3*n*(3*n+1)/2)
+    (l.map (fun j => copyTicks x.length (binary j).length)).sum ≤
+      (9*x.length+10)*x.length := by
+  intro x l
+  obtain ⟨num,size⟩ := Wire.queryBounds n rs len
+  have aux (ys : List Nat) (h : ∀ j ∈ ys, j < 3*n*(3*n+1)/2) :
+      (ys.map (fun j => copyTicks x.length (binary j).length)).sum ≤
+        (9*x.length+10)*ys.length := by
+    induction ys with
+    | nil => simp
+    | cons j ys ih =>
+      have u := size j (h j (by simp))
+      rw [encEq] at u
+      change (pair x (binary j)).length ≤ 3*x.length at u
+      simp only [pair,List.length_append,List.length_replicate,List.length_cons,List.length_nil] at u
+      have v := ih (fun i hi => h i (List.mem_cons_of_mem j hi))
+      rw [List.map_cons,List.sum_cons,List.length_cons,Nat.mul_succ]
+      unfold copyTicks at *
+      omega
+  exact Nat.le_trans (aux l (fun _ h => List.mem_range.mp h))
+    (Nat.mul_le_mul_left _ (by simpa only [l,List.length_range] using num))
+
+#print axioms copiedSpec
+#print axioms copyBatch
+end Slots.Graph.Machine.Fuel.Index
