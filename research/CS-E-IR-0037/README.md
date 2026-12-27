@@ -2,6 +2,16 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## End-to-end bound beyond one query width
+
+[Reach.lean](Reach.lean) proves **Growth.family** for every integer s≥2, b=2^s, k=b⁴, n=b⁸ and m≤b⁶. Starting with no comparisons, the [catalogue scheduler](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json) stops within **37k** queries for every hidden total order. Since n=k² and m can reach k^(3/2), this verifies the conjectured order for a family with unbounded m/k.
+
+More generally **Growth.beyondWidth** gives floor(n(4L+1)/k) queries for m≤n, k≤n, integers a≥2, n<a^L, n≤2^T, 2a(T+1)≤k and ma(T+1)≤nL. The family uses a=b, L=9 and T=8s. The unrestricted conjecture is still open here.
+
+This standalone file includes the preceding executable proof and connects the suffix calculation below to actual executions. Equal in-reach gives disjoint descendant sets by the forest property. Ordering selected items by true rank gives inclusion of the old suffix union in the new subtree. Growth.roundSlow bounds the number of slow visits in a round by the resolved-count increase plus one, multiplied by a(T+1). Growth.fastTotal counts multiplicative subtree expansions over each item's history. Growth.growthBudget combines them without assuming external visit records. Thus the scheduler correspondence for this bound no longer requires the paper-only step mentioned in the earlier notes.
+
+Checked locally under Lean 4.36.0 both standalone and with an independent import of the extracted scheduler through stopsWithin, using Nat notation and expanded bijectivity. This remains a local proof of a restricted regime.
+
 ## End-to-end bound for m ≤ k
 
 [Budget.lean](Budget.lean) proves **Forest.topAtMostWidth** for the executable transitive scheduler, starting from an empty comparison list. Whenever 2 ≤ k ≤ n and 1 ≤ m ≤ k, the Boolean stopping predicate holds within **floor(7n/k)** queries for every hidden total order. The theorem needs no external forest, trace, accounting or termination assumptions. This proves the requested order of growth in this regime since n/k ≤ (n−1)/(k−1). The unrestricted Conjecture 63 remains open here.
