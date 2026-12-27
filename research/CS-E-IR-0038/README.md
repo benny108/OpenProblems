@@ -1,6 +1,6 @@
 # Ideal α-DCG is NP-hard at row support two
 
-Bin Huang (@benny108), with OpenAI Codex assistance in the derivation, writing and Lean verification. AI-assisted research note for [Boundless Research CS-E-IR-0038](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0038.json), [discussion #1439](https://github.com/BoundlessResearch/OpenProblems/issues/1439). Catalogue attribution and [licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE). Pending independent review.
+Bin Huang (@benny108), with OpenAI Codex assistance in the derivation, writing and Lean verification. AI-assisted research note for [Boundless Research CS-E-IR-0038](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0038.json). Catalogue attribution and [licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE). Pending independent review.
 
 ## Claim
 
@@ -44,4 +44,10 @@ The exchange proof above covers real logarithmic discounts directly. The graph r
 
 The proof derives the gain multiplicities from the incidence list and shows that the sum of the weighted incident gains, scaled by four at α=1/2, is bounded by a graph-independent ceiling. Equality holds exactly when all three incident block colours differ at every vertex. The rational weight function must admit strict separating thresholds between the three blocks. The Lean hypothesis applies even beyond the last edge, where weights may simply be extended by the final weight. No within-block strict ordering is needed.
 
-Run lean Graph.lean with Lean 4.36.0. The repository CLI check passed using propext, Classical.choice and Quot.sound. Construction of the ordered incidences from an arbitrary graph permutation, the converse construction from a colouring, the logarithmic real weights and polynomial-time consequences remain paper arguments.
+Run lean Graph.lean with Lean 4.36.0. The repository CLI check passed using propext, Classical.choice and Quot.sound. Construction of the ordered incidences from an arbitrary graph permutation, the logarithmic real weights and polynomial-time consequences remain paper arguments.
+
+### From an edge colouring to an attaining ranking
+
+[Colour.lean](Colour.lean) includes the preceding incidence proof. Slots.Graph.colouredRanking starts with distinct edge IDs, one triple per vertex in arbitrary order, and an incidence multiset containing every edge twice. A proper colouring assigns the three different colours 0, 1 and 2 at each vertex. Filtering the edge list by colour and concatenating the three lists gives a permutation of the input. Each colour class has n edges because its projection onto the 2n vertices counts every member twice. Mapping each original ID to its index in the concatenated order puts the three incidences of every vertex in successive blocks. The proof checks preservation of every row up to permutation and equality with the ceiling.
+
+Lean 4.36.0 checked this direction for the rational separated-discount model with scaled gains 4, 2, 1. The remaining formal work includes arbitrary rankings, real logarithmic discounts and the computational reduction. This contribution does not decide the catalogue's FP proposition.
