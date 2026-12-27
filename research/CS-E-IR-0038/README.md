@@ -257,3 +257,13 @@ Slots.Graph.Machine.Fuel.bounded keeps the remaining pass count between zero and
     (30N + 19)N + 13P + k(3P + (12N + 6)N).
 
 This reuses the tapes within one query. It assumes an initial c-mark word and an empty destination for that query. The bounded pass count is represented by a natural number in Lean. Compiling these controls and the full query batch to the repository single-tape model remains open.
+
+### Feeding scheduled tapes directly into the decision procedure
+
+[Direct.lean](Direct.lean) connects the two scheduler outputs to the loader. The fuel head consumes unary marks until the first blank. The query head then copies the query and rewinds. directSpec proves that this produces the same working configuration as the delimited source, including zero fuel and empty queries.
+
+directBatch uses those configurations in every query and proves equality of the batch decision and the final answer tape with the reference computation. fpDirect specializes this to an assumed FP function returning optimal encodings. Under that assumption the decision agrees with cubic three-edge-colourability. The bound for the operations charged inside directDecision is
+
+    (27N + 16)N + 12P + k(3P + (12N + 6)N).
+
+This count includes pass scheduling, loading, simulation, marker return and answer tape operations. It excludes constructing the query list and initial tapes, outer control and arithmetic. The theorem is conditional. It does not construct an FP optimizer or a single-tape decision table.
