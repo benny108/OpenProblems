@@ -205,3 +205,13 @@ The next query receives the actual returned data and marker tapes. The invariant
     (21N + 14)N + 12 polyBound(c 3^k, k+1, N).
 
 Each call still takes a separately supplied delimited source. Generating the source, accumulating answers and compiling the outer computation to a single tape remain open.
+
+### Writing and checking the answer tape
+
+[Answers.lean](Answers.lean) writes each answer before the next query and rewinds the answer head after the batch. Slots.Graph.Machine.spoolSpec gives the exact stored sequence, including its trailing blank. lookupSpec proves that each document lookup returns the reference index and restores the entire tape. tapeCheckSpec composes these lookups for the three incident documents of each vertex.
+
+Slots.Graph.Machine.answerBound proves agreement with batchTest and shows that the final tape still contains the reference answers in order. The charged bound including writes, rewinding and lookup scans is
+
+    (27N + 16)N + 12 polyBound(c 3^k, k+1, N).
+
+The answer tape starts with one blank per query plus a trailing blank. The lookup charge counts scanned bits and return moves. Counter arithmetic, recursive control, colour checks, query generation and single-tape compilation are outside this charge. The complete FP question remains unresolved.
