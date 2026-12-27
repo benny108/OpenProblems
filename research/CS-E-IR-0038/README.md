@@ -276,3 +276,6 @@ Stream.lean extends Counter.lean. Index.fusion proves that issuing queries one b
 
 ### Query assembly
 Copy.lean extends Stream.lean. Index.assembled verifies three scans, delimiter insertion and rewinds, restoring both supplied source tapes. Index.copiedSpec feeds the resulting tape into the scheduler and loader and proves equality with resume. Index.copyBatch bounds the scheduled scan and rewind cost by (9N+10)N. Lengths and initial tape views are supplied. Integration with the streaming driver and compilation to a single tape remain open.
+
+### Integrated streaming driver
+Integrated.lean extends Copy.lean. Index.driveEq connects copied queries to the streamed optimizer calls and preserves the answer tape and final configuration. Index.fpIntegrated includes the scan and rewind schedule in the conditional colouring bound. Supplied lengths, the padded view of the counter, iteration control and tape allocation are still high-level operations. This is a scheduled cost bound, not a complete single-tape FP result.
