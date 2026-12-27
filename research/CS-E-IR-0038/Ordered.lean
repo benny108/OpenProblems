@@ -1,0 +1,725 @@
+-- Bin Huang (@benny108), OpenAI Codex assistance. CS-E-IR-0038.
+open Lean.Grind Std
+variable {K : Type} [Field K] [LE K] [LT K] [IsLinearOrder K] [LawfulOrderLT K]
+  [OrderedRing K] [OrderedAdd K]
+namespace Slots
+inductive Level where
+  | first | second | third
+open Level
+def gain : Level → K
+  | first => 4
+  | second => 2
+  | third => 1
+def price (u v : K) : Level → K
+  | first => 2*u+v
+  | second => v
+  | third => 0
+structure Slot (K : Type) where
+  weight : K
+  ideal : Level
+  actual : Level
+def Zone (u v : K) (s : Slot K) : Prop :=
+  match s.ideal with
+  | first => u < s.weight
+  | second => v < s.weight ∧ s.weight < u
+  | third => s.weight < v
+
+def value (f : Slot K → Level) (s : Slot K) := s.weight * gain (f s)
+def net (u v : K) (f : Slot K → Level) (s : Slot K) :=
+  value f s - price u v (f s)
+
+theorem localGap (u v : K) (h : v<u) (s : Slot K) (z : Zone u v s) :
+    net u v Slot.actual s ≤ net u v Slot.ideal s ∧
+    (net u v Slot.actual s = net u v Slot.ideal s → s.actual=s.ideal) := by
+  obtain ⟨w,i,a⟩ := s
+  cases i <;> cases a <;> simp [Zone,net,value,gain,price] at * <;> grind
+
+theorem totalGap (u v : K) (h : v<u) (xs : List (Slot K))
+    (z : ∀ s ∈ xs, Zone u v s) :
+    (xs.map (net u v Slot.actual)).sum ≤ (xs.map (net u v Slot.ideal)).sum ∧
+    ((xs.map (net u v Slot.actual)).sum = (xs.map (net u v Slot.ideal)).sum →
+      ∀ s ∈ xs, s.actual=s.ideal) := by
+  induction xs with
+  | nil => simp
+  | cons a l ih =>
+    have ha := localGap u v h a (z a (by simp))
+    have hl := ih (fun s hs => z s (by simp [hs]))
+    simp only [List.map_cons,List.sum_cons,List.mem_cons]
+    grind
+
+omit [LE K] [LT K] [IsLinearOrder K] [LawfulOrderLT K] [OrderedRing K] [OrderedAdd K] in
+theorem split (u v : K) (f : Slot K → Level) (xs : List (Slot K)) :
+    (xs.map (net u v f)).sum = (xs.map (value f)).sum -
+      ((xs.map f).map (price u v)).sum := by
+  induction xs with
+  | nil => simp; grind
+  | cons a l ih =>
+    simp only [List.map_cons,List.sum_cons,ih,net]
+    grind
+
+omit [LE K] [LT K] [IsLinearOrder K] [LawfulOrderLT K] [OrderedRing K] [OrderedAdd K] in
+theorem permSum {l k : List K} (p : l.Perm k) : l.sum=k.sum := by
+  induction p with
+  | nil => rfl
+  | cons _ _ ih => simp [ih]
+  | swap => simp only [List.sum_cons]; grind
+  | trans _ _ i j => exact i.trans j
+
+theorem optimal (u v : K) (h : v<u) (xs : List (Slot K))
+    (z : ∀ s ∈ xs, Zone u v s)
+    (p : (xs.map Slot.actual).Perm (xs.map Slot.ideal)) :
+    (xs.map (value Slot.actual)).sum ≤ (xs.map (value Slot.ideal)).sum ∧
+    ((xs.map (value Slot.actual)).sum = (xs.map (value Slot.ideal)).sum ↔
+      ∀ s ∈ xs, s.actual=s.ideal) := by
+  have e := permSum (p.map (price u v))
+  have t := totalGap u v h xs z
+  rw [split,split,e] at t
+  refine ⟨by grind,fun he => t.2 (by rw [he]),fun he => ?_⟩
+  have m : xs.map (value Slot.actual) = xs.map (value Slot.ideal) := by
+    apply List.map_congr_left
+    intro s hs
+    unfold value
+    rw [he s hs]
+  rw [m]
+end Slots
+#print axioms Slots.optimal
+
+namespace Slots.Graph
+open Level
+-- A vertex is represented by the ranked positions of its incident edges.
+structure Vertex where
+  x : Nat
+  y : Nat
+  z : Nat
+def edges (r : Vertex) := [r.x,r.y,r.z]
+def block (n j : Nat) : Level :=
+  if j<n then first else if j<2*n then second else third
+def proper (n : Nat) (r : Vertex) :=
+  block n r.x ≠ block n r.y ∧ block n r.x ≠ block n r.z ∧ block n r.y ≠ block n r.z
+def row (n : Nat) (w : Nat → K) (r : Vertex) : List (Slot K) :=
+  [⟨w r.x,block n r.x,first⟩,⟨w r.y,block n r.y,second⟩,⟨w r.z,block n r.z,third⟩]
+def columns (n : Nat) := List.range n ++ List.range n
+def positions (n i : Nat) := [i,n+i,2*n+i]
+def cubic (n : Nat) (rs : List Vertex) :=
+  rs.length=2*n ∧ (∀ r ∈ rs, r.x<r.y ∧ r.y<r.z) ∧
+  (rs.flatMap edges).Perm ((columns n).flatMap (positions n))
+
+omit [Field K] [LE K] [LT K] [IsLinearOrder K] [LawfulOrderLT K] [OrderedRing K] [OrderedAdd K] in
+theorem labels (n : Nat) (w : Nat → K) (rs : List Vertex) (g : cubic n rs) :
+    ((rs.flatMap (row n w)).map Slot.actual).Perm
+      ((rs.flatMap (row n w)).map Slot.ideal) := by
+  have e := g.2.2.map (block n)
+  have a : (rs.flatMap (row n w)).map Slot.ideal =
+      (rs.flatMap edges).map (block n) := by
+    clear e g
+    induction rs with
+    | nil => rfl
+    | cons r l ih =>
+      simp only [List.flatMap_cons,List.map_append]
+      rw [ih]
+      rfl
+  rw [a]
+  apply List.Perm.trans _ e.symm
+  have aux (l : List Vertex) (is : List Nat) (len : l.length=is.length)
+      (ok : ∀ i ∈ is, i<n) :
+      (l.flatMap (row n w)).map Slot.actual =
+      (is.flatMap (positions n)).map (block n) := by
+    induction l generalizing is with
+    | nil => cases is <;> simp_all
+    | cons r l ih =>
+      cases is with
+      | nil => simp at len
+      | cons i is =>
+        have hi := ok i (by simp)
+        simp only [List.flatMap_cons,List.map_append]
+        rw [ih is (by simpa using len) (by grind)]
+        simp [row,positions,block,hi,show ¬n+i<n by omega,show n+i<2*n by omega,
+          show ¬2*n+i<n by omega,show ¬2*n+i<2*n by omega]
+  rw [aux rs (columns n) (by simp [columns,g.1]; omega) (by simp [columns])]
+
+def ceiling (n : Nat) (w : Nat → K) :=
+  (((columns n).flatMap (positions n)).map (fun j => w j * gain (block n j))).sum
+
+theorem certificate (n : Nat) (w : Nat → K) (u v : K) (h : v<u)
+    (sep : ∀ j : Nat, Zone u v ⟨w j, block n j, first⟩)
+    (rs : List Vertex) (g : cubic n rs) :
+    let score := ((rs.flatMap (row n w)).map (value Slot.actual)).sum
+    score ≤ ceiling n w ∧ (score = ceiling n w ↔ ∀ r ∈ rs, proper n r) := by
+  have z : ∀ s ∈ rs.flatMap (row n w), Zone u v s := by
+    intro s hs
+    obtain ⟨r,_,hr⟩ := List.mem_flatMap.mp hs
+    simp [row] at hr
+    rcases hr with e|e|e
+    · rw [e]; exact sep r.x
+    · rw [e]; exact sep r.y
+    · rw [e]; exact sep r.z
+  have eq : ((rs.flatMap (row n w)).map (value Slot.ideal)).sum = ceiling n w := by
+    have a (l : List Vertex) : (l.flatMap (row n w)).map (value Slot.ideal) =
+        (l.flatMap edges).map (fun j => w j * gain (block n j)) := by
+      induction l with
+      | nil => rfl
+      | cons r l ih =>
+        simp only [List.flatMap_cons,List.map_append]
+        rw [ih]
+        rfl
+    rw [a]
+    exact permSum (g.2.2.map _)
+  have t := optimal u v h _ z (labels n w rs g)
+  rw [eq] at t
+  refine ⟨t.1,t.2.trans ?_⟩
+  simp only [List.mem_flatMap,forall_exists_index,and_imp]
+  have ord := g.2.1
+  constructor
+  · intro ok r hr
+    have x := ok (⟨w r.x,block n r.x,first⟩) r hr (by simp [row])
+    have y := ok (⟨w r.y,block n r.y,second⟩) r hr (by simp [row])
+    have zz := ok (⟨w r.z,block n r.z,third⟩) r hr (by simp [row])
+    unfold proper
+    grind
+  · intro ok s r hr hs
+    have o := ord r hr
+    have d := ok r hr
+    simp [row] at hs
+    unfold proper block at d
+    unfold block at hs
+    grind
+end Slots.Graph
+#print axioms Slots.Graph.certificate
+
+namespace Slots.Graph
+-- Rows name incident edge IDs by colour, before ranking.
+def coloured (n : Nat) (rs : List Vertex) (a b c : List Nat) : Prop :=
+  rs.length = 2*n ∧ (a ++ b ++ c).Nodup ∧
+  (rs.map Vertex.x).Perm (a ++ a) ∧
+  (rs.map Vertex.y).Perm (b ++ b) ∧
+  (rs.map Vertex.z).Perm (c ++ c)
+
+def rank (order : List Nat) (r : Vertex) : Vertex :=
+  ⟨order.idxOf r.x, order.idxOf r.y, order.idxOf r.z⟩
+
+theorem transposeRows {α : Type} (rs : List α) (f g h : α → Nat) :
+    (rs.flatMap fun r => [f r,g r,h r]).Perm (rs.map f ++ rs.map g ++ rs.map h) := by
+  apply List.perm_iff_count.mpr
+  intro j
+  induction rs with
+  | nil => rfl
+  | cons r rs ih =>
+    simp only [List.count_append] at ih
+    simp only [List.flatMap_cons,List.map_cons,List.count_append,List.count_cons,List.count_nil]
+    omega
+
+theorem enumerate (xs : List Nat) (d : xs.Nodup) :
+    xs.map (fun i => xs.idxOf i) = List.range xs.length := by
+  apply List.ext_getElem (by simp)
+  intro i hi hj
+  rw [List.getElem_map,List.getElem_range,d.idxOf_getElem]
+
+theorem projection (rs : List Vertex) (f : Vertex → Nat) (xs : List Nat)
+    (p : (rs.map f).Perm (xs++xs)) (len : rs.length=2*n)
+    (order : List Nat) (d : xs.Nodup) (k : Nat)
+    (offset : ∀ i ∈ xs, order.idxOf i=k+xs.idxOf i) :
+    (rs.map (fun r => order.idxOf (f r))).Perm ((columns n).map (fun i => k+i)) ∧
+    ∀ r ∈ rs, k ≤ order.idxOf (f r) ∧ order.idxOf (f r) < k+n := by
+  have e := p.length_eq
+  simp at e
+  have z : xs.length=n := by omega
+  constructor
+  · have eq : xs.map (fun i => order.idxOf i) = (List.range n).map (fun i => k+i) := by
+      rw [← z,← enumerate xs d,List.map_map]
+      exact List.map_congr_left offset
+    have t := p.map (fun i => order.idxOf i)
+    rw [List.map_append,eq,List.map_map] at t
+    unfold columns
+    rw [List.map_append]
+    exact t
+  · intro r hr
+    have a := p.mem_iff.mp (List.mem_map.mpr ⟨r,hr,rfl⟩ : f r ∈ rs.map f)
+    have b : f r ∈ xs := by simpa using a
+    rw [offset _ b]
+    have := List.idxOf_lt_length_of_mem b
+    omega
+
+theorem construct (n : Nat) (rs : List Vertex) (a b c : List Nat)
+    (h : coloured n rs a b c) :
+    let order := a++b++c
+    let ranked := rs.map (rank order)
+    order.length=3*n ∧ cubic n ranked ∧ ∀ r ∈ ranked, proper n r := by
+  obtain ⟨len,nd,px,py,pz⟩ := h
+  obtain ⟨dab,dc,sep⟩ := List.nodup_append.mp nd
+  obtain ⟨da,db,ab⟩ := List.nodup_append.mp dab
+  have la := px.length_eq
+  have lb := py.length_eq
+  have lc := pz.length_eq
+  simp at la lb lc
+  let order := a++b++c
+  obtain ⟨mx,hx⟩ := projection rs _ a px len order da 0 (by
+    intro i hi
+    simp [order,List.idxOf_append,hi])
+  obtain ⟨my,hy⟩ := projection rs _ b py len order db n (by
+    intro i hi
+    have ne : i ∉ a := fun ha => ab i ha i hi rfl
+    simp [order,List.idxOf_append,hi,ne]
+    omega)
+  obtain ⟨mz,hz⟩ := projection rs _ c pz len order dc (2*n) (by
+    intro i hi
+    have ne : i ∉ a++b := fun ha => sep i ha i hi rfl
+    unfold order
+    rw [List.idxOf_append,ite_eq_right ne,List.length_append]
+    omega)
+  have ranges (r : Vertex) (hr : r ∈ rs) :
+      (rank order r).x < n ∧ n ≤ (rank order r).y ∧ (rank order r).y < 2*n ∧
+      2*n ≤ (rank order r).z ∧ (rank order r).z < 3*n := by
+    have := hx r hr
+    have := hy r hr
+    have := hz r hr
+    unfold rank
+    simp only
+    omega
+  refine ⟨by simp only [List.length_append]; omega,⟨by simp [len],?_,?_⟩,?_⟩
+  · intro r hr
+    obtain ⟨s,hs,rfl⟩ := List.mem_map.mp hr
+    have := ranges s hs
+    change (rank order s).x < (rank order s).y ∧ (rank order s).y < (rank order s).z
+    omega
+  · rw [List.flatMap_map]
+    have z := (mx.append my).append mz
+    simp only [Nat.zero_add] at z
+    exact (transposeRows rs (fun r => order.idxOf r.x) (fun r => order.idxOf r.y)
+      (fun r => order.idxOf r.z)).trans (z.trans
+      (transposeRows (columns n) id (fun i => n+i) (fun i => 2*n+i)).symm)
+  · intro r hr
+    obtain ⟨s,hs,rfl⟩ := List.mem_map.mp hr
+    have := ranges s hs
+    change proper n (rank order s)
+    unfold proper block
+    grind
+
+theorem attain (n : Nat) (w : Nat → K) (u v : K) (h : v<u)
+    (sep : ∀ j : Nat, Zone u v ⟨w j, block n j, Level.first⟩)
+    (rs : List Vertex) (a b c : List Nat) (g : coloured n rs a b c) :
+    ∃ order : List Nat, order.Nodup ∧ order.length=3*n ∧
+      cubic n (rs.map (rank order)) ∧
+      (((rs.map (rank order)).flatMap (row n w)).map (value Slot.actual)).sum = ceiling n w := by
+  obtain ⟨len,ok,p⟩ := construct n rs a b c g
+  exact ⟨a++b++c,g.2.1,len,ok,(certificate n w u v h sep _ ok).2.mpr p⟩
+end Slots.Graph
+#print axioms Slots.Graph.attain
+
+namespace Slots.Graph
+def byColour (colour : Nat → Nat) (j : Nat) (es : List Nat) :=
+  es.filter (fun e => colour e == j)
+
+theorem byClass (rs : List Vertex) (es : List Nat) (colour : Nat → Nat)
+    (inc : (rs.flatMap edges).Perm (es++es)) (j : Nat) (f : Vertex → Nat)
+    (one : ∀ r ∈ rs, byColour colour j (edges r) = [f r]) :
+    (rs.map f).Perm (byColour colour j es ++ byColour colour j es) := by
+  have eq : byColour colour j (rs.flatMap edges) = rs.map f := by
+    clear inc
+    induction rs with
+    | nil => rfl
+    | cons r rs ih =>
+      have u := one r (by simp)
+      have v := ih (by intro s hs; exact one s (by simp [hs]))
+      unfold byColour at *
+      rw [List.flatMap_cons,List.filter_append,u,v]
+      rfl
+  rw [← eq]
+  unfold byColour
+  rw [← List.filter_append]
+  exact inc.filter _
+
+theorem fromInput (n : Nat) (rs : List Vertex) (es : List Nat)
+    (len : rs.length=2*n) (nd : es.Nodup) (inc : (rs.flatMap edges).Perm (es++es))
+    (colour : Nat → Nat)
+    (ok : ∀ r ∈ rs, (edges r |>.map colour).Perm [0,1,2]) :
+    ∃ sort : Vertex → Vertex, (∀ r ∈ rs, (edges (sort r)).Perm (edges r)) ∧
+    ∃ a b c : List Nat, (a++b++c).Perm es ∧ coloured n (rs.map sort) a b c := by
+  let pick := fun (j : Nat) (r : Vertex) => (byColour colour j (edges r)).headD 0
+  have localOrder (r : Vertex) (hr : r ∈ rs) :
+      byColour colour 0 (edges r)=[pick 0 r] ∧
+      byColour colour 1 (edges r)=[pick 1 r] ∧
+      byColour colour 2 (edges r)=[pick 2 r] ∧
+      [pick 0 r,pick 1 r,pick 2 r].Perm (edges r) := by
+    have p := ok r hr
+    have e (j : Nat) (hj : j ∈ [0,1,2]) := p.mem_iff.mpr hj
+    have e0 := e 0 (by simp)
+    have e1 := e 1 (by simp)
+    have e2 := e 2 (by simp)
+    simp [edges] at e0 e1 e2
+    unfold pick byColour edges
+    simp only [List.filter_cons,List.filter_nil]
+    grind
+  let sort := fun r => Vertex.mk (pick 0 r) (pick 1 r) (pick 2 r)
+  have orig : ((rs.map sort).flatMap edges).Perm (rs.flatMap edges) := by
+    rw [List.flatMap_map]
+    suffices ∀ xs : List Vertex, (∀ r ∈ xs, r ∈ rs) →
+        (xs.flatMap (edges ∘ sort)).Perm (xs.flatMap edges) from this rs (by simp)
+    intro xs
+    induction xs with
+    | nil => simp
+    | cons r xs ih =>
+      intro sub
+      rw [List.flatMap_cons,List.flatMap_cons]
+      exact (localOrder r (sub r (by simp))).2.2.2.append (ih (by intro s hs; exact sub s (by simp [hs])))
+  have x := byClass rs es colour inc 0 (pick 0) (fun r hr => (localOrder r hr).1)
+  have y := byClass rs es colour inc 1 (pick 1) (fun r hr => (localOrder r hr).2.1)
+  have z := byClass rs es colour inc 2 (pick 2) (fun r hr => (localOrder r hr).2.2.1)
+  have m := (transposeRows rs (pick 0) (pick 1) (pick 2)).trans ((x.append y).append z)
+  rw [List.flatMap_map] at orig
+  have q := m.symm.trans (orig.trans inc)
+  have perm : (byColour colour 0 es ++ byColour colour 1 es ++ byColour colour 2 es).Perm es := by
+    apply List.perm_iff_count.mpr
+    intro e
+    have := List.perm_iff_count.mp q e
+    simp only [List.count_append] at *
+    omega
+  refine ⟨sort,fun r hr => (localOrder r hr).2.2.2,_,_,_,perm,by simp [len],
+    perm.nodup_iff.mpr nd,?_,?_,?_⟩
+  · rw [List.map_map]; exact x
+  · rw [List.map_map]; exact y
+  · rw [List.map_map]; exact z
+end Slots.Graph
+#print axioms Slots.Graph.fromInput
+
+namespace Slots.Graph
+theorem colouredRanking (n : Nat) (w : Nat → K) (u v : K) (h : v<u)
+    (sep : ∀ j : Nat, Zone u v ⟨w j, block n j, Level.first⟩)
+    (rs : List Vertex) (es : List Nat)
+    (len : rs.length=2*n) (nd : es.Nodup) (inc : (rs.flatMap edges).Perm (es++es))
+    (colour : Nat → Nat) (ok : ∀ r ∈ rs, (edges r |>.map colour).Perm [0,1,2]) :
+    ∃ (order : List Nat) (sort : Vertex → Vertex), order.Perm es ∧
+      (∀ r ∈ rs, (edges (sort r)).Perm (edges r)) ∧
+      cubic n ((rs.map sort).map (rank order)) ∧
+      ((((rs.map sort).map (rank order)).flatMap (row n w)).map
+         (value Slot.actual)).sum = ceiling n w := by
+  obtain ⟨sort,hs,a,b,c,perm,g⟩ := fromInput n rs es len nd inc colour ok
+  obtain ⟨_,cub,p⟩ := construct n (rs.map sort) a b c g
+  exact ⟨a++b++c,sort,perm,hs,cub,(certificate n w u v h sep _ cub).2.mpr p⟩
+end Slots.Graph
+#print axioms Slots.Graph.colouredRanking
+
+namespace Slots.Graph
+def arrange (r : Vertex) : Vertex :=
+  if r.x ≤ r.y then
+    if r.y ≤ r.z then r else if r.x ≤ r.z then ⟨r.x,r.z,r.y⟩ else ⟨r.z,r.x,r.y⟩
+  else if r.x ≤ r.z then ⟨r.y,r.x,r.z⟩ else if r.y ≤ r.z then ⟨r.y,r.z,r.x⟩ else ⟨r.z,r.y,r.x⟩
+
+theorem rearranged (r : Vertex) : (edges (arrange r)).Perm (edges r) := by
+  apply List.perm_iff_count.mpr
+  intro i
+  unfold arrange
+  split <;> repeat' first | rfl | split | (simp only [edges,List.count_cons]; omega)
+
+theorem strict (r : Vertex) (h : (edges r).Nodup) :
+    (arrange r).x < (arrange r).y ∧ (arrange r).y < (arrange r).z := by
+  simp [edges] at h
+  unfold arrange
+  grind
+
+theorem blocks (n : Nat) :
+    ((columns n).flatMap (positions n)).Perm (List.range (3*n) ++ List.range (3*n)) := by
+  refine (transposeRows (columns n) id (fun i => n+i) (fun i => 2*n+i)).trans ?_
+  have q : List.range (3*n) = List.range n ++ (List.range n).map (fun i => n+i) ++
+      (List.range n).map (fun i => 2*n+i) := by
+    rw [show 3*n=2*n+n by omega,List.range_add]
+    rw [show List.range (2*n)=List.range n ++ (List.range n).map (fun i => n+i) by
+      rw [show 2*n=n+n by omega,List.range_add]]
+  apply List.perm_iff_count.mpr
+  intro i
+  simp only [columns,q,List.map_id,List.map_append,List.count_append]
+  omega
+
+def ranked (order : List Nat) (r : Vertex) := arrange (rank order r)
+
+theorem injectIndex (order : List Nat) (a b : Nat) (ha : a ∈ order) (hb : b ∈ order)
+    (e : order.idxOf a = order.idxOf b) : a=b := by
+  have x := List.getElem_idxOf (List.idxOf_lt_length_of_mem ha)
+  have y := List.getElem_idxOf (List.idxOf_lt_length_of_mem hb)
+  grind
+
+theorem allRanks (n : Nat) (rs : List Vertex) (es order : List Nat)
+    (len : rs.length=2*n) (nd : es.Nodup) (inc : (rs.flatMap edges).Perm (es++es))
+    (distinct : ∀ r ∈ rs, (edges r).Nodup) (perm : order.Perm es) :
+    cubic n (rs.map (ranked order)) := by
+  have sz : (rs.flatMap edges).length=3*rs.length := by
+    clear len inc distinct
+    induction rs with
+    | nil => simp
+    | cons r rs ih => rw [List.flatMap_cons,List.length_append,ih]; simp [edges]; omega
+  have size : order.length=3*n := by
+    have e := inc.length_eq
+    rw [List.length_append] at e
+    rw [perm.length_eq]
+    omega
+  refine ⟨by simp [len],?_,?_⟩
+  · intro s hs
+    obtain ⟨r,hr,rfl⟩ := List.mem_map.mp hs
+    apply strict
+    have mem (i : Nat) (hi : i ∈ edges r) : i ∈ order := by
+      have := inc.mem_iff.mp (List.mem_flatMap.mpr ⟨r,hr,hi⟩)
+      exact perm.mem_iff.mpr (by simpa using this)
+    have x := mem r.x (by simp [edges])
+    have y := mem r.y (by simp [edges])
+    have z := mem r.z (by simp [edges])
+    have d := distinct r hr
+    simp [edges,rank] at d ⊢
+    grind [injectIndex]
+  · have p : ((rs.map (ranked order)).flatMap edges).Perm
+        ((rs.flatMap edges).map (fun i => order.idxOf i)) := by
+      clear inc distinct sz len
+      induction rs with
+      | nil => simp
+      | cons r rs ih =>
+        rw [List.map_cons,List.flatMap_cons,List.flatMap_cons,List.map_append]
+        exact (rearranged (rank order r)).append ih
+    have q := (inc.trans (perm.symm.append perm.symm)).map (fun i => order.idxOf i)
+    rw [List.map_append,enumerate order (perm.nodup_iff.mpr nd),size] at q
+    exact (p.trans q).trans (blocks n).symm
+
+def paint (n : Nat) (j : Nat) := if j<n then 0 else if j<2*n then 1 else 2
+
+theorem extract (n : Nat) (order : List Nat) (r : Vertex)
+    (h : proper n (ranked order r)) :
+    ((edges r).map (fun i => paint n (order.idxOf i))).Perm [0,1,2] := by
+  have p := (rearranged (rank order r)).symm.map (paint n)
+  refine p.trans ?_
+  change ((edges (ranked order r)).map (paint n)).Perm _
+  generalize ranked order r = s at *
+  unfold proper block at h
+  simp only [edges,List.map_cons,List.map_nil,paint]
+  grind
+
+theorem canonical (order : List Nat) (r s : Vertex) (p : (edges s).Perm (edges r))
+    (h : (rank order s).x < (rank order s).y ∧ (rank order s).y < (rank order s).z) :
+    ranked order r = rank order s := by
+  have q : (edges (rank order s)).Perm (edges (rank order r)) :=
+    p.map (fun i => order.idxOf i)
+  have d : (edges (rank order s)).Pairwise (· < ·) := by simp [edges]; omega
+  have e := strict (rank order r) (q.nodup_iff.mp (by simp [edges]; omega))
+  have v : (edges (ranked order r)).Pairwise (· < ·) := by
+    unfold ranked edges
+    simp
+    omega
+  have eq := ((rearranged (rank order r)).trans q.symm).eq_of_pairwise
+    (by intro a b _ _ x y; omega) v d
+  change edges (ranked order r) = edges (rank order s) at eq
+  generalize ranked order r = x at eq ⊢
+  generalize rank order s = y at eq ⊢
+  cases x
+  cases y
+  simp [edges] at eq
+  grind
+
+def score (n : Nat) (w : Nat → K) (rs : List Vertex) (order : List Nat) :=
+  (((rs.map (ranked order)).flatMap (row n w)).map (value Slot.actual)).sum
+
+theorem equivalence (n : Nat) (w : Nat → K) (u v : K) (h : v<u)
+    (sep : ∀ j : Nat, Zone u v ⟨w j, block n j, Level.first⟩)
+    (rs : List Vertex) (es : List Nat)
+    (len : rs.length=2*n) (nd : es.Nodup) (inc : (rs.flatMap edges).Perm (es++es))
+    (distinct : ∀ r ∈ rs, (edges r).Nodup) :
+    (∀ order : List Nat, order.Perm es → score n w rs order ≤ ceiling n w) ∧
+    ((∃ order : List Nat, order.Perm es ∧ score n w rs order = ceiling n w) ↔
+      ∃ colour : Nat → Nat, ∀ r ∈ rs, ((edges r).map colour).Perm [0,1,2]) := by
+  have cert (order : List Nat) (p : order.Perm es) :=
+    certificate n w u v h sep _ (allRanks n rs es order len nd inc distinct p)
+  refine ⟨fun order p => (cert order p).1,?_,?_⟩
+  · rintro ⟨order,p,eq⟩
+    refine ⟨fun i => paint n (order.idxOf i),?_⟩
+    intro r hr
+    exact extract n order r ((cert order p).2.mp eq _ (List.mem_map.mpr ⟨r,hr,rfl⟩))
+  · rintro ⟨colour,ok⟩
+    obtain ⟨order,sort,p,hs,cub,eq⟩ := colouredRanking n w u v h sep rs es len nd inc colour ok
+    have same : rs.map (ranked order) = (rs.map sort).map (rank order) := by
+      rw [List.map_map]
+      apply List.map_congr_left
+      intro r hr
+      apply canonical order r (sort r) (hs r hr)
+      exact cub.2.1 _ (List.mem_map.mpr ⟨sort r,List.mem_map.mpr ⟨r,hr,rfl⟩,rfl⟩)
+    refine ⟨order,p,?_⟩
+    unfold score
+    rw [same]
+    exact eq
+end Slots.Graph
+#print axioms Slots.Graph.equivalence
+
+namespace Slots.Graph
+theorem optimizerTest (n : Nat) (hn : 0<n) (w : Nat → K)
+    (dec : ∀ i j, i < j → w j < w i)
+    (rs : List Vertex) (es : List Nat)
+    (len : rs.length=2*n) (nd : es.Nodup) (inc : (rs.flatMap edges).Perm (es++es))
+    (distinct : ∀ r ∈ rs, (edges r).Nodup)
+    (best : List Nat) (p : best.Perm es)
+    (optimalOrder : ∀ order : List Nat, order.Perm es → score n w rs order ≤ score n w rs best) :
+    (∃ colour : Nat → Nat, ∀ r ∈ rs, ((edges r).map colour).Perm [0,1,2]) ↔
+    ∀ r ∈ rs, ((edges r).map (fun i => paint n (best.idxOf i))).Perm [0,1,2] := by
+  let u := (w (n-1)+w n)/2
+  let v := (w (2*n-1)+w (2*n))/2
+  have first := dec (n-1) n (by omega)
+  have last := dec (2*n-1) (2*n) (by omega)
+  have weak (i j : Nat) (le : i≤j) : w j ≤ w i := by
+    by_cases q : i=j
+    · grind
+    · have := dec i j (by omega); grind
+  have mid := weak n (2*n-1) (by omega)
+  have gap (x y : K) (lt : y<x) : y<(x+y)/2 ∧ (x+y)/2<x := by
+    have := Field.mul_inv_cancel (show (2:K)≠0 by grind)
+    grind
+  have f : w n < u ∧ u < w (n-1) := gap _ _ first
+  have l : w (2*n) < v ∧ v < w (2*n-1) := gap _ _ last
+  have h : v<u := by grind
+  have sep : ∀ j : Nat, Zone u v ⟨w j,block n j,Level.first⟩ := by
+    intro j
+    unfold block
+    split
+    · change u < w j
+      have := weak j (n-1) (by omega)
+      grind
+    · split
+      · change v < w j ∧ w j < u
+        have := weak n j (by omega)
+        have := weak j (2*n-1) (by omega)
+        grind
+      · change w j < v
+        have := weak (2*n) j (by omega)
+        grind
+  constructor
+  · intro yes
+    have eq := equivalence n w u v h sep rs es len nd inc distinct
+    obtain ⟨order,po,hit⟩ := eq.2.mpr yes
+    have lo := optimalOrder order po
+    have hi := eq.1 best p
+    have top : score n w rs best=ceiling n w := by grind
+    have ok := (certificate n w u v h sep _ (allRanks n rs es best len nd inc distinct p)).2.mp top
+    intro r hr
+    exact extract n best r (ok _ (List.mem_map.mpr ⟨r,hr,rfl⟩))
+  · exact fun ok => ⟨_,ok⟩
+end Slots.Graph
+#print axioms Slots.Graph.optimizerTest
+
+namespace Slots.Graph
+theorem ratioDecrease (c a b : K) (hc : 0<c) (ha : 0<a) (hab : a<b) : c/b<c/a := by
+  have hb : 0<b := by grind
+  have x := Field.mul_inv_cancel (show a≠0 by grind)
+  have y := Field.mul_inv_cancel (show b≠0 by grind)
+  have diff : 0<c*(b-a) := OrderedRing.mul_pos hc (by grind)
+  have eq : (c/a-c/b)*(a*b)=c*(b-a) := by grind
+  have ab := OrderedRing.mul_pos ha hb
+  by_cases q : c/b<c/a
+  · exact q
+  · have r := OrderedRing.mul_nonneg (show 0≤c/b-c/a by grind) (show 0≤a*b by grind)
+    grind
+
+def prior (r : Vertex) (j : Nat) := ((edges r).filter fun i => i<j).length
+def term (w : Nat → K) (r : Vertex) (j : Nat) :=
+  if j ∈ edges r then w j * ((1:K)/2)^prior r j else 0
+
+omit [Field K] [LE K] [LT K] [IsLinearOrder K] [LawfulOrderLT K] [OrderedRing K] [OrderedAdd K] in
+theorem counts (r : Vertex) (h : r.x<r.y ∧ r.y<r.z) :
+    prior r r.x=0 ∧ prior r r.y=1 ∧ prior r r.z=2 := by
+  simp [prior,edges,h.1,h.2,show r.x<r.z by omega,show ¬r.y<r.x by omega,
+    show ¬r.z<r.x by omega,show ¬r.z<r.y by omega]
+
+omit [LE K] [LT K] [IsLinearOrder K] [LawfulOrderLT K] [OrderedRing K] [OrderedAdd K] in
+theorem sparse (xs : List Nat) (r : Vertex) (w : Nat → K) (d : xs.Nodup)
+    (dr : (edges r).Nodup) (sub : ∀ i ∈ edges r, i ∈ xs) :
+    (xs.map (term w r)).sum = ((edges r).map (term w r)).sum := by
+  let p := fun i => decide (i ∈ edges r)
+  have e : (xs.map (term w r)).sum = ((xs.filter p).map (term w r)).sum := by
+    clear d sub
+    induction xs with
+    | nil => rfl
+    | cons i xs ih =>
+      by_cases h : i ∈ edges r
+      · simp [p,h] at ih ⊢
+        rw [ih]
+      · simp [p,h,term] at ih ⊢
+        grind
+  rw [e]
+  apply permSum
+  apply List.Perm.map
+  have nd : (xs.filter p).Nodup := List.Pairwise.filter p d
+  apply (List.perm_ext_iff_of_nodup nd dr).mpr
+  intro i
+  simp [p]
+  exact sub i
+
+omit [OrderedAdd K] in
+theorem rowScore (n : Nat) (r : Vertex) (w : Nat → K)
+    (ord : r.x<r.y ∧ r.y<r.z) (sub : ∀ i ∈ edges r, i < 3*n) :
+    ((row n w r).map (value Slot.actual)).sum =
+    4 * ((List.range (3*n)).map (term w r)).sum := by
+  rw [sparse _ _ _ List.nodup_range (by simp [edges]; omega)
+    (fun i hi => List.mem_range.mpr (sub i hi))]
+  obtain ⟨x,y,z⟩ := counts r ord
+  have := Field.mul_inv_cancel (show (2:K)≠0 by grind)
+  simp [row,term,edges,x,y,z,value,gain]
+  grind
+
+def dcg (n : Nat) (w : Nat → K) (rows : List Vertex) :=
+  ((List.range (3*n)).map fun j => w j *
+    (rows.map fun r => if j ∈ edges r then ((1:K)/2)^prior r j else 0).sum).sum
+
+omit [LE K] [LT K] [IsLinearOrder K] [LawfulOrderLT K] [OrderedRing K] [OrderedAdd K] in
+theorem addRow (n : Nat) (w : Nat → K) (r : Vertex) (rs : List Vertex) :
+    dcg n w (r::rs) = ((List.range (3*n)).map (term w r)).sum + dcg n w rs := by
+  unfold dcg
+  induction List.range (3*n) with
+  | nil => simp; grind
+  | cons i l ih =>
+    simp only [List.map_cons,List.sum_cons,term] at *
+    split <;> grind
+
+omit [OrderedAdd K] in
+theorem scoreIdentity (n : Nat) (w : Nat → K) (rs : List Vertex) (g : cubic n rs) :
+    ((rs.flatMap (row n w)).map (value Slot.actual)).sum = 4 * dcg n w rs := by
+  have sub (r : Vertex) (hr : r ∈ rs) (i : Nat) (hi : i ∈ edges r) : i < 3*n := by
+    have := (g.2.2.trans (blocks n)).mem_iff.mp (List.mem_flatMap.mpr ⟨r,hr,hi⟩)
+    simpa using this
+  have ord := g.2.1
+  clear g
+  induction rs with
+  | nil =>
+    unfold dcg
+    simp only [List.flatMap_nil,List.map_nil,List.sum_nil]
+    induction List.range (3*n) with
+    | nil => simp; grind
+    | cons i l ih => simp only [List.map_cons,List.sum_cons]; grind
+  | cons r rs ih =>
+    have a := rowScore n r w (ord r (by simp)) (sub r (by simp))
+    have b := ih (fun s hs => sub s (by simp [hs])) (fun s hs => ord s (by simp [hs]))
+    rw [List.flatMap_cons,List.map_append,addRow]
+    simp only [row,List.map_cons,List.map_nil,List.cons_append,List.nil_append,
+      List.sum_cons,List.sum_nil] at a b ⊢
+    grind
+
+-- L j represents the denominator at zero-based position j, including its offset.
+theorem ratioTest (n : Nat) (hn : 0<n) (L : Nat → K)
+    (positive : 0<L 0) (increasing : ∀ i j, i<j → L i<L j)
+    (rs : List Vertex) (es : List Nat)
+    (len : rs.length=2*n) (nd : es.Nodup) (inc : (rs.flatMap edges).Perm (es++es))
+    (distinct : ∀ r ∈ rs, (edges r).Nodup)
+    (best : List Nat) (p : best.Perm es)
+    (opt : ∀ order : List Nat, order.Perm es →
+      dcg n (fun j => L 0/L j) (rs.map (ranked order)) ≤
+      dcg n (fun j => L 0/L j) (rs.map (ranked best))) :
+    (∃ colour : Nat → Nat, ∀ r ∈ rs, ((edges r).map colour).Perm [0,1,2]) ↔
+    ∀ r ∈ rs, ((edges r).map (fun i => paint n (best.idxOf i))).Perm [0,1,2] := by
+  let w := fun j => L 0/L j
+  have dec : ∀ i j, i<j → w j<w i := by
+    intro i j ij
+    apply ratioDecrease _ _ _ positive _ (increasing i j ij)
+    by_cases e : i=0
+    · exact e.symm ▸ positive
+    · have := increasing 0 i (by omega)
+      grind
+  apply optimizerTest n hn w dec rs es len nd inc distinct best p
+  intro order po
+  unfold score
+  rw [scoreIdentity n w _ (allRanks n rs es order len nd inc distinct po),
+      scoreIdentity n w _ (allRanks n rs es best len nd inc distinct p)]
+  have h : dcg n w (rs.map (ranked order)) ≤ dcg n w (rs.map (ranked best)) := opt order po
+  grind
+end Slots.Graph
+#print axioms Slots.Graph.scoreIdentity
+#print axioms Slots.Graph.ratioTest
