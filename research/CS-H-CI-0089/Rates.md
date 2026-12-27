@@ -71,3 +71,9 @@ The Lean 4.36.0 CLI verified Hidden.viaContinuation. Its two unresolved premises
 ### Terminal risk for every transcript (Leaf.lean)
 
 Hidden.terminal computes the remaining weighted loss exactly. Subtract the count outside the unseen list from n times the prediction. The resulting count prediction has Audit.risk under the eligible-position posterior, with total weight (l+r)! times the rising factorial of a+b of order r. This includes zero eligible positions and arbitrary prior values in unseen slots. Hidden.leaf drops the nonnegative squared bias to discharge the first premise of Hidden.viaContinuation. The initial continuation inequality remains open in Lean.
+
+## Complete local proof for the proposed statement
+
+[Full.lean](Full.lean) starts with the exact Statement.lean from PR #1441 at adb325b. The following supersedes the interim proof-status notes above. Hidden.solved proves OpenProblem via Hidden.main and Hidden.binary. The local Lean 4.36.0 check reports only propext, Classical.choice and Quot.sound. The proposed model and the result await independent review.
+
+The final step uses the posterior weight φ(a,b)=ab/((a+b)(a+b+1)). Its conditional expectation is unchanged by an eligible query. Put s=a+b and let r be the remaining eligible count. The variance divided by φ is r(s+r)/s. Subtracting the affine function (1+w)²r−w²(s+r) leaves (r−ws)²/s. Because s+r is constant, the affine lower bound propagates through k queries by replacing r with r−rk/t, where t is the remaining population size. Hidden.recurrence proves this identity with the unnormalized prior, including zero-weight branches. At the root take y=bm/n and w=(b−y)/(2+y). Hidden.startValue gives the binary lower constant 1/12. The existing reduction yields 1/108 and 24 simultaneously for both designs.
