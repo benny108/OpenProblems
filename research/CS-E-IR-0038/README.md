@@ -155,3 +155,13 @@ For example, nearest rounding to multiples of 2^(−b) has ε ≤ 2^(−b−1). 
 For any strictly decreasing discount w, put Δ = w(3) − w(4) using zero-based positions. Move these two discounts inward by ε each, leaving all others unchanged, with 0 ≤ 2ε ≤ Δ. The original order maximizes the perturbed matrix score over every bijection. The swapped order loses exactly (Δ − 2ε)/4. At 2ε = Δ the swapped order is itself optimal.
 
 Consequently equality cannot be admitted in the joint tolerance guarantee for decoding by consecutive blocks, even on this simple cubic graph. This establishes sharpness for this decoder, without ruling out other decoding algorithms or settling FP.
+
+### Isolating and clearing a query on a shared tape
+
+[Reuse.lean](Reuse.lean) uses the repository MachineModel. For a query z with fuel f, pad its input with f+1 blanks on each side. Slots.Graph.Machine.frameCount proves that arbitrary data beyond those blanks changes neither the result nor the transition count. The final tape splits into the same outside data and a region of unchanged width W = length(z)+2f+2.
+
+Slots.Graph.Machine.resetCostSpec proves that moving left to the region start, sweeping right, then sweeping left again erases the entire region and returns the head to its first cell. Each step uses the model's move operation. The reset takes at most 3(W−1) moves. Slots.Graph.Machine.withReset bounds the previous audited operations plus these reset moves over the batch by
+
+    21N² + 3N + 9 polyBound(c 3^k, k+1, N).
+
+Here N is the encoded matrix input length. This counts the sweeps for each prepared region. The offset is computed from tape lengths in Lean. Maintaining that counter, preparing successive regions, and compiling the controller into a single transition table still require separate proofs.
