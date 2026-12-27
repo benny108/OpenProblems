@@ -282,3 +282,6 @@ Integrated.lean extends Copy.lean. Index.driveEq connects copied queries to the 
 
 ### Unary loop control
 Guard.lean extends Integrated.lean. Index.rawIssue proves that the query reader can use the counter directly. Index.guardEq replaces recursion over the query list of units by a scan of a supplied unary tape with a fuel cap. The guard consumes one tick per query plus one final test. Index.fpGuard adds at most N+1 ticks to the conditional bound. Constructing the initial tapes, providing lengths and compiling the driver to a single tape remain open.
+
+### Building the loop tape
+Build.lean extends Guard.lean. Index.wireBuild skips the two length fields on a scratch input tape, repeatedly sweeps the remaining document markers, erases one per round and rewinds the resulting unary control tape. Index.builtLoop verifies equality with the preloaded loop for arbitrary starting configurations, including the loop cost. Construction time is separate and has not yet been added to the decision bound. Scratch input allocation and single-tape compilation remain open.
