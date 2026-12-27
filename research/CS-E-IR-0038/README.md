@@ -235,3 +235,15 @@ Slots.Graph.Machine.Fuel.exactWord proves that after k passes the tape stores ex
     (30N + 19)N + 13P + k(4P + (6N + 4)N).
 
 The expansion starts from a fixed c-mark word and uses a blank destination for each pass. The count covers head moves, not loop bookkeeping or allocating and recycling these destinations. The agreement theorem connects the tape representation to the list algorithm. Single-tape compilation and the original FP question remain open.
+
+### Finite control for a unary expansion pass
+
+[Loop.lean](Loop.lean) replaces the repetition counters of a single expansion pass with a six-state controller over three tapes. The query itself supplies the repetition count. After each copy, the controller rewinds the source and tests for a remaining query bit. Either bit value triggers another copy. A blank ends the loop and starts the final rewinds.
+
+Slots.Graph.Machine.Fuel.finitePass proves that for m source marks and r query bits the machine is done after (2m+3)(r+1) + (r+1) + m(r+1) + 1 ticks. The destination contains m(r+1) marks and both input tapes return to their initial configurations. The theorem includes empty queries and zero marks. Each tick can move several heads in parallel.
+
+buildWord verifies the resulting unary word for k passes. With P as above, loopTotal bounds the earlier generatedSpec charges plus the expansion ticks by
+
+    (30N + 19)N + 13P + k(3P + (12N + 5)N).
+
+This replaces the per-head accounting for the expansion passes. It assumes the starting c-mark tape and one blank destination per pass. The outer pass scheduler and the single-tape implementation remain separate obligations.
