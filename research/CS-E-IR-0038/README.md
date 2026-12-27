@@ -73,3 +73,11 @@ Slots.Graph.ratioTest takes a denominator sequence L with L(0)>0 and strict incr
 Slots.Graph.encodeOrder and decodeOrder connect bijections on Fin (3*n) with permutations of the document list. Slots.Graph.earlier identifies the number of matching positions strictly before j with the number of incident edge ranks below j. Slots.Graph.sameScore then proves equality of the matrix and incidence scores for every ranking bijection. Slots.Graph.matrixTest derives the three-block criterion directly from optimality over such bijections.
 
 The verification uses List.finRange, filtered lengths and ordered-field sums. The curated target uses Finset.univ, cardinalities and Real.log. The exact Mathlib translation and the FP reduction are still outstanding.
+
+### Recovering the test from output bits
+
+[Encoded.lean](Encoded.lean) follows the [machine model](https://github.com/BoundlessResearch/OpenProblems/blob/main/Boundless/Problems/Reserve/MachineModel.lean) and [ranking encoding](https://github.com/BoundlessResearch/OpenProblems/blob/main/Boundless/Problems/Curated/IdealAlphaDcgRowSupportTwo.lean). In Slots.Graph.Wire, outSize proves that every permutation of m documents takes m(m+1)/2 bits because each ID k contributes k+1 bits. The matrix input length for r intents is 4m+2r+10+m(2r+2).
+
+Theorem oracleTest assumes the output on this instance encodes a maximizing bijection. A Boolean decider for the function's bit language suffices to recover this ranking and apply the block test. All bit queries are fixed before any answers arrive. For m=3n and r=2n, queryBounds limits the number of queries to the encoded matrix length and each query to three times that length. No length-language queries are needed. The final examples check two orders of the six edges of K4 and the 102-bit matrix encoding. A failed block test on an arbitrary order does not rule out colourability. Optimality is essential.
+
+This is a verified bound on query sizes and count. Formal polynomial running time for the surrounding machine and the exact Mathlib score interface remain open here.
