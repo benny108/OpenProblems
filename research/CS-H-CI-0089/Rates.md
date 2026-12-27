@@ -24,7 +24,7 @@ To see this, condition on inclusion of the first position, with probability m/n.
 
 This follows by induction from the two-position case. Taking z=md−mS/n and dividing the expected square by m² gives the displayed risk identity. Thus Z−d²≤4bq/[m(n−1)]≤20R(b), using n/(n−1)≤2 and 2(1+t)≤5t. This gives Z≤24(y+R(b)). At a census the risk is exactly d².
 
-[Sampling.lean](Sampling.lean) verifies the recursive loss identity, correction formula, scaled variance envelope, census equality and scalar inequalities for the two branches. Its recursion uses rational m with zero-weight branches defined algebraically. The sampling interpretation applies to integral m in range. The uniform seed implementation, residual budget bounds and their connection to the PR estimator types remain paper arguments.
+[Sampling.lean](Sampling.lean) verifies the recursive loss identity, correction formula, scaled variance envelope, census equality and scalar inequalities for the two branches. Its recursion uses rational m with zero-weight branches defined algebraically. The sampling interpretation applies to integral m in range. [Residual.lean](Residual.lean) uses the unchanged PR types. It proves the absolute and squared residual budgets for both designs, applies the variance envelope to those residuals, and constructs a census policy. For the actual Estimator risk, censusRisk gives exactly the squared difference between the checked and intended means. In particular jointExact gives zero for joint validation. The CLI check passed with propext, Classical.choice and Quot.sound. The finite seed realization of the sampling recursion for intermediate budgets, and the final normalization of the risk inequalities, remain paper arguments.
 
 ## A hidden-bit lower bound
 
