@@ -165,3 +165,13 @@ Slots.Graph.Machine.resetCostSpec proves that moving left to the region start, s
     21N² + 3N + 9 polyBound(c 3^k, k+1, N).
 
 Here N is the encoded matrix input length. This counts the sweeps for each prepared region. The offset is computed from tape lengths in Lean. Maintaining that counter, preparing successive regions, and compiling the controller into a single transition table still require separate proofs.
+
+### Serial execution in one fixed blank region
+
+[Cycle.lean](Cycle.lean) adds initialization and carries the head offset through the simulated transitions. Slots.Graph.Machine.cycleSpec starts on the first blank cell, advances f+1 cells, writes the query, retraces it while preserving its bits, runs the table, and clears the region. It returns the reference answer and the exact initial tape, including arbitrary outside cells. The charge is at most 5 length(z) + 8f + 4 per query.
+
+Slots.Graph.Machine.sharedBatch passes the actual returned tape to the next query. For encoded input length N, one region of 3N + 2 polyBound(c,k,3N) + 2 cells suffices for the entire batch. The output checker agrees with batchTest. The charge for staging, table execution and cleanup is bounded by
+
+    (15N + 4)N + 8 polyBound(c 3^k, k+1, N).
+
+The charge uses f+1+2 length(z) for staging, one unit per table lookup and one per cleanup move. Query generation, counters, output storage and checking are external to this charge. The controller is still Lean recursion over lists and natural numbers. This is not yet a single compiled transition table or a resolution of FP.
