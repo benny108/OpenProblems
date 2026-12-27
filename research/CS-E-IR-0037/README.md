@@ -2,6 +2,12 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Ordering across rounds with no new resolutions
+
+[PhaseOrder.lean](PhaseOrder.lean) extends FullRanking.lean. Forest.phaseInterval applies for every query width. Suppose i < j and the number resolved before round i equals the number resolved after round j. Then every item queried at i has pre-query out-reach at most that of every item queried at j, measured before its own query. Equality is allowed.
+
+For the one-step lemma Forest.phaseOrder, a surviving minimum-depth item either was outside the query and obeyed the secondary sort key, or was inside and must now reach every queried item. Otherwise it would have a new strict predecessor in addition to all previously resolved items. Monotonicity of both reach counts extends the comparison across intervening rounds. This permits charging increases in dyadic size classes across a phase. Bounding all queries within classes remains open here. Both local checks passed, without official comparator validation.
+
 ## Full rankings at larger query widths
 
 [FullRanking.lean](FullRanking.lean) extends AllWidths. Let L = floor(log₂ n). For 2(L+2) < k ≤ n, Growth.fullRanking proves termination for m=n within floor(n(3L+5)/(k−2(L+2)))+1 queries. For k ≥ 4(L+2) this gives O(n log n / k). The conjectured full-ranking rate still requires saving a factor of order log k in this estimate.
