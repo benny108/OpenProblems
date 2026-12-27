@@ -270,3 +270,6 @@ This count includes pass scheduling, loading, simulation, marker return and answ
 
 ### Query index tape
 Counter.lean extends Direct.lean. Fuel.Index.increment verifies a three-state binary counter including carry, rewind and acceptance. Fuel.Index.batch recovers the reference query list and bounds total counter transitions by five times the input bit length for the reduction. The bound excludes query copying, outer control and optimizer execution. This remains partial progress.
+
+### Streaming reduction
+Stream.lean extends Counter.lean. Index.fusion proves that issuing queries one by one preserves both the answer tape and final configuration of the batch implementation. Index.fpStream carries the extra counter cost through to the conditional colouring decision. The driver still uses a unary iteration list and high-level query assembly. No full single-tape implementation or unconditional FP separation is claimed.
