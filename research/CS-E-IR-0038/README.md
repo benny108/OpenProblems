@@ -130,3 +130,12 @@ Assign the three blocks integer weights 1, 4 and 16. A triple sums to 21 exactly
 Slots.Graph.logGap uses only strict increase on positive integers and the logarithm product identity there. The identity (i+4)(i+2)+1 = (i+3)² gives discrete concavity of the log denominators. Positive reciprocals then have decreasing successive drops. Thus the second boundary jump is no larger than the first. Half that jump is a valid margin at both boundaries, so doubledGap gives the displayed bound after undoing the factor of four.
 
 For the natural logarithm this is at least ln(2)/(4(2n+2) ln²(2n+2)), by integrating ln(2)/(x ln² x) from 2n+1 to 2n+2. This last estimate is a paper deduction. The Lean proof is generic over ordered fields and logarithms satisfying the two laws. Direct Mathlib Real.log instantiation and the full FP question remain open in this development.
+
+### Approximate optimization on the binary relevance matrix
+
+[Approximate.lean](Approximate.lean) combines the finite matrix score identity with the logarithmic gap. Write Δ = w(2n−1) − w(2n). Both theorems use the ordinary α-DCG score at α = 1/2, with the first position indexed by zero.
+
+* Slots.Graph.approximateMatrixTest shows that any bijective ranking within strictly less than Δ/4 of the optimum decides cubic three-edge-colourability by its three consecutive blocks. On a positive instance some ranking attains the ceiling, so an improper output contradicts the gap. On a negative instance no ranking induces a proper colouring.
+* Slots.Graph.roundedMatrixTest permits optimization of an estimated score. If every ranking has absolute score error at most ε and 8ε < Δ, any maximizer of that estimate gives the same decision. The factor two in the error budget accounts for the estimates at both the returned ranking and a true maximizer.
+
+Both results prove exactly two relevant intents per document. The Lean development uses finite lists and logarithm laws over an ordered field. It assumes the stated accuracy and optimization guarantees and does not supply an optimizer, a runtime proof or a direct Mathlib comparator result.
