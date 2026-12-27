@@ -19,3 +19,31 @@ This lower bound allows simultaneous, disjoint errors. It does not assert pointw
 ## Verification
 
 Run Lean 4.36.0 on Joint.lean. Joint.minimax proves the unnormalized integer minimax statement for all n,g,a satisfying the budget constraint. The two explicit worlds and the universal upper bound are checked. The causal interpretation, normalization and real/randomized extension above are paper arguments. The repository CLI check passed locally. The theorem uses propext, Classical.choice and Quot.sound.
+
+## Extension to randomized and adaptive gold audits
+
+Keep the same finite population of N=2n contexts and let B=g+a≤N/2. An audit reveals both gold bits of one chosen context. All proxy pairs are visible initially. Allow any randomized adaptive policy with at most m distinct audits (0≤m≤N). Write R for minimax expected squared error of the **mean** contrast, over all fixed populations obeying the error budgets. This adds a validation sample to the preceding model. For the broader design-based annotation setting see [Egami et al.](https://arxiv.org/abs/2306.04746).
+
+For B>0 put t=mB/N and q=1−m/N. Then
+
+    (2/3) B(B+2) q / [N²(t+2)]  ≤  R  ≤  (4/N²) min{B², B² q N / [t(N−1)]}.
+
+Use the first upper term at m=0. For B=0 or m=N the risk is zero. The bounds give the same rate uniformly, including near a census. Indeed, for t<1/2 we have q>1/2 and the first upper term is at most 30 times the lower bound. For t≥1/2 the second is at most 60 times the lower bound since N≥2. Thus even adaptive selection cannot improve the worst-case rate over choosing between no correction and a simple random audit.
+
+### Upper bound
+
+The signed residual D is gold minus proxy contrast. At most B residuals are nonzero and each has magnitude two. Ignoring the audits costs at most 4B²/N². Alternatively add the sample mean residual from a uniform size-m sample without replacement to the population proxy mean. It is unbiased. The inclusion probabilities m/N and m(m−1)/(N(N−1)) give variance q times the sum of squared centered residuals divided by m(N−1). That sum is at most 4B. Choose the estimator with the smaller guarantee before sampling.
+
+### Lower bound
+
+Give every context proxy pair (0,1). Uniformly permute g feature-eligible, a annotation-eligible and N−B ineligible marks. Independently draw P uniformly on [0,1]. At each eligible position independently conditional on P, flip its designated bit with probability P to obtain gold. This distribution is supported on valid fixed populations. If S bits flip, the target is −1+2S/N. Strengthen the auditor by revealing the mark of each visited position, even without a flip. Pad any early stop to m distinct visits. A lower bound in this stronger experiment applies to the original one.
+
+Conditional on all earlier observations and the policy seed, the unvisited marks remain uniformly permuted. Thus the ordered marks have the ordinary without-replacement law regardless of the policy, independent of P and the sequence of Bernoulli draws used at eligible visits. In particular the number H of eligible visits has mean t. Given H=h, the observed flip count X is uniform on 0,...,h by integrating the binomial likelihood. The full transcript contributes no further P-dependent likelihood because each next index is fixed by past observations and the seed.
+
+Given X=x, let a'=x+1, b'=h−x+1, s=a'+b', r=B−h. The posterior density is proportional to P^(a'−1)(1−P)^(b'−1). Its predictive success probability is a'/s. The remaining flip count has squared prediction risk at prediction z equal to
+
+    (z−r a'/s)² + r a' b' (s+r) / [s²(s+1)].
+
+This follows by conditioning on the next flip, incrementing the corresponding posterior parameter, and subtracting one from z on success. At r=0 the risk is z². Minimizing and averaging over x uses the identity sum (x+1)(h−x+1)=(h+1)(h+2)(h+3)/6 over 0≤x≤h. The result is (B−h)(B+2)/[6(h+2)]. The function (B−h)/(h+2) lies above its tangent at t, with difference (B+2)(h−t)²/[(h+2)(t+2)²]. Average over H and multiply by 4/N² to obtain the stated bound. Worst-case risk dominates this prior average.
+
+Audit.lean verifies the predictive recursion's closed form for rational parameters and predictions, the product sum, and the cleared tangent identity. The real-valued form follows by the same polynomial identity or continuity. The adaptive sampling argument, variance calculation and minimax conclusion are paper proofs. This extension does not address raw text access, unrestricted representations or general observational confounding.
