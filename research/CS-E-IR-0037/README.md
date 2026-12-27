@@ -2,6 +2,26 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Beyond one query width by counting subtree growth
+
+For the transitive scheduler of [BlitzRank, Conjecture 63](https://arxiv.org/pdf/2602.05448), take integers a ≥ 2 and L with n < a^L. Let Q count all queries and q = Q−1. Then
+
+    q k ≤ n L + (m+q) L a².
+
+In particular if 2 L a² ≤ k and m a² ≤ n then **Qk ≤ (4L+1)n**. For example take t ≥ 5, k=t⁴, n=t⁸ and m≤t⁶. Choosing a=t and L=9 gives Q≤37n/k, even though m/k can reach t².
+
+More generally fix C≥1 and ε>0. For k≤n≤k^C and m≤n/k^ε this gives Q=O(n/k) uniformly in the three sizes. Indeed, set β=min(ε/2,1/4), a=floor(k^β) and choose L>2C/β fixed. For large enough k we have a≥k^(β/2), so n<a^L. Also a²≤k^ε and 2La²≤2L√k≤k. The finitely many smaller sizes can be absorbed into the constant. The restriction on m still excludes general full rankings.
+
+### Proof
+
+Use the residual forest and prefix argument below. Omit the last query. All q counted queries have k items. If a counted query peels h positions before the next one, its selected vertices have old depths at most h. These h values sum to at most m−1.
+
+For a selected vertex, record its inclusive residual subtree size immediately before and immediately after the query, before peeling. Call this visit fast if the latter size is at least a times the former. Descendants persist by transitive closure and cannot be peeled ahead of the vertex itself. Sizes thus compound between visits. Each vertex has at most L fast visits, since sizes begin at least one and never exceed n.
+
+Within a query group selected vertices by old depth and old size interval [b,ab), for b=1,a,...,a^(L−1). There are at most (h+1)L groups. Read each group in the revealed outcome order. Its old subtrees are disjoint because their roots had equal depth. A vertex with s group members in its suffix, including itself, now reaches their entire union, of size at least sb. If s≥a² this is at least a times its own old size. Thus at most a² visits per group can be slow. Summing fast and slow visits proves the bound. Under the two additional inequalities, move qLa²≤qk/2 to the left and restore the terminal query.
+
+[Growth.lean](Growth.lean) checks the disjoint-subtree calculation (fromSubtrees), double counting (budget) and finite corollary (uniform). [Prefix.lean](Prefix.lean) supplies the predecessor argument. Translating the catalogue's graph execution to these hypotheses and the asymptotic specialization are paper deductions. The files are individually checkable with Lean 4.36.0.
+
 ## A smaller uniform bound via repeated visits
 
 For the transitive scheduler in [Algorithm 1 and Conjecture 63](https://arxiv.org/pdf/2602.05448), write Q for the total number of queries. For 1 ≤ m ≤ k ≤ n and k ≥ 2 we obtain **Qk ≤ 7n**, improving the earlier 22n bound on Q(k−1) below. More generally, putting q = Q−1,
