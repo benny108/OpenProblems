@@ -2,11 +2,17 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## A query bound including binary comparisons
+
+[PhaseBudget.lean](PhaseBudget.lean) proves Growth.smallWidths for every k ≥ 2 and m ≤ n. With L = floor(log₂ n), the executable procedure stops within nL + m(L+1) queries. For full rankings this gives 2nL + n, matching the conjectured order for each fixed width. The estimate alone does not provide a uniform improvement as k grows or the sharp dependence on small m.
+
+The potential sums the integer logarithms of inclusive subtree sizes over all vertices. Each newly resolved position also contributes L+1 credits. An auxiliary lower bound d on the levels selected in a flat round can reset at each resolution. In a flat round, either some selected level exceeds d and phaseInterval raises the floor for the next flat round, or two equal-level disjoint subtrees merge and promote at least one vertex. Thus each query costs at least one credit. Before stopping fewer than m positions are resolved and d ≤ L. The local checker and separate normalized import passed. Official comparator validation remains outstanding.
+
 ## Ordering across rounds with no new resolutions
 
 [PhaseOrder.lean](PhaseOrder.lean) extends FullRanking.lean. Forest.phaseInterval applies for every query width. Suppose i < j and the number resolved before round i equals the number resolved after round j. Then every item queried at i has pre-query out-reach at most that of every item queried at j, measured before its own query. Equality is allowed.
 
-For the one-step lemma Forest.phaseOrder, a surviving minimum-depth item either was outside the query and obeyed the secondary sort key, or was inside and must now reach every queried item. Otherwise it would have a new strict predecessor in addition to all previously resolved items. Monotonicity of both reach counts extends the comparison across intervening rounds. This permits charging increases in dyadic size classes across a phase. Bounding all queries within classes remains open here. Both local checks passed, without official comparator validation.
+For the one-step lemma Forest.phaseOrder, a surviving minimum-depth item either was outside the query and obeyed the secondary sort key, or was inside and must now reach every queried item. Otherwise it would have a new strict predecessor in addition to all previously resolved items. Monotonicity of both reach counts extends the comparison across intervening rounds. This permits charging increases in dyadic size classes across a phase. PhaseBudget.lean above uses this comparison to bound the total number of queries. Both local checks passed, without official comparator validation.
 
 ## Full rankings at larger query widths
 
