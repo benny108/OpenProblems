@@ -4,17 +4,27 @@ Bin Huang (@benny108), with OpenAI Codex assistance in derivation, coding and ve
 
 ## Claim
 
-For the exact experiment in [PR 1441](https://github.com/BoundlessResearch/OpenProblems/pull/1441), both inequalities in OpenProblem hold with c=1/108 and C=48. Write B=G+H+A, q=1−m/n and R(b)=(b/n)² q/(1+mb/n). The joint risk has order R(B). Annotation-only risk has order ((G+H)/n)²+R(A). All claims use squared error of the population mean contrast. The population is fixed when averaging over the estimator seed.
+For the exact experiment in [PR 1441](https://github.com/BoundlessResearch/OpenProblems/pull/1441), both inequalities in OpenProblem hold with c=1/108 and C=24. Write B=G+H+A, q=1−m/n and R(b)=(b/n)² q/(1+mb/n). The joint risk has order R(B). Annotation-only risk has order ((G+H)/n)²+R(A). All claims use squared error of the population mean contrast. The population is fixed when averaging over the estimator seed.
 
 ## Upper bounds
 
 Take the mean machine-label contrast as baseline. For joint checking let D be the per-context gold contrast minus the label contrast. For annotation checking replace gold by rendered. Put b=B and b=A respectively. The triangle inequality, the unit Lipschitz condition and the two arm budgets imply Σ|D|≤2b. Since each contrast lies in [−1,1], ΣD²≤4b. These bounds allow complete dependence among errors.
 
-Set t=mb/n. If t≤1/2 use the baseline. Its squared error against the chosen contrast mean is at most 4(b/n)². For positive integer b we have q≥1/2, hence this is at most 12R(b). For b=0 the residual vanishes. Otherwise take the baseline plus the mean D from a uniform size-m sample without replacement. Encode the sample by a uniform seed over permutations and query the first m indices. This fits Plan, with finitely many seeds and rational outputs. Pairwise inclusion probabilities m(m−1)/(n(n−1)) give unbiasedness and variance
+Write x=ΣD/n and let d be the chosen contrast mean minus the target mean. For joint validation set y=0 and b=B. For annotation checking set y=((G+H)/n)² and b=A. Then d²≤4y by Lipschitz continuity. The baseline error is d−x. If b=0 the baseline suffices. Otherwise t=mb/n satisfies t+q≥1 since b is a positive integer.
 
-    q Σ(D−mean D)² / [m(n−1)] ≤ 4b q / [m(n−1)] ≤ 24R(b).
+When 1+t≤5q use the baseline. We have x²≤4(b/n)²≤20R(b). By (5d+x)²≥0, (d−x)²≤6d²+(6/5)x²≤24(y+R(b)).
 
-The last inequality uses n/(n−1)≤2 and (1+t)/t≤3, and also holds at a census. For annotation checking the rendered and gold means differ by at most 2(G+H)/n. Applying (x+y)²≤2x²+2y² gives the claimed common upper constant.
+Otherwise 2(1+t)≤5t and m>0. Add the mean sampled D to the baseline using a uniform size-m sample without replacement. A uniform finite seed over permutations fixes the first m indices, which can be queried sequentially in Plan. All outputs are rational. With S=ΣD and T=ΣD² the resulting squared risk Z satisfies
+
+    n²(n−1)m (Z−d²) = (n−m)(nT−S²).
+
+To see this, condition on inclusion of the first position, with probability m/n. The remaining sample size is m−1 on inclusion and m otherwise. For offset z, the expected square of z plus the sampled sum, multiplied by n(n−1), equals
+
+    n(n−1)z² + m(n−1)(2zS+T) + m(m−1)(S²−T).
+
+This follows by induction from the two-position case. Taking z=md−mS/n and dividing the expected square by m² gives the displayed risk identity. Thus Z−d²≤4bq/[m(n−1)]≤20R(b), using n/(n−1)≤2 and 2(1+t)≤5t. This gives Z≤24(y+R(b)). At a census the risk is exactly d².
+
+[Sampling.lean](Sampling.lean) verifies the recursive loss identity, correction formula, scaled variance envelope, census equality and scalar inequalities for the two branches. Its recursion uses rational m with zero-weight branches defined algebraically. The sampling interpretation applies to integral m in range. The uniform seed implementation, residual budget bounds and their connection to the PR estimator types remain paper arguments.
 
 ## A hidden-bit lower bound
 
