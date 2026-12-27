@@ -147,3 +147,11 @@ Both results prove exactly two relevant intents per document. The Lean developme
 The proof separates consecutive blocks using their worst possible boundary values. The new margin is (Δ − 2ε)/2. A colourable instance still achieves the perturbed ceiling. An improper ranking incurs at least two margin charges in the score scaled by four. Only actual positions must meet the error bound.
 
 For example, nearest rounding to multiples of 2^(−b) has ε ≤ 2^(−b−1). For natural logarithms, putting x = 2n+2 gives Δ ≥ ln(2)/(x ln² x) > 1/(2x³). Thus 2^b ≥ 2x³ suffices for exact optimization of the rounded objective. This precision estimate follows on paper from the integral bound above. The Lean theorem assumes the error bound and does not implement rounding or solve the FP question.
+
+### Sharpness on the complete graph with four vertices
+
+[Sharp.lean](Sharp.lean) proves Slots.Graph.tetraSharp and Slots.Graph.sharpTradeoff. Order the six documents AB, CD, AC, BD, AD, BC. Each consecutive pair is a matching. Swapping BD and AD makes the middle pair AC, AD share A, so the block test fails on a colourable graph.
+
+For any strictly decreasing discount w, put Δ = w(3) − w(4) using zero-based positions. Move these two discounts inward by ε each, leaving all others unchanged, with 0 ≤ 2ε ≤ Δ. The original order maximizes the perturbed matrix score over every bijection. The swapped order loses exactly (Δ − 2ε)/4. At 2ε = Δ the swapped order is itself optimal.
+
+Consequently equality cannot be admitted in the joint tolerance guarantee for decoding by consecutive blocks, even on this simple cubic graph. This establishes sharpness for this decoder, without ruling out other decoding algorithms or settling FP.
