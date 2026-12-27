@@ -2,6 +2,16 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Forest invariant for the actual selection rule
+
+[Forest.lean](Forest.lean) checks the structural premise used below. Its standalone definitions from TransitiveTournament through step match the [catalogue source](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json) after expanding bijectivity and spelling ℕ as Nat. The file uses its own namespace and imports Init. It does not import the curated target or assert the whole conjecture.
+
+For every number of steps from the empty comparison list, **booleanForest** proves that if x and y can both reach z, then x reaches y or y reaches x. This is the ancestor-chain characterization of a forest order. **ancestorResolved** shows that every predecessor of a resolved item is comparable to every item. These claims also hold along any prefix before the stopping test succeeds.
+
+The proof connects the Boolean bounded search to finite paths by increasing hidden rank. Strict ancestors have strictly smaller in-reach. The insertion sort, filter and take therefore put each ancestor of a queried item either in the query or among the resolved items. Every new path using a disclosed edge has a first and last such edge. Its starting vertex is consequently queried or already resolved. For two new paths to the same item, their starts are comparable by the query or by prior resolution. For one old path and one new path, compare the old start to the last disclosed endpoint using the old forest property. This proves the invariant by induction, including mixed queries.
+
+The remaining formal gap is to extract the depth and visit records from these executions and prove the desired uniform query estimate for all parameters. The earlier files below remain standalone.
+
 ## Amortizing the root depth across queries
 
 For the same transitive scheduler let q=Q−1 omit the last query. Choose integers a≥2, n<a^L and T=floor(log₂ n). Then
