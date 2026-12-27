@@ -2,6 +2,28 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## A depth bound without size buckets
+
+Use the [BlitzRank transitive scheduler](https://arxiv.org/pdf/2602.05448) and let q=Q−1 omit the last query. For integers a≥2, n<a^L and n≤2^T, we obtain
+
+    q k ≤ n L + (m+q) a (T+1).
+
+Together with the size-bucket result below this permits the smaller of a(T+1) and La². When 2a(T+1)≤k and ma(T+1)≤nL, the new estimate gives Qk≤(4L+1)n. For example, n=2^32, k=8192, m=2^23, a=64, T=32 and L=6 give Qk≤25n. Here the depth coefficient is 2112, while the size-bucket coefficient with the same a,L is 24576 and exceeds k. This is a parameter-specific improvement. In particular, this does not settle full rankings uniformly.
+
+### Suffix calculation
+
+At a single old depth in a single query, order participants by the newly revealed preference. Let W be the total size of their disjoint old inclusive subtrees, and S the number whose new subtree size is strictly less than a times the old size. We call such a visit slow. For any suffix the same notation refers just to that suffix. Each participant's new subtree contains the entire old union for the suffix starting there.
+
+For every integer t≥0 we claim
+
+    2^t S ≤ aW + 2^t at.
+
+At t=0, each slow visit contributes at least one unit to aW. For the step to t+1 use a second induction on suffix length. If W≤2^(t+1), double the bound for t and absorb the extra aW into 2^(t+1)a. Otherwise remove the first participant and apply the t+1 inequality for the shorter suffix. If that participant was slow with old size x, then ax exceeds its new subtree size, which is at least W>2^(t+1). Its contribution to aW therefore pays for the additional unit of S scaled by 2^(t+1). A fast participant needs no payment.
+
+Taking t=T gives S≤a(T+1) since W≤n. The sum of counts of occupied depths is at most m+q by the resolved-prefix argument below. Fast visits still contribute at most nL by multiplicative growth. Summing proves the bound.
+
+[Suffix.lean](Suffix.lean) proves the suffix inequality, depth estimate, aggregate bound and absorption step under the stated visit and subtree hypotheses. It is a standalone file. The correspondence from the catalogue execution to those hypotheses remains a paper proof.
+
 ## Beyond one query width by counting subtree growth
 
 For the transitive scheduler of [BlitzRank, Conjecture 63](https://arxiv.org/pdf/2602.05448), take integers a ≥ 2 and L with n < a^L. Let Q count all queries and q = Q−1. Then
