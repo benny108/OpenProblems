@@ -139,3 +139,11 @@ For the natural logarithm this is at least ln(2)/(4(2n+2) ln²(2n+2)), by integr
 * Slots.Graph.roundedMatrixTest permits optimization of an estimated score. If every ranking has absolute score error at most ε and 8ε < Δ, any maximizer of that estimate gives the same decision. The factor two in the error budget accounts for the estimates at both the returned ranking and a true maximizer.
 
 Both results prove exactly two relevant intents per document. The Lean development uses finite lists and logarithm laws over an ordered field. It assumes the stated accuracy and optimization guarantees and does not supply an optimizer, a runtime proof or a direct Mathlib comparator result.
+
+### Rounding individual discounts and optimizing approximately
+
+[Perturbed.lean](Perturbed.lean) proves Slots.Graph.perturbedMatrixTest. Suppose each of the 3n position discounts differs from its logarithmic value by at most ε, with 2ε < Δ. An additive loss strictly below (Δ − 2ε)/4 **on the perturbed objective** still suffices for the three-edge-colouring decision. In particular, exact maximization permits any ε < Δ/2. No ordering assumption on the estimates within a block is needed.
+
+The proof separates consecutive blocks using their worst possible boundary values. The new margin is (Δ − 2ε)/2. A colourable instance still achieves the perturbed ceiling. An improper ranking incurs at least two margin charges in the score scaled by four. Only actual positions must meet the error bound.
+
+For example, nearest rounding to multiples of 2^(−b) has ε ≤ 2^(−b−1). For natural logarithms, putting x = 2n+2 gives Δ ≥ ln(2)/(x ln² x) > 1/(2x³). Thus 2^b ≥ 2x³ suffices for exact optimization of the rounded objective. This precision estimate follows on paper from the integral bound above. The Lean theorem assumes the error bound and does not implement rounding or solve the FP question.
