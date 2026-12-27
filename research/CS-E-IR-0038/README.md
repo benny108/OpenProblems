@@ -101,3 +101,13 @@ For an encoded input of length N, the measured total is at most
 The count includes one emission and one tape initialization per query bit, every machine table lookup, one traversal of the final stored tape halves per query, and the bits read by the output searches. Each transition grows the stored halves by at most two cells, which gives the factor three on machine lookups. The result is conditional on an FP function producing an optimal encoded ranking on the instance.
 
 This accounting bounds specific operations. It does not count the internal arithmetic used to generate query indices or update counters, physical repositioning of a shared tape head, or compilation of the whole procedure to one transition table. The full single-tape time theorem and Mathlib score interface remain outstanding.
+
+### How many vertices can violate the block colouring?
+
+[Stability.lean](Stability.lean) proves Slots.Graph.stability for the cubic construction at α = 1/2. Scores inside Lean are multiplied by four. Choose thresholds u and v midway between the discounts on either side of the two block boundaries. Let d be half the smaller of the two boundary jumps. Write B for the number of vertices whose three incident positions fail to occupy three distinct blocks. Then the ordinary score S and relaxed upper bound U satisfy
+
+    4 S + d B ≤ 4 U.
+
+The proof assigns a price to each occurrence level. Replacing a slot's ideal level by a different one loses at least d in net value. An improper vertex has at least one such slot, and summing cancels prices by the permutation of levels. Lean represents d B as one charge d per improper vertex and accepts any positive margin satisfying the block inequalities.
+
+Thus deleting the B offending vertices leaves a properly edge-coloured subgraph. For example a ranking within d/2 of U (strictly smaller loss) requires deleting at most one vertex by the bound. This is a guarantee relative to the relaxed ceiling. An optimal ranking of a graph without a proper three-edge-colouring may itself fall short of that ceiling. The logarithmic discount substitution and the graph deletion interpretation are paper deductions. This result does not settle the catalogue FP statement.
