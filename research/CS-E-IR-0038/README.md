@@ -65,3 +65,11 @@ Lean 4.36.0 checks these results in the rational incidence model. Connecting thi
 [Ordered.lean](Ordered.lean) is a standalone generalization of Ranking.lean. Use one file at a time. The field and order assumptions use Lean core's Grind and Std classes. Slots.Graph.dcg sums over ranking positions and then incident vertices. For a vertex with incident positions x < y < z, the counts of earlier hits are 0, 1 and 2. The resulting contributions carry factors 1, 1/2 and 1/4. Slots.Graph.scoreIdentity proves that the slot sum is exactly four times this position-wise score, so comparing rankings loses no information.
 
 Slots.Graph.ratioTest takes a denominator sequence L with L(0)>0 and strict increase. With discounts L(0)/L(j), every maximizing order decides three-edge-colourability via the block test. Mathematically L(j)=log(j+2) has both properties, by log(2)>0 and strict monotonicity on the positive reals. The Lean file proves the general implication. It does not import Mathlib's Real.log or identify its list representation with the curated Finset model. Those interfaces and the machine-model reduction remain to be verified.
+
+### Finite binary matrix and ranking bijections
+
+[Matrix.lean](Matrix.lean) is standalone. Number the 3n edge documents from zero, and index intents by their position in the vertex list. Each vertex lists three distinct incident document IDs. The full incidence list contains every document twice. Slots.Graph.support proves that each document has exactly two true entries in the resulting binary matrix. Intent indices remain distinct even if two rows of the vertex list agree.
+
+Slots.Graph.encodeOrder and decodeOrder connect bijections on Fin (3*n) with permutations of the document list. Slots.Graph.earlier identifies the number of matching positions strictly before j with the number of incident edge ranks below j. Slots.Graph.sameScore then proves equality of the matrix and incidence scores for every ranking bijection. Slots.Graph.matrixTest derives the three-block criterion directly from optimality over such bijections.
+
+The verification uses List.finRange, filtered lengths and ordered-field sums. The curated target uses Finset.univ, cardinalities and Real.log. The exact Mathlib translation and the FP reduction are still outstanding.
