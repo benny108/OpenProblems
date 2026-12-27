@@ -279,3 +279,6 @@ Copy.lean extends Stream.lean. Index.assembled verifies three scans, delimiter i
 
 ### Integrated streaming driver
 Integrated.lean extends Copy.lean. Index.driveEq connects copied queries to the streamed optimizer calls and preserves the answer tape and final configuration. Index.fpIntegrated includes the scan and rewind schedule in the conditional colouring bound. Supplied lengths, the padded view of the counter, iteration control and tape allocation are still high-level operations. This is a scheduled cost bound, not a complete single-tape FP result.
+
+### Unary loop control
+Guard.lean extends Integrated.lean. Index.rawIssue proves that the query reader can use the counter directly. Index.guardEq replaces recursion over the query list of units by a scan of a supplied unary tape with a fuel cap. The guard consumes one tick per query plus one final test. Index.fpGuard adds at most N+1 ticks to the conditional bound. Constructing the initial tapes, providing lengths and compiling the driver to a single tape remain open.
