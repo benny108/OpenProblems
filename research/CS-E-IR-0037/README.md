@@ -2,6 +2,12 @@
 
 Bin Huang (@benny108), assisted by OpenAI Codex in derivation, writing and verification. AI-assisted research note pending independent review. [CS-E-IR-0037](https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0037.json), [Boundless Research licence](https://github.com/BoundlessResearch/OpenProblems/blob/main/LICENSE).
 
+## Full rankings at larger query widths
+
+[FullRanking.lean](FullRanking.lean) extends AllWidths. Let L = floor(log₂ n). For 2(L+2) < k ≤ n, Growth.fullRanking proves termination for m=n within floor(n(3L+5)/(k−2(L+2)))+1 queries. For k ≥ 4(L+2) this gives O(n log n / k). The conjectured full-ranking rate still requires saving a factor of order log k in this estimate.
+
+Growth.variableBudget keeps the exact positive denominator k−a(t+1) when rearranging growthBudget. It applies to every m ≤ n with a ≥ 2, n < a^l and n ≤ 2^t. Both results passed the local repository checker and a separate import of notation-normalized portal definitions. This is partial progress without official comparator validation.
+
 ## Uniform bounds without restricting k to powers of two
 
 [AllWidths.lean](AllWidths.lean) proves two results for the executable transitive scheduler, from the empty edge list. They hold for all integer widths 2≤k≤n and every hidden total order.
