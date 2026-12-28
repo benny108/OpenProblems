@@ -1507,3 +1507,556 @@ theorem sufficient (C : Rat) (big : 1/65536 ≤ C) (up : upperFamily C) : OpenPr
   · intro t w; have := starLower γ hg t t w; grind
 #print axioms sufficient
 end Boundless.Curated.CS_H_CI_0107.Lower
+
+namespace Boundless.Curated.CS_H_CI_0107.Upper
+open Lower
+variable {n m : Nat}
+
+abbrev Tape := List Bool
+def tapes : Nat → List Tape
+  | 0 => [[]]
+  | k+1 => (tapes k).map (false :: ·) ++ (tapes k).map (true :: ·)
+
+def sample : Nat → (Tape → Rat) → Rat
+  | 0,f => f []
+  | k+1,f => (sample k (fun bs => f (false::bs)) + sample k (fun bs => f (true::bs)))/2
+
+theorem sampleValue (c : Rat) (k : Nat) : sample k (fun _ => c) = c := by
+  induction k with
+  | zero => rfl
+  | succ k ih => rw [sample,ih]; grind
+
+theorem sampleMix (k : Nat) (f g : Tape → Rat) (c : Rat) :
+    sample k (fun u => c*f u+(1-c)*g u) = c*sample k f+(1-c)*sample k g := by
+  induction k generalizing f g with
+  | zero => rfl
+  | succ k ih =>
+    simp only [sample]
+    rw [ih (fun u => f (false::u)) (fun u => g (false::u)),
+      ih (fun u => f (true::u)) (fun u => g (true::u))]
+    grind
+
+theorem indexMap {α : Type} (xs : List α) (f : α → Rat) :
+    total (fun i => f (xs.get i)) = (xs.map f).sum := by
+  induction xs with
+  | nil => simp [total]
+  | cons x xs ih => rw [split]; simp; exact congrArg (f x + ·) ih
+
+theorem sampleExpand (k : Nat) (c : Rat) (f : Tape → Rat) :
+    ((tapes k).map (fun u => c*(1/2:Rat)^k*f u)).sum = c*sample k f := by
+  induction k generalizing c f with
+  | zero => simp [tapes,sample,Rat.pow_zero,Rat.add_zero]
+  | succ k ih =>
+    simp only [tapes,List.map_append,List.sum_append,List.map_map,Function.comp_def,sample]
+    have eq : c*(1/2:Rat)^(k+1) = (c/2)*(1/2:Rat)^k := by rw [Rat.pow_succ]; grind
+    rw [eq,ih _ (fun u => f (false::u)),ih _ (fun u => f (true::u))]
+    grind
+
+theorem sampleTotal (k : Nat) (f : Tape → Rat) :
+    total (fun i => (1/2:Rat)^k*f ((tapes k).get i)) = sample k f := by
+  rw [indexMap (tapes k) (fun u => (1/2:Rat)^k*f u)]
+  simpa only [Rat.one_mul] using sampleExpand k 1 f
+
+theorem compile (s : Shape) (γ : Rat) (r t : Nat) (mk : Tape → Plan n)
+    (l : ∀ b, legal true (mk b) r t)
+    (w : ∀ a p, valid s a γ p → 3/4 ≤ sample t (fun b => success p a (mk b) [])) :
+    wins n s γ true r t := by
+  have z := sampleTotal t (fun _ => 1)
+  rw [sampleValue] at z
+  simp only [Rat.mul_one] at z
+  refine ⟨⟨(tapes t).length, fun _ => (1/2:Rat)^t, fun _ => Rat.pow_nonneg (by grind),
+    z, fun i => mk ((tapes t).get i)⟩,fun _ => l _,?_⟩
+  intro a p h
+  have y := w a p h
+  rw [← sampleTotal] at y
+  exact y
+
+def wire (xs : List (Fin n)) (bs : Tape) : List (Query n) :=
+  match xs with
+  | [] => []
+  | i::is => ⟨i, bs.headD false⟩ :: wire is bs.tail
+
+theorem lengthWire (xs : List (Fin n)) (bs : Tape) : (wire xs bs).length = xs.length := by
+  induction xs generalizing bs <;> simp [wire, *]
+
+def mixAt (p : Channel n) (f : History n → Rat) (i : Fin n) (h : History n) (b : Bool) :=
+  p h ⟨i,b⟩ * f ((⟨i,b⟩,true)::h) + (1-p h ⟨i,b⟩)*f ((⟨i,b⟩,false)::h)
+
+def roll (p : Channel n) (f : History n → Rat) : List (Fin n) → History n → Rat
+  | [],h => f h
+  | i::xs,h => (mixAt p (roll p f xs) i h false + mixAt p (roll p f xs) i h true)/2
+
+theorem execute (p : Channel n) (f : History n → Tape → Rat)
+    (xs : List (Fin n)) (t : Nat) (l : xs.length ≤ t) (h : History n) :
+    sample t (fun b => runBatch p (fun u => f u (b.drop xs.length)) (wire xs b) h) =
+    roll p (fun u => sample (t-xs.length) (f u)) xs h := by
+  induction xs generalizing t h with
+  | nil => simp [wire,runBatch,roll]
+  | cons i xs ih =>
+    cases t with
+    | zero => simp at l
+    | succ t =>
+      have z := Nat.le_of_succ_le_succ l
+      have a (b : Bool) : sample t (fun bs => runBatch p
+          (fun u => f u ((b::bs).drop (i::xs).length)) (wire (i::xs) (b::bs)) h) =
+          mixAt p (roll p (fun u => sample (t-xs.length) (f u)) xs) i h b := by
+        simp only [wire,List.headD_cons,List.tail_cons,List.length_cons,List.drop_succ_cons,runBatch,mixAt]
+        rw [sampleMix,ih t z,ih t z]
+      rw [sample,a,a,roll,List.length_cons,Nat.succ_sub_succ_eq_sub]
+#print axioms execute
+
+theorem rollMono (p : Channel n) (hp : law p) (f g : History n → Rat)
+    (v : ∀ h, f h ≤ g h) (xs : List (Fin n)) (h : History n) :
+    roll p f xs h ≤ roll p g xs h := by
+  induction xs generalizing h with
+  | nil => exact v h
+  | cons x xs ih =>
+    have a (b : Bool) : mixAt p (roll p f xs) x h b ≤ mixAt p (roll p g xs) x h b := by
+      have q := hp h ⟨x,b⟩
+      have := Rat.mul_le_mul_of_nonneg_left (ih ((⟨x,b⟩,true)::h)) q.1
+      have := Rat.mul_le_mul_of_nonneg_left (ih ((⟨x,b⟩,false)::h)) (show 0 ≤ 1-p h ⟨x,b⟩ by grind)
+      unfold mixAt; grind
+    have := a true; have := a false
+    rw [roll,roll]; grind
+
+theorem rollSum (p : Channel n) (f : Fin m → History n → Rat)
+    (xs : List (Fin n)) (h : History n) :
+    roll p (fun u => total (fun i => f i u)) xs h = total (fun i => roll p (f i) xs h) := by
+  induction xs generalizing h with
+  | nil => rfl
+  | cons i xs ih =>
+    simp only [roll,mixAt,ih,Rat.div_def,Rat.mul_comm _ ((2:Rat)⁻¹),scale,add]
+
+theorem rollAdd (p : Channel n) (f g : History n → Rat) (xs : List (Fin n)) (h : History n) :
+    roll p (fun u => f u+g u) xs h = roll p f xs h+roll p g xs h := by
+  induction xs generalizing h with
+  | nil => rfl
+  | cons i xs ih => simp only [roll,mixAt,ih]; grind
+
+theorem rollValue (p : Channel n) (c : Rat) (xs : List (Fin n)) (h : History n) :
+    roll p (fun _ => c) xs h = c := by
+  induction xs generalizing h with
+  | nil => rfl
+  | cons i xs ih => simp only [roll,mixAt,ih]; grind
+
+def score (s : Shape) (γ : Rat) (a : Root n) : History n → Rat
+  | [] => 1
+  | (q,y)::h => (if edge s a q.link = y then 1+γ else 1) * score s γ a h
+
+def factor (γ : Rat) (v w y : Bool) : Rat :=
+  if v = w then 1 else if v = y then 1-γ+γ^2 else 1+γ
+
+def odds (s : Shape) (γ : Rat) (a b : Root n) : History n → Rat
+  | [] => 1
+  | (q,y)::h => factor γ (edge s a q.link) (edge s b q.link) y * odds s γ a b h
+
+theorem factorPos {γ : Rat} (hg : margin γ) (v w y : Bool) : 0 < factor γ v w y := by
+  unfold margin at hg
+  have := sq γ
+  unfold factor; split <;> try split
+  all_goals grind
+
+theorem oddsPos (s : Shape) {γ : Rat} (hg : margin γ) (a b : Root n) (h : History n) :
+    0 < odds s γ a b h := by
+  induction h with
+  | nil => rw [odds]; grind
+  | cons q h ih => rw [odds]; exact Rat.mul_pos (factorPos hg _ _ _) ih
+
+theorem scorePos (s : Shape) {γ : Rat} (hg : margin γ) (a : Root n) (h : History n) :
+    0 < score s γ a h := by
+  induction h with
+  | nil => rw [score]; grind
+  | cons q h ih =>
+    rw [score]
+    exact Rat.mul_pos (by unfold margin at hg; split <;> grind) ih
+
+theorem oddsSelf (s : Shape) (γ : Rat) (a : Root n) (h : History n) :
+    odds s γ a a h = 1 := by
+  induction h <;> simp [odds,factor, *]
+
+theorem scoreBound (s : Shape) {γ : Rat} (hg : margin γ) (a b : Root n) (h : History n) :
+    score s γ b h ≤ odds s γ a b h * score s γ a h := by
+  induction h with
+  | nil => simp only [score,odds]; grind
+  | cons q h ih =>
+    obtain ⟨x,y⟩ := q
+    have f (v w : Bool) : (if w = y then 1+γ else 1) ≤
+        factor γ v w y*(if v = y then 1+γ else 1) := by
+      have := Rat.mul_nonneg (Rat.le_of_lt hg.1) (sq γ)
+      cases v <;> cases w <;> cases y <;> simp only [factor,ite_true,Bool.true_eq_false,
+        Bool.false_eq_true,ite_false] <;> grind
+    have u := Rat.mul_le_mul_of_nonneg_left ih
+      (show 0 ≤ (if edge s b x.link = y then 1+γ else 1) by unfold margin at hg; split <;> grind)
+    have v := Rat.mul_le_mul_of_nonneg_right (f (edge s a x.link) (edge s b x.link))
+      (Rat.le_of_lt (Rat.mul_pos (oddsPos s hg a b h) (scorePos s hg a h)))
+    rw [score,odds,score]; grind
+
+def top (f : Root n → Rat) : List (Root n) → Root n
+  | [] => 0
+  | i::is => let j := top f is; if f j < f i then i else j
+
+theorem topMax (f : Root n → Rat) (xs : List (Root n)) (a : Root n) (ha : a ∈ xs) :
+    f a ≤ f (top f xs) := by
+  induction xs with
+  | nil => simp at ha
+  | cons i xs ih =>
+    rw [List.mem_cons] at ha
+    simp only [top]
+    split <;> grind
+
+def guess (s : Shape) (γ : Rat) (h : History n) :=
+  top (fun b : Root n => score s γ b h) (List.finRange (n+1))
+
+def hit (a b : Root n) : Rat := if a = b then 1 else 0
+
+theorem cert (s : Shape) {γ : Rat} (hg : margin γ) (a : Root n) (h : History n) :
+    2 ≤ hit (guess s γ h) a + total (fun b => odds s γ a b h) := by
+  let c := guess s γ h
+  have u : score s γ a h ≤ score s γ c h :=
+    topMax (fun b => score s γ b h) _ a (List.mem_finRange a)
+  have w : 1 ≤ odds s γ a c h := by
+    have := scoreBound s hg a c h
+    apply Classical.byContradiction
+    intro ne
+    have := Rat.mul_lt_mul_of_pos_right (show odds s γ a c h < 1 by grind) (scorePos s hg a h)
+    grind
+  have z := oddsSelf s γ a h
+  have v := mono (fun i : Root n => (if i = a then 1 else 0) +
+      (if i = c then 1-hit c a else 0)) (fun i => odds s γ a i h) (fun i => by
+    have := oddsPos s hg a i h
+    unfold hit
+    split <;> split <;> grind)
+  rw [add,pick a (fun _ => 1),pick c (fun _ => 1-hit c a)] at v
+  change 2 ≤ hit c a + _
+  grind
+
+def disc (γ : Rat) := 1-γ^2
+
+theorem discRange {γ : Rat} (hg : margin γ) : 0 < disc γ ∧ disc γ ≤ 1 := by
+  unfold margin at hg
+  have := Rat.mul_nonneg (show 0 ≤ 1/4-γ by grind) (show 0 ≤ 1/4+γ by grind)
+  have := sq γ
+  unfold disc; grind
+
+theorem shrink {γ : Rat} (hg : margin γ) (v w : Bool) (x y : Rat)
+    (e : if v then 1+2*γ ≤ x+y else x+y ≤ 1-2*γ) :
+    (x*factor γ v w true+(1-x)*factor γ v w false +
+     (y*factor γ v w true+(1-y)*factor γ v w false))/2 ≤
+    (if v = w then 1 else disc γ) := by
+  unfold margin at hg
+  have a := sq γ
+  have b := Rat.mul_nonneg (show 0 ≤ 1/4-γ by grind) (show 0 ≤ γ by grind)
+  have c := Rat.mul_nonneg (show 0 ≤ 1/4-γ by grind) a
+  have r : 0 ≤ 2*γ-γ^2 := by grind
+  cases v <;> cases w <;> simp [factor,disc] at e ⊢
+  all_goals first | (have := Rat.mul_le_mul_of_nonneg_left e r; grind) | grind
+
+def diff (s : Shape) (a b : Root n) : List (Fin n) → Nat
+  | [] => 0
+  | i::xs => diff s a b xs + if edge s a i = edge s b i then 0 else 1
+
+theorem contraction (s : Shape) {γ : Rat} (hg : margin γ) (a b : Root n) (p : Channel n)
+    (hp : valid s a γ p) (xs : List (Fin n)) (h : History n) :
+    roll p (odds s γ a b) xs h ≤ (disc γ)^(diff s a b xs)*odds s γ a b h := by
+  induction xs generalizing h with
+  | nil => simp only [roll,diff,Rat.pow_zero,Rat.one_mul]; exact Rat.le_refl
+  | cons i xs ih =>
+    let d := (disc γ)^(diff s a b xs)*odds s γ a b h
+    let v := edge s a i
+    let w := edge s b i
+    have dp : 0 < d := Rat.mul_pos (Rat.pow_pos (discRange hg).1) (oddsPos s hg a b h)
+    have u (k : Bool) : mixAt p (roll p (odds s γ a b) xs) i h k ≤
+        (p h ⟨i,k⟩*factor γ v w true+(1-p h ⟨i,k⟩)*factor γ v w false)*d := by
+      have z := hp.1 h ⟨i,k⟩
+      have t := Rat.mul_le_mul_of_nonneg_left (ih ((⟨i,k⟩,true)::h)) z.1
+      have f := Rat.mul_le_mul_of_nonneg_left (ih ((⟨i,k⟩,false)::h)) (show 0 ≤ 1-p h ⟨i,k⟩ by grind)
+      rw [odds] at t f
+      unfold mixAt v w d; grind
+    have e := Rat.mul_le_mul_of_nonneg_right (shrink hg v w _ _ (hp.2 h i)) (Rat.le_of_lt dp)
+    have l := u false
+    have r := u true
+    have z : roll p (odds s γ a b) (i::xs) h ≤ (if v = w then 1 else disc γ)*d := by
+      rw [roll]; grind
+    apply Rat.le_trans z
+    unfold d v w
+    rw [diff]
+    split
+    · grind
+    · rw [Rat.pow_succ]; grind
+#print axioms contraction
+
+theorem oneWin (s : Shape) {γ : Rat} (hg : margin γ) (xs : List (Fin n))
+    (budget : ∀ a : Root n, total (fun b => (disc γ)^(diff s a b xs)) ≤ 5/4) :
+    wins n s γ true 1 xs.length := by
+  apply compile s γ 1 xs.length
+    (fun bs => .batch (wire xs bs) (fun h => .report (guess s γ h)))
+  · intro bs; simp [legal,lengthWire]
+  intro a p hp
+  have u := rollMono p hp.1 (fun _ => 2) (fun h => hit (guess s γ h) a +
+    total (fun b => odds s γ a b h)) (cert s hg a) xs []
+  rw [rollValue,rollAdd,rollSum p (odds s γ a)] at u
+  have v := mono _ _ (fun b => contraction s hg a b p hp xs [])
+  simp only [odds,Rat.mul_one] at v
+  have := budget a
+  have z : 3/4 ≤ roll p (fun h => hit (guess s γ h) a) xs [] := by grind
+  have e := execute p (fun h _ => hit (guess s γ h) a) xs xs.length (by omega) []
+  simp only [sampleValue] at e
+  exact Rat.le_trans z (by rw [← e]; exact Rat.le_refl)
+
+def rows (k : Nat) (is : List (Fin n)) := is.flatMap (fun i => List.replicate k i)
+
+theorem lengthRows (k : Nat) (is : List (Fin n)) : (rows k is).length = is.length*k := by
+  induction is with
+  | nil => simp [rows]
+  | cons i xs ih => simp [rows] at *; rw [ih,Nat.succ_mul,Nat.add_comm]
+
+theorem diffJoin (s : Shape) (a b : Root n) (xs ys : List (Fin n)) :
+    diff s a b (xs++ys) = diff s a b xs + diff s a b ys := by
+  induction xs with
+  | nil => simp [diff]
+  | cons i xs ih => simp only [List.cons_append,diff,ih]; omega
+
+theorem diffCopies (s : Shape) (a b : Root n) (i : Fin n) (k : Nat) :
+    diff s a b (List.replicate k i) = if edge s a i = edge s b i then 0 else k := by
+  induction k with
+  | zero => simp [diff]
+  | succ k ih => rw [List.replicate_succ,diff,ih]; split <;> omega
+
+theorem starDiff (a b : Root n) (ne : a ≠ b) (k : Nat) :
+    k ≤ diff .star a b (rows k (List.finRange n)) := by
+  have sep : ∃ i : Fin n, edge .star a i ≠ edge .star b i := by
+    have ab : a.val ≠ b.val := fun e => ne (Fin.ext e)
+    by_cases ha : a.val = 0
+    · exact ⟨⟨b.val-1,by omega⟩,by simp [edge]; omega⟩
+    · exact ⟨⟨a.val-1,by omega⟩,by simp [edge]; omega⟩
+  obtain ⟨i,h⟩ := sep
+  suffices ∀ is : List (Fin n), i ∈ is → k ≤ diff .star a b (rows k is) from
+    this _ (List.mem_finRange i)
+  intro is
+  induction is with
+  | nil => simp
+  | cons j js ih =>
+    intro v
+    rw [List.mem_cons] at v
+    change k ≤ diff .star a b (List.replicate k j ++ rows k js)
+    rw [diffJoin,diffCopies]
+    cases v with
+    | inl e => subst j; rw [ite_eq_right h]; omega
+    | inr e => have := ih e; omega
+
+theorem decPow (x : Rat) (hx : 0 < x ∧ x ≤ 1) (i j : Nat) (le : i ≤ j) :
+    x^j ≤ x^i := by
+  induction j with
+  | zero => rw [show i = 0 by omega]; exact Rat.le_refl
+  | succ j ih =>
+    by_cases e : j+1 = i
+    · rw [e]; exact Rat.le_refl
+    have := ih (by omega)
+    have := Rat.mul_le_mul_of_nonneg_left hx.2 (Rat.le_of_lt (show 0 < x^j from Rat.pow_pos hx.1))
+    rw [Rat.pow_succ]; grind
+
+theorem starWin {γ : Rat} (hg : margin γ) (k : Nat)
+    (h : (n:Rat)*(disc γ)^k ≤ 1/4) :
+    wins n .star γ true 1 (n*k) := by
+  let xs := rows k (List.finRange n)
+  have z : xs.length = n*k := by simp [xs,lengthRows]
+  rw [← z]
+  apply oneWin .star hg
+  intro a
+  let y := (disc γ)^k
+  have s := mono (fun b => (disc γ)^(diff .star a b xs))
+    (fun b => y + (if b = a then 1-y else 0)) (fun b => by
+      by_cases e : b = a
+      · have u := decPow _ (discRange hg) 0 (diff .star a b xs) (by omega)
+        rw [Rat.pow_zero] at u
+        rw [ite_eq_left e]; grind
+      rw [ite_eq_right e,Rat.add_zero]
+      exact decPow _ (discRange hg) k _ (starDiff _ _ (Ne.symm e) k))
+  rw [add,const,pick a (fun _ => 1-y),Rat.natCast_add] at s
+  unfold y at s; grind
+#print axioms starWin
+
+theorem blockSize {γ : Rat} (hg : margin γ) :
+    ∃ q : Nat, γ^2*q ≤ 2 ∧ (disc γ)^q ≤ 1/2 := by
+  let u := (γ^2)⁻¹
+  have pos : 0 < γ^2 := Rat.pow_pos hg.1
+  have pu : 0 < u := Rat.inv_pos.mpr pos
+  have a : u ≤ (u.ceil:Rat) := Rat.le_ceil
+  have c : (u.ceil:Rat) < u+1 := Rat.ceil_lt
+  have b : 0 ≤ u.ceil := Rat.intCast_nonneg.mp (by grind)
+  let q := u.ceil.toNat
+  have e : (q:Rat) = (u.ceil:Rat) := by rw [← Rat.intCast_natCast,Int.toNat_of_nonneg b]
+  have d := Rat.mul_inv_cancel (γ^2) (by grind)
+  have v := Rat.mul_le_mul_of_nonneg_left a (Rat.le_of_lt pos)
+  have w := Rat.mul_lt_mul_of_pos_left c pos
+  have g := discRange hg
+  have l : 1 ≤ γ^2*q ∧ γ^2*q ≤ 2 := by rw [e]; unfold u at v w; unfold disc at g; grind
+  refine ⟨q,l.2,?_⟩
+  have s (k : Nat) : (disc γ)^k*(1+γ^2*k) ≤ 1 := by
+    induction k with
+    | zero => rw [Rat.pow_zero]; grind
+    | succ k ih =>
+      have t := Rat.mul_nonneg (sq (γ^2)) (show 0 ≤ (k:Rat) by grind)
+      have r : disc γ*(1+γ^2*((k:Rat)+1)) ≤ 1+γ^2*k := by
+        have := sq (γ^2)
+        unfold disc; grind
+      have := Rat.mul_le_mul_of_nonneg_left r (Rat.pow_nonneg (n:=k) (Rat.le_of_lt g.1))
+      rw [Rat.pow_succ (disc γ) k,Rat.natCast_add]; grind
+  have := Rat.mul_le_mul_of_nonneg_left l.1 (Rat.pow_nonneg (n:=q) (Rat.le_of_lt g.1))
+  have := s q
+  grind
+
+theorem halves (x : Rat) (hx : 0 < x ∧ x ≤ 1/2) (k : Nat) :
+    (2:Rat)^k*x^k ≤ 1 := by
+  induction k with
+  | zero => rw [Rat.pow_zero,Rat.pow_zero]; grind
+  | succ k ih =>
+    have := Rat.mul_le_mul_of_nonneg_left hx.2
+      (Rat.le_of_lt (Rat.mul_pos (show 0 < (2:Rat)^k from Rat.pow_pos (by decide))
+        (show 0 < x^k from Rat.pow_pos hx.1)))
+    rw [Rat.pow_succ (2:Rat) k,Rat.pow_succ x k]; grind
+
+theorem starOneUpper {γ : Rat} (hg : margin γ) (hn : 4 ≤ n) :
+    attainable n .star γ 8 (fun _ => 1) (n*n.log2) := by
+  obtain ⟨q,sz,half⟩ := blockSize hg
+  let k := n.log2+3
+  have bound : (n:Rat)*(disc γ)^(q*k) ≤ 1/4 := by
+    rw [expProd]
+    have pos : 0 < (disc γ)^q := Rat.pow_pos (discRange hg).1
+    have a := halves _ ⟨pos,half⟩ k
+    have e := Rat.natCast_lt_natCast.mpr
+      ((Nat.log2_lt (show n ≠ 0 by omega) (k:=n.log2+1)).mp (by omega))
+    rw [Rat.natCast_pow,Rat.natCast_ofNat] at e
+    have b : (2:Rat)^k = (2:Rat)^(n.log2+1)*4 := by
+      rw [show k = n.log2+1+2 by omega,powAdd,show (2:Rat)^2 = 4 by decide]
+    have := Rat.mul_lt_mul_of_pos_right e (show 0 < ((disc γ)^q)^k from Rat.pow_pos pos)
+    rw [b] at a; grind
+  refine ⟨_,starWin hg _ bound,?_⟩
+  have le : k ≤ 4*n.log2 := by
+    have : 1 ≤ n.log2 := (Nat.le_log2 (by omega)).mpr (by omega)
+    unfold k; omega
+  have z := Rat.natCast_le_natCast.mpr le
+  rw [Rat.natCast_mul] at z
+  have := Rat.mul_le_mul_of_nonneg_left z (show 0 ≤ (n:Rat) by grind)
+  have := Rat.mul_le_mul_of_nonneg_right sz
+    (Rat.mul_nonneg (show 0 ≤ (n:Rat) by grind) (show 0 ≤ (k:Rat) by grind))
+  simp only [Rat.natCast_mul]
+  grind
+#print axioms starOneUpper
+
+def gap (a b : Nat) := a-b+(b-a)
+def steps (a b k : Nat) : List Nat → Nat
+  | [] => 0
+  | i::is => (if decide (i < a) = decide (i < b) then 0 else k) + steps a b k is
+
+theorem stepMap (a b : Root n) (k : Nat) (is : List (Fin n)) :
+    diff .path a b (rows k is) = steps a.val b.val k (is.map Fin.val) := by
+  induction is with
+  | nil => rfl
+  | cons i is ih =>
+    change diff .path a b (List.replicate k i ++ rows k is) = _
+    rw [diffJoin,diffCopies,ih,List.map_cons,steps]
+    rfl
+
+theorem stepShift (a b k : Nat) (is : List Nat) :
+    steps a b k (is.map Nat.succ) = steps (a-1) (b-1) k is := by
+  induction is with
+  | nil => rfl
+  | cons i is ih =>
+    rw [List.map_cons,steps,steps,ih]
+    have e (v : Nat) : decide (i.succ < v) = decide (i < v-1) := by simp; omega
+    rw [e,e]
+
+theorem pathSteps (a b k n : Nat) (ha : a ≤ n) (hb : b ≤ n) :
+    steps a b k ((List.finRange n).map Fin.val) = k*gap a b := by
+  induction n generalizing a b with
+  | zero =>
+    rw [show a = 0 by omega,show b = 0 by omega]
+    simp [steps,gap]
+  | succ n ih =>
+    have e : ((List.finRange (n+1)).map Fin.val) =
+        0 :: (((List.finRange n).map Fin.val).map Nat.succ) := by
+      simp [List.finRange_succ,Function.comp_def]
+    rw [e,steps,stepShift,ih _ _ (by omega) (by omega)]
+    by_cases h : decide (0 < a) = decide (0 < b)
+    · have q : gap a b = gap (a-1) (b-1) := by simp at h; unfold gap; omega
+      rw [ite_eq_left h,q,Nat.zero_add]
+    · have q : gap a b = gap (a-1) (b-1)+1 := by simp at h; unfold gap; omega
+      rw [ite_eq_right h,q,Nat.mul_succ,Nat.add_comm]
+
+theorem geoHead (x : Rat) (hx : 0 < x) (m : Nat) :
+    (1-x)*total (fun i : Fin m => x^i.val) ≤ 1 := by
+  induction m with
+  | zero => simp [total]; grind
+  | succ m ih =>
+    rw [split]
+    simp only [Fin.val_zero,Rat.pow_zero,Fin.val_succ,Rat.pow_succ,Rat.mul_comm _ x,scale]
+    have := Rat.mul_le_mul_of_nonneg_left ih (Rat.le_of_lt hx)
+    grind
+
+theorem geoBoth (x : Rat) (hx : 0 < x) (small : x ≤ 1) (a m : Nat) :
+    (1-x)*total (fun i : Fin m => x^(gap a i.val)) + x^(a+1) ≤ 1+x := by
+  induction m generalizing a with
+  | zero =>
+    simp only [total,List.finRange_zero,List.map_nil,List.sum_nil]
+    have := decPow x ⟨hx,small⟩ 0 (a+1) (by omega)
+    rw [Rat.pow_zero] at this
+    grind
+  | succ m ih =>
+    cases a with
+    | zero =>
+      simp only [gap,Nat.zero_sub,Nat.sub_zero,Nat.zero_add,Rat.pow_one]
+      have := geoHead x hx (m+1); grind
+    | succ a =>
+      rw [split]
+      have e (i : Fin m) : gap (a+1) i.succ.val = gap a i.val := by simp [gap]
+      simp only [e,Fin.val_zero,show gap (a+1) 0 = a+1 by simp [gap]]
+      rw [Rat.pow_succ x (a+1)]
+      have := ih a; grind
+
+theorem geoCap (x : Rat) (hx : 0 < x) (small : x ≤ 1/16) (a m : Nat) :
+    total (fun i : Fin m => x^(gap a i.val)) ≤ 5/4 := by
+  have w := geoBoth x hx (by grind) a m
+  have y : 0 < x^(a+1) := Rat.pow_pos hx
+  apply Classical.byContradiction
+  intro ne
+  have := Rat.mul_lt_mul_of_pos_left
+    (show 5/4 < total (fun i : Fin m => x^(gap a i.val)) by grind) (show 0 < 1-x by grind)
+  grind
+
+theorem pathWin {γ : Rat} (hg : margin γ) (k : Nat)
+    (h : (disc γ)^k ≤ 1/16) : wins n .path γ true 1 (n*k) := by
+  let xs := rows k (List.finRange n)
+  have z : xs.length = n*k := by simp [xs,lengthRows]
+  rw [← z]
+  apply oneWin .path hg
+  intro a
+  have e (b : Root n) : (disc γ)^(diff .path a b xs) = ((disc γ)^k)^(gap a.val b.val) := by
+    unfold xs
+    rw [stepMap,pathSteps _ _ _ _ (by omega) (by omega),expProd]
+  simp only [e]
+  exact geoCap _ (Rat.pow_pos (discRange hg).1) h a.val (n+1)
+
+theorem pathOneUpper (n : Nat) {γ : Rat} (hg : margin γ) :
+    attainable n .path γ 8 (fun _ => 1) n := by
+  obtain ⟨q,sz,half⟩ := blockSize hg
+  have u : (disc γ)^(q*4) ≤ 1/16 := by
+    rw [expProd]
+    have v := halves _ ⟨Rat.pow_pos (discRange hg).1,half⟩ 4
+    rw [show (2:Rat)^4 = 16 by decide] at v
+    grind
+  refine ⟨_,pathWin hg (q*4) u,?_⟩
+  have := Rat.mul_le_mul_of_nonneg_left sz (show 0 ≤ (n:Rat) by grind)
+  rw [Rat.natCast_mul,Rat.natCast_mul]; grind
+
+theorem oneBatchSharp {γ : Rat} (hg : margin γ) (hn : 4 ≤ n) :
+    sharp n .path γ (1/65536) 8 1 n ∧ sharp n .star γ (1/65536) 8 1 (n*n.log2) := by
+  constructor
+  · apply matchRate (pathOneUpper n hg)
+    intro t w; have := pathLower γ hg t w; grind
+  · apply matchRate (starOneUpper hg hn)
+    intro t w
+    have weaken (m : Nat) (v : (m:Rat)/16384 ≤ γ^2*t) : (1/65536)*(m:Rat) ≤ γ^2*t := by grind
+    exact weaken _ (starOneLower γ hg (by omega) t w)
+#print axioms oneBatchSharp
+end Boundless.Curated.CS_H_CI_0107.Upper
