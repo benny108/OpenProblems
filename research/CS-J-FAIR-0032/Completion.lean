@@ -534,3 +534,174 @@ theorem excessTransfer (n : Nat) (p : Library m k) (hk : 0 < k)
   grind
 #print axioms excessTransfer
 end Boundless.Curated.CS_J_FAIR_0032
+
+namespace Boundless.Curated.CS_J_FAIR_0032
+variable {m g : Nat}
+
+def kind (i : Fin m) : Fin 2 := if i.val = 0 then 0 else 1
+
+def menu (m : Nat) : Library m 2 where
+  model := fun i => pairMenu.model (kind i)
+  prob := fun i => pairMenu.prob (kind i)
+  grade := pairMenu.grade
+  depth := pairMenu.depth
+
+theorem menuValid (m : Nat) : restricted (menu m) :=
+  ⟨rfl,fun _ _ => rfl,fun i => genuine.2.2.1 (kind i),fun i => genuine.2.2.2 (kind i)⟩
+
+def single (y : Fin 3) : Record 2 := ⟨[],[y],0,by simp⟩
+
+theorem two (f : Fin 2 → Rat) : total f = f 0 + f 1 := by
+  have e : List.finRange 2 = [0,1] := by decide +kernel
+  simp [total,e,Rat.add_zero]
+
+theorem cutGap (w : Router m) :
+    output (menu m) w.val [] 1 = 1/2 + output (menu m) w.val [] 0 := by
+  have e (i : Fin m) : w.val i * response (menu m) i [] 1 =
+      (1/2)*w.val i + w.val i*response (menu m) i [] 0 := by
+    change w.val i * response pairMenu (kind i) [] 1 = (1/2)*w.val i +
+      w.val i*response pairMenu (kind i) [] 0
+    have := pairCuts
+    unfold kind
+    split <;> grind
+  change sumOn (List.finRange m) _ = 1/2 + output (menu m) w.val [] 0
+  have h : sumOn (List.finRange m) w.val = 1 := w.property.2
+  simp only [e,addOn,scaleOn,h,Rat.mul_one]
+  rfl
+
+theorem completeSingle (w : Router m) (y : Fin 3) :
+    loss (menu m) w.val (single y) = distance (menu m) w.val (single y) [] := by
+  obtain ⟨j,e,_⟩ := worstGrade (menu m) w.val (single y) (by decide)
+  exact e.symm
+
+theorem threeLoss (w : Router m) :
+    loss (menu m) w.val (single 1) = 1/4 ∧
+    loss (menu m) w.val (single 0) = 3/4-output (menu m) w.val [] 0 ∧
+    loss (menu m) w.val (single 2) = 1/4+output (menu m) w.val [] 0 := by
+  have a := outputUnit (menu m) w.val w.property [] 0
+  have b := outputUnit (menu m) w.val w.property [] 1
+  have c := cutGap w
+  unfold unit at a b
+  simp only [completeSingle,distance,two]
+  simp [single]
+  grind
+
+def fixed (j : Fin m) : Router m := by
+  refine ⟨fun i => if j = i then 1 else 0,?_,?_⟩
+  · intro i; dsimp only; split <;> grind
+  · have aux (xs : List (Fin m)) (nd : xs.Nodup) :
+        sumOn xs (fun i => if j = i then 1 else 0) = if j ∈ xs then 1 else 0 := by
+      induction xs with
+      | nil => simp [sumOn]
+      | cons a xs ih =>
+        have u := ih (List.nodup_cons.mp nd).2
+        have v := (List.nodup_cons.mp nd).1
+        unfold sumOn at *
+        simp only [List.map_cons,List.sum_cons,u,List.mem_cons]
+        grind
+    exact (aux (List.finRange m) (List.nodup_finRange m)).trans (by simp)
+
+theorem fixedCut (j : Fin m) :
+    output (menu m) (fixed j).val [] 0 = response pairMenu (kind j) [] 0 := by
+  let c := response pairMenu (kind j) [] 0
+  have e (i : Fin m) : (fixed j).val i * response (menu m) i [] 0 = c * (fixed j).val i := by
+    change (if j = i then (1:Rat) else 0)*response pairMenu (kind i) [] 0 =
+      c * (if j = i then (1:Rat) else 0)
+    unfold c
+    split <;> grind
+  have h : sumOn (List.finRange m) (fixed j).val = 1 := (fixed j).property.2
+  change sumOn (List.finRange m) _ = c
+  simp only [e,scaleOn,h,Rat.mul_one]
+
+def binaryLaw (δ : Rat) (i : Fin 2) := if i.val = 0 then 1-δ else δ
+
+theorem binaryValid (δ : Rat) (hd : unit δ) : law (binaryLaw δ) := by
+  unfold unit at hd
+  constructor
+  · intro i; unfold binaryLaw; split <;> grind
+  · rw [two]; simp [binaryLaw]; grind
+
+def shifted (g : Nat) (δ : Rat) (hd : unit δ) (y : Fin 3) : World g 2 2 where
+  record := fun _ i => single (if i.val = 0 then 1 else y)
+  source := fun _ => binaryLaw 0
+  future := fun _ => binaryLaw δ
+  srcLaw := fun _ => binaryValid _ (by unfold unit; grind)
+  dstLaw := fun _ => binaryValid _ hd
+
+theorem shiftedTV (g : Nat) (δ : Rat) (hd : unit δ) (y : Fin 3) :
+    shift (shifted g δ hd y) δ := by
+  intro a
+  rw [two]
+  unfold unit at hd
+  simp [shifted,binaryLaw]
+  grind
+
+theorem shiftedRisk (hg : 0 < g) (δ : Rat) (hd : unit δ) (y : Fin 3) (w : Router m) :
+    risk (menu m) (shifted g δ hd y) w.val =
+      (1-δ)*(1/4) + δ*loss (menu m) w.val (single y) := by
+  let c := (1-δ)*(1/4) + δ*loss (menu m) w.val (single y)
+  have v := (lossUnit (menu m) w.val (single y) w.property (by decide)).1
+  have l := Rat.mul_nonneg hd.1 v
+  have u := hd.2
+  have pos : 0 ≤ c := by unfold c; grind
+  have e (a : Fin g) : total (fun i => (shifted g δ hd y).future a i *
+      loss (menu m) w.val ((shifted g δ hd y).record a i)) = c := by
+    rw [two]
+    simp [shifted,binaryLaw,c,(threeLoss w).1]
+  unfold risk
+  simp only [e]
+  have h : c ∈ (List.finRange g).map (fun _ => c) :=
+    List.mem_map.mpr ⟨⟨0,hg⟩,List.mem_finRange _,rfl⟩
+  have a := (foldBound _ 0).2 c h
+  have b := peakLe c pos (by intro z hz; obtain ⟨i,_,rfl⟩ := List.mem_map.mp hz; exact Rat.le_refl)
+    (xs := (List.finRange g).map (fun _ => c))
+  change peak ((List.finRange g).map (fun _ => c)) = c
+  unfold peak at *
+  grind
+
+def middleSample (as : List (Fin g)) (s : Data g 2) :=
+  as.foldl (fun xs a => (a,single 1)::xs) s
+
+theorem shiftedDraw (δ : Rat) (hd : unit δ) (y : Fin 3) (f : Data g 2 → Rat)
+    (as : List (Fin g)) (s : Data g 2) :
+    draw (shifted g δ hd y) f as s = f (middleSample as s) := by
+  induction as generalizing s with
+  | nil => rfl
+  | cons a as ih =>
+    rw [draw,two,ih,ih]
+    simp [shifted,binaryLaw,middleSample,Rat.add_zero]
+    <;> grind
+
+theorem shiftLower (n : Nat) (hm : 2 ≤ m) (hg : 0 < g) (δ : Rat) (hd : unit δ) :
+    ∃ p : Library m 2, restricted p ∧ ∀ A : Learner m g 2,
+      ∃ z : World g 2 2, shift z δ ∧
+        (∀ a i, (z.record a i).missing = 0) ∧
+        ∃ w : Router m, δ/8 ≤ testRisk n p z A - risk p z w.val := by
+  refine ⟨menu m,menuValid m,?_⟩
+  intro A
+  let u := A (middleSample ((List.finRange g).flatMap fun a => List.replicate n a) [])
+  have eq (y : Fin 3) (w : Router m) :
+      testRisk n (menu m) (shifted g δ hd y) A - risk (menu m) (shifted g δ hd y) w.val =
+      δ*(loss (menu m) u.val (single y) - loss (menu m) w.val (single y)) := by
+    unfold testRisk
+    rw [shiftedDraw]
+    change risk (menu m) _ u.val - _ = _
+    rw [shiftedRisk hg,shiftedRisk hg]
+    grind
+  by_cases h : output (menu m) u.val [] 0 ≤ 1/4
+  · let i : Fin m := ⟨0,by omega⟩
+    refine ⟨shifted g δ hd 0,shiftedTV _ _ _ _,fun _ _ => rfl,fixed i,?_⟩
+    rw [eq,(threeLoss u).2.1,(threeLoss (fixed i)).2.1,fixedCut]
+    have a : response pairMenu (kind i) [] 0 = 3/8 := pairCuts.1
+    have := Rat.mul_le_mul_of_nonneg_left h hd.1
+    rw [a]
+    grind
+  · let i : Fin m := ⟨1,by omega⟩
+    refine ⟨shifted g δ hd 2,shiftedTV _ _ _ _,fun _ _ => rfl,fixed i,?_⟩
+    rw [eq,(threeLoss u).2.2,(threeLoss (fixed i)).2.2,fixedCut]
+    have a : response pairMenu (kind i) [] 0 = 1/8 := pairCuts.2.2.1
+    have := Rat.mul_le_mul_of_nonneg_left (show 1/4 ≤ output (menu m) u.val [] 0 by grind) hd.1
+    rw [a]
+    grind
+#print axioms shiftLower
+end Boundless.Curated.CS_J_FAIR_0032
