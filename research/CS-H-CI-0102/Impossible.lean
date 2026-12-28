@@ -1124,3 +1124,140 @@ theorem variancePairs (d : Panel n) (p : World) :
   rfl
 #print axioms variancePairs
 end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n m : Nat}
+
+theorem massSquare (b : Fin m → Fin n) (w : Fin m → Rat) (p : ∀ i, prob (w i))
+    (k : Fin n) : mass b w k ^ 2 ≤ mass b w k + 2*cost b w := by
+  induction m with
+  | zero => simp [cost,mass,total]; grind
+  | succ m ih =>
+    let B := fun i : Fin m => b i.succ
+    let W := fun i : Fin m => w i.succ
+    have q : ∀ i, prob (W i) := fun i => p i.succ
+    have h := ih B W q
+    have u := Rat.mul_nonneg (p 0).1 (massPos B W q (b 0))
+    have v := Rat.mul_le_mul_of_nonneg_left (p 0).2 (p 0).1
+    have e : mass b w k = (if k = b 0 then w 0 else 0) + mass B W k := by
+      unfold mass
+      rw [splitTotal]
+    rw [e,costStep]
+    change _ ≤ _ + 2*(w 0*mass B W (b 0)+cost B W)
+    by_cases a : k = b 0
+    · subst k; simp only [ite_true]; grind
+    · simp only [a,ite_false]; grind
+
+def blockMass (d : Panel n) (k : Fin n) := mass d.block (fun i => d.gap i^2) k
+
+theorem blockBound (d : Panel n) (big : 4096 ≤ information d) (k : Fin n) :
+    blockMass d k ≤ information d/40 := by
+  let w := fun i => d.gap i ^ 2
+  have p (i) : prob (w i) := by
+    have u := d.signal i
+    have v : 0 ≤ d.gap i := by grind
+    have l := Rat.mul_nonneg v v
+    have r := Rat.mul_le_mul_of_nonneg_left u.2 v
+    unfold prob w
+    rw [Rat.pow_succ,Rat.pow_one]
+    grind
+  have e : information d = cost d.block w := by
+    unfold information pairs cost w
+    congr 1
+    funext i
+    congr 1
+    funext j
+    split <;> grind
+  have h := massSquare d.block w p k
+  rw [← e] at h
+  change blockMass d k ^ 2 ≤ blockMass d k + 2*information d at h
+  by_cases a : blockMass d k ≤ 100
+  · grind
+  have u := Rat.mul_le_mul_of_nonneg_left (show 100 ≤ blockMass d k by grind)
+    (show 0 ≤ blockMass d k by grind)
+  grind
+#print axioms blockBound
+
+theorem totalAdd (f g : Fin m → Rat) :
+    total (fun i => f i+g i) = total f+total g := by
+  induction m with
+  | zero => simp [total]; grind
+  | succ m ih =>
+    rw [splitTotal,splitTotal f,splitTotal g,ih (fun i => f i.succ) (fun i => g i.succ)]
+    grind
+theorem totalNil (m : Nat) : total (fun _ : Fin m => 0) = 0 := by
+  induction m with
+  | zero => simp [total]
+  | succ m ih => rw [splitTotal,ih,Rat.zero_add]
+theorem totalSwap (f : Fin n → Fin m → Rat) :
+    total (fun i => total (f i)) = total (fun j => total (fun i => f i j)) := by
+  induction n with
+  | zero => simp [show ∀ g : Fin 0 → Rat, total g = 0 by intro g; simp [total],totalNil]
+  | succ n ih =>
+    simp only [splitTotal (m:=n)]
+    rw [totalAdd,ih (fun i => f i.succ)]
+
+theorem pick (i : Fin n) (f : Fin n → Rat) :
+    total (fun j => if i = j then f j else 0) = f i := by
+  induction n with
+  | zero => exact Fin.elim0 i
+  | succ n ih =>
+    rw [splitTotal]
+    cases i using Fin.cases with
+    | zero => simp [show ∀ j : Fin n, (0 : Fin (n+1)) ≠ j.succ from fun j => (Fin.succ_ne_zero j).symm,totalNil,Rat.add_zero]
+    | succ i => simpa [Fin.succ_ne_zero,Rat.zero_add] using ih i (fun j => f j.succ)
+
+def adjacent (d : Panel n) (i j : Fin n) := i ≠ j ∧ d.block i = d.block j
+instance (d : Panel n) (i j : Fin n) : Decidable (adjacent d i j) := by
+  unfold adjacent; infer_instance
+def ordered (d : Panel n) (f : Fin n → Fin n → Rat) :=
+  total fun i => total fun j => if adjacent d i j then f i j else 0
+
+theorem doublePairs (d : Panel n) (f : Fin n → Fin n → Rat) (sym : ∀ i j, f i j = f j i) :
+    ordered d f = 2*pairs d f := by
+  let g := fun i j : Fin n => if i.val < j.val ∧ d.block i = d.block j then f i j else 0
+  have e : (fun i j => if adjacent d i j then f i j else 0) =
+      fun i j => g i j + g j i := by
+    funext i j
+    have := sym i j
+    unfold adjacent g
+    grind
+  unfold ordered
+  have u := congrArg (fun h : Fin n → Fin n → Rat => total (fun i => total (h i))) e
+  refine u.trans ?_
+  simp only [totalAdd]
+  rw [← totalSwap g]
+  change pairs d f + pairs d f = _
+  grind
+#print axioms doublePairs
+
+def triple (d : Panel n) (p : World) (i j l : Fin n) :=
+  if d.block j = d.block i then
+    if adjacent d j l then d.gap i^2 * center d p j l else 0
+  else 0
+
+theorem tripleBound (d : Panel n) (p : World) (big : 4096 ≤ information d)
+    (pos : ∀ j l, adjacent d j l → 0 ≤ center d p j l) :
+    total (fun i => total (fun j => total (fun l => triple d p i j l))) ≤
+      (information d/40)*(2*mu d p) := by
+  have sym (i j) : center d p i j = center d p j i := by unfold center; grind
+  change _ ≤ (information d/40)*(2*pairs d (center d p))
+  rw [← doublePairs d _ sym,totalSwap (fun i j => total (fun l => triple d p i j l))]
+  unfold ordered
+  rw [← totalScale]
+  apply totalLe
+  intro j
+  rw [totalSwap (fun i l => triple d p i j l),← totalScale]
+  apply totalLe
+  intro l
+  by_cases h : adjacent d j l
+  · have e : (fun i => triple d p i j l) =
+        fun i => center d p j l*(if d.block j = d.block i then d.gap i^2 else 0) := by
+      funext i
+      unfold triple
+      grind
+    rw [e,totalScale,ite_eq_left_of_eq_true _ _ (eq_true h),Rat.mul_comm]
+    exact Rat.mul_le_mul_of_nonneg_right (blockBound d big (d.block j)) (pos j l h)
+  · simp [triple,h,totalNil]
+#print axioms tripleBound
+end Boundless.Curated.CS_H_CI_0102
