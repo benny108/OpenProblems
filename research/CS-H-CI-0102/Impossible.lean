@@ -858,3 +858,164 @@ theorem weakSignal (d : Panel n) (small : information d ≤ 1/16)
   exact weakFromChi d (by grind) t a b h
 #print axioms weakSignal
 end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n m : Nat}
+def spin (z : Bits n) (i : Fin n) : Rat := if z i then 1 else -1
+def E (d : Panel n) (p : World) (f : Bits n → Rat) :=
+  sumBits n (fun z => f z * signLaw d p z)
+theorem prodMove (i : Fin n) (f g : Fin n → Rat) (a b : Rat)
+    (same : ∀ j, i ≠ j → f j = g j) (eq : a*f i = b*g i) :
+    a*product f = b*product g := by
+  induction n generalizing a b with
+  | zero => exact Fin.elim0 i
+  | succ n ih =>
+    rw [splitProd,splitProd,← Rat.mul_assoc,← Rat.mul_assoc]
+    cases i using Fin.cases with
+    | zero =>
+      rw [eq]
+      have h : (fun j : Fin n => f j.succ) = fun j => g j.succ :=
+        funext fun j => same _ (Fin.succ_ne_zero j).symm
+      rw [h]
+    | succ i =>
+      apply ih i
+      · exact fun j h => same _ (by simp [h])
+      · have u := same 0 (Fin.succ_ne_zero i)
+        grind
+
+theorem removeSpin (d : Panel n) (p : World) (i : Fin n) (f : Bits n → Rat)
+    (h : ∀ z, f (twist (flipAt i) z) = f z) :
+    E d p (fun z => spin z i*f z) = effect d p i * E d p f := by
+  let g := fun z => (spin z i-effect d p i)*f z*signLaw d p z
+  have cancel (z : Bits n) : g (twist (flipAt i) z) = (-1)*g z := by
+    have a : (spin (twist (flipAt i) z) i-effect d p i)*signLaw d p (twist (flipAt i) z) =
+        (effect d p i-spin z i)*signLaw d p z := by
+      apply prodMove i
+      · intro j ne
+        simp [twist,flipAt,ne]
+      · cases e : z i <;> simp [spin,twist,flipAt,e] <;> grind
+    unfold g
+    rw [h]
+    have := congrArg (fun x => x*f z) a
+    grind
+  have u := permute (flipAt i) g
+  simp only [cancel,scale] at u
+  have v : sumBits n g = 0 := by grind
+  have eq : g = fun z => spin z i*f z*signLaw d p z +
+      (-effect d p i)*(f z*signLaw d p z) := by funext z; unfold g; grind
+  rw [eq,linear,scale] at v
+  unfold E
+  grind
+
+theorem eOne (d : Panel n) (p : World) : E d p (fun _ => 1) = 1 := by
+  let f (i : Fin n) (b : Bool) := if b then (1+effect d p i)/2 else (1-effect d p i)/2
+  have e : (fun i => (f i false + f i true)/2) = fun _ => (1:Rat)/2 := by
+    funext i; simp [f]; grind
+  have w : product (fun _ : Fin n => (1:Rat)/2) = 1/2^n := by
+    apply Eq.trans _ (uniformLaw d (fun _ => 1/2) ⟨fun _ => 1/2,fun _ _ => rfl⟩ (fun _ => false))
+    unfold signLaw
+    congr 1
+    funext i
+    simp [effect]; grind
+  have u := tensor f
+  rw [e,w] at u
+  have a : (0:Rat) < 2^n := Rat.pow_pos (by grind)
+  have r := congrArg (fun x : Rat => x*2^n) u
+  simp only [Rat.div_mul_cancel (show (2:Rat)^n ≠ 0 by grind)] at r
+  simp only [E,Rat.one_mul]
+  exact r
+
+theorem eScale (d : Panel n) (p : World) (c : Rat) (f : Bits n → Rat) :
+    E d p (fun z => c*f z) = c*E d p f := by
+  simp only [E,Rat.mul_assoc,scale]
+theorem eAdd (d : Panel n) (p : World) (f g : Bits n → Rat) :
+    E d p (fun z => f z + g z) = E d p f + E d p g := by
+  simp only [E,Rat.add_mul,linear]
+theorem eTotal (d : Panel n) (p : World) (f : Bits n → Fin m → Rat) :
+    E d p (fun z => total (f z)) = total (fun i => E d p (fun z => f z i)) := by
+  induction m with
+  | zero =>
+    have h := eScale d p 0 (fun _ => 1)
+    simpa [total] using h
+  | succ m ih =>
+    simp only [splitTotal (m:=m),eAdd]
+    rw [ih (fun z i => f z i.succ)]
+
+theorem ePairs (d : Panel n) (p : World) (f : Bits n → Fin n → Fin n → Rat)
+    (g : Fin n → Fin n → Rat)
+    (h : ∀ i j, i.val < j.val → d.block i = d.block j → E d p (fun z => f z i j) = g i j) :
+    E d p (fun z => pairs d (f z)) = pairs d g := by
+  unfold pairs
+  simp only [eTotal]
+  congr 1
+  funext i
+  congr 1
+  funext j
+  by_cases a : i.val < j.val ∧ d.block i = d.block j
+  · simp only [a]; exact h i j a.1 a.2
+  · have u := eScale d p 0 (fun _ => 1)
+    simpa [a] using u
+
+def score (d : Panel n) (z : Bits n) :=
+  pairs d (fun i j => d.gap i*d.gap j*spin z i*spin z j)
+def mu (d : Panel n) (p : World) :=
+  pairs d (fun i j => d.gap i*d.gap j*effect d p i*effect d p j)
+
+theorem meanScore (d : Panel n) (p : World) : E d p (score d) = mu d p := by
+  unfold score mu
+  apply ePairs
+  intro i j lt _
+  have ne : i ≠ j := by omega
+  have a := removeSpin d p i (fun z => spin z j) (by intro z; simp [spin,twist,flipAt,ne])
+  have b := removeSpin d p j (fun _ => 1) (by intro; rfl)
+  simp only [Rat.mul_one,eOne] at b
+  simp only [Rat.mul_assoc,eScale,a,b]
+#print axioms meanScore
+
+theorem totalLe (f g : Fin m → Rat) (h : ∀ i, f i ≤ g i) : total f ≤ total g := by
+  induction m with
+  | zero => simp [total]
+  | succ m ih =>
+    rw [splitTotal,splitTotal g]
+    have u := ih (fun i => f i.succ) (fun i => g i.succ) (fun i => h i.succ)
+    have := h 0
+    grind
+
+theorem nullMean (d : Panel n) (p : World) (h : sufficient d p) :
+    E d p (score d) = 0 := by
+  have z (m : Nat) : total (fun _ : Fin m => 0) = 0 := by
+    induction m with
+    | zero => simp [total]
+    | succ m ih => rw [splitTotal,ih,Rat.zero_add]
+  rw [meanScore]
+  simp [mu,pairs,(factor d p).mp h,z]
+
+theorem signalMean (d : Panel n) (p : World) (h : alternative d false p) :
+    information d ≤ E d p (score d) := by
+  rw [meanScore]
+  obtain ⟨s,h⟩ := h
+  unfold information mu pairs
+  apply totalLe
+  intro i
+  apply totalLe
+  intro j
+  split
+  · next a =>
+      let u := fun k => if s (d.block k) then effect d p k else -effect d p k
+      have hu (k) : d.gap k ≤ u k := h k
+      have pi := (d.signal i).1
+      have pj := (d.signal j).1
+      have w := Rat.mul_nonneg (show 0 ≤ d.gap i by grind) (show 0 ≤ d.gap j by grind)
+      have l := Rat.mul_le_mul_of_nonneg_left (hu j) (show 0 ≤ d.gap i by grind)
+      have r := Rat.mul_le_mul_of_nonneg_left (hu i) (show 0 ≤ u j by have := hu j; grind)
+      have v := Rat.mul_le_mul_of_nonneg_left (show d.gap i*d.gap j ≤ u i*u j by grind) w
+      have e : u i*u j = effect d p i * effect d p j := by
+        unfold u
+        rw [a.2]
+        split <;> grind
+      rw [e] at v
+      grind
+  · exact Rat.le_refl
+#print axioms nullMean
+#print axioms signalMean
+end Boundless.Curated.CS_H_CI_0102
