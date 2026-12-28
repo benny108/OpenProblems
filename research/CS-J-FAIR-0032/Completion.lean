@@ -1322,3 +1322,461 @@ theorem groupDominant (n m g : Nat) (δ : Rat) (hn : 0 < n) (hm : 2 ≤ m) (hg :
 #print axioms groupDominant
 end Groups
 end Boundless.Curated.CS_J_FAIR_0032
+
+namespace Boundless.Curated.CS_J_FAIR_0032
+namespace Menus
+open Groups
+variable {m g q : Nat}
+
+def cube : Nat → List Text
+  | 0 => [[]]
+  | n+1 => (cube n).map (false :: ·) ++ (cube n).map (true :: ·)
+
+def bit (i : Nat) (x : Text) : Rat := if x[i]? = some true then 1 else -1
+
+theorem cardPos (n : Nat) : 0 < (cube n).length := by
+  induction n with
+  | zero => decide
+  | succ n ih => simp [cube]; omega
+
+theorem splitCube (n : Nat) (f : Text → Rat) :
+    sumOn (cube (n+1)) f =
+    sumOn (cube n) (fun x => f (false::x)) + sumOn (cube n) (fun x => f (true::x)) := by
+  simp [cube,sumOn,List.sum_append,Function.comp_def]
+
+theorem signMean (i : Fin m) : sumOn (cube m) (bit i.val) = 0 := by
+  induction m with
+  | zero => exact Fin.elim0 i
+  | succ m ih =>
+    rw [splitCube]
+    cases i using Fin.cases with
+    | zero => simp [bit,constOn]; grind
+    | succ i =>
+      have h (a : Bool) : (fun x => bit i.succ.val (a::x)) = bit i.val := by
+        funext x; simp [bit]
+      rw [h,h,ih]; grind
+
+theorem signCross (i j : Fin m) :
+    sumOn (cube m) (fun x => bit i.val x * bit j.val x) =
+    if i = j then ((cube m).length:Rat) else 0 := by
+  induction m with
+  | zero => exact Fin.elim0 i
+  | succ m ih =>
+    rw [splitCube]
+    have z (a : Bool) (x : Text) : bit 0 (a::x) = if a then 1 else -1 := by
+      cases a <;> simp [bit]
+    have u (k : Fin m) (a : Bool) (x : Text) : bit k.succ.val (a::x) = bit k.val x := by
+      simp [bit]
+    cases i using Fin.cases <;> cases j using Fin.cases
+    · simp [z,constOn,cube,Rat.natCast_add]; grind
+    · next j =>
+        simp only [Fin.val_zero,u,z,Bool.false_eq_true,ite_false,ite_true,scaleOn,signMean,
+          (Fin.succ_ne_zero j).symm]
+        grind
+    · next i =>
+        have a (x : Text) (t : Rat) : bit i.val x*t = t*bit i.val x := Rat.mul_comm _ _
+        simp only [Fin.val_zero,u,z,Bool.false_eq_true,ite_false,ite_true,a,scaleOn,signMean,
+          Fin.succ_ne_zero]
+        grind
+    · next i j =>
+        simp only [u,ih,Fin.succ_inj]
+        simp only [cube,List.length_append,List.length_map,Rat.natCast_add]
+        split <;> grind
+
+def size (m : Nat) := (cube m).length
+def prompt (i : Fin (size m)) := (cube m).get i
+
+theorem indexSum (xs : List Text) (f : Text → Rat) :
+    total (fun i => f (xs.get i)) = sumOn xs f := by
+  have e : (List.finRange xs.length).map xs.get = xs := by
+    apply List.ext_getElem
+    · simp
+    intro i h h'
+    simp [List.getElem_finRange]
+  unfold total sumOn
+  exact (show _ = ((List.finRange xs.length).map xs.get |>.map f).sum by
+    simp [Function.comp_def]).trans (by rw [e])
+
+theorem tAdd (f h : Fin q → Rat) :
+    total (fun i => f i + h i) = total f + total h := addOn _ _ _
+theorem tScale (c : Rat) (f : Fin q → Rat) :
+    total (fun i => c*f i) = c*total f := scaleOn _ _ _
+theorem tConst (c : Rat) : total (fun _ : Fin q => c) = q*c := by
+  have h := constOn (List.finRange q) c
+  rw [List.length_finRange] at h
+  exact h
+theorem tLe (f h : Fin q → Rat) (a : ∀ i, f i ≤ h i) : total f ≤ total h := leOn _ _ _ a
+
+def coord (i : Fin m) (r : Fin (size m)) := bit i.val (prompt r)
+theorem center (i : Fin m) : total (coord i) = 0 :=
+  (indexSum (cube m) (bit i.val)).trans (signMean i)
+theorem ortho (i j : Fin m) :
+    total (fun r => coord i r * coord j r) = if i = j then (size m:Rat) else 0 :=
+  (indexSum (cube m) (fun x => bit i.val x * bit j.val x)).trans (signCross i j)
+
+def uniform (m : Nat) (_ : Fin (size m)) : Rat := (size m:Rat)⁻¹
+
+theorem uniLaw (m : Nat) : law (uniform m) := by
+  have h : (0:Rat) < size m := Rat.natCast_pos.mpr (cardPos m)
+  constructor
+  · intro i; unfold uniform; have := Rat.inv_pos.mpr h; grind
+  · unfold uniform
+    rw [tConst,Rat.mul_inv_cancel _ (by grind)]
+
+variable (b : Bias)
+def mult (i : Fin m) (r : Fin (size m)) := 1 + b.e * coord i r
+def tilted (i : Fin m) (r : Fin (size m)) := uniform m r * mult b i r
+
+theorem tiltLaw (i : Fin m) : law (tilted b i) := by
+  constructor
+  · intro r
+    apply Rat.mul_nonneg ((uniLaw m).1 r)
+    have := b.pos
+    have := b.small
+    unfold mult coord bit
+    split <;> grind
+  · unfold tilted mult uniform
+    rw [tScale,tAdd,tConst,tScale,center]
+    have h : (0:Rat) < size m := Rat.natCast_pos.mpr (cardPos m)
+    have := Rat.mul_inv_cancel (size m:Rat) (by grind)
+    grind
+
+theorem tiltedMean (i j : Fin m) :
+    total (fun r => tilted b i r * coord j r) = if i = j then b.e else 0 := by
+  have e (r) : tilted b i r * coord j r =
+      (size m:Rat)⁻¹ * (coord j r + b.e*(coord i r*coord j r)) := by
+    unfold tilted uniform mult
+    grind
+  simp only [e,tScale,tAdd,center,ortho]
+  have h : (0:Rat) < size m := Rat.natCast_pos.mpr (cardPos m)
+  have := Rat.mul_inv_cancel (size m:Rat) (by grind)
+  split <;> grind
+
+theorem second (i : Fin m) :
+    total (fun r => uniform m r * (mult b i r)^2) = 1 + b.e^2 := by
+  have e (r) : uniform m r * (mult b i r)^2 =
+      tilted b i r + b.e*(tilted b i r * coord i r) := by
+    unfold tilted mult; grind
+  simp only [e,tAdd,tScale,tiltedMean,ite_true,(tiltLaw b i).2]
+  grind
+
+def pickType (i : Fin m) (x : Text) : Fin 2 := if x[i.val]? = some true then 0 else 1
+def bank (m : Nat) : Library m 2 where
+  model := fun i x => pairMenu.model (pickType i x) []
+  prob := fun i x => pairMenu.prob (pickType i x) []
+  grade := pairMenu.grade
+  depth := pairMenu.depth
+
+theorem bankValid (m : Nat) : restricted (bank m) :=
+  ⟨rfl,fun _ _ => rfl,fun i x => genuine.2.2.1 (pickType i x) [],
+    fun i x => genuine.2.2.2 (pickType i x) []⟩
+
+def record (r : Fin (size m)) (y : Fin 3) : Record 2 := ⟨prompt r,[y],0,by simp⟩
+
+theorem cuts (i : Fin m) (r : Fin (size m)) :
+    response (bank m) i (prompt r) 0 = 1/4 + (1/8)*coord i r ∧
+    response (bank m) i (prompt r) 1 = 3/4 + (1/8)*coord i r := by
+  change response pairMenu (pickType i (prompt r)) [] 0 = _ ∧
+    response pairMenu (pickType i (prompt r)) [] 1 = _
+  unfold pickType coord bit
+  split <;> simp only [pairCuts.1,pairCuts.2.1,pairCuts.2.2.1,pairCuts.2.2.2] <;> decide +kernel
+
+def mix (w : Router m) (r : Fin (size m)) := total fun i => w.val i * coord i r
+theorem outputCuts (w : Router m) (r : Fin (size m)) :
+    output (bank m) w.val (prompt r) 0 = 1/4+(1/8)*mix w r ∧
+    output (bank m) w.val (prompt r) 1 = 3/4+(1/8)*mix w r := by
+  have aux (k : Fin 2) (a : Rat) (h : ∀ i, response (bank m) i (prompt r) k = a + (1/8)*coord i r) :
+      output (bank m) w.val (prompt r) k = a + (1/8)*mix w r := by
+    have u (i) : w.val i*response (bank m) i (prompt r) k =
+        a*w.val i + (1/8)*(w.val i*coord i r) := by rw [h]; grind
+    simp only [output,u,tAdd,tScale,w.property.2,Rat.mul_one,mix]
+  exact ⟨aux _ _ (fun i => (cuts i r).1),aux _ _ (fun i => (cuts i r).2)⟩
+
+theorem losses (w : Router m) (r : Fin (size m)) :
+    loss (bank m) w.val (record r 0) = 1/2 + (-1/8)*mix w r ∧
+    loss (bank m) w.val (record r 1) = 1/4 := by
+  have e (y : Fin 3) : loss (bank m) w.val (record r y) =
+      distance (bank m) w.val (record r y) [] := by
+    obtain ⟨j,h,_⟩ := worstGrade (bank m) w.val (record r y) (by decide)
+    exact h.symm
+  have a := outputUnit (bank m) w.val w.property (prompt r) 0
+  have c := outputUnit (bank m) w.val w.property (prompt r) 1
+  have := outputCuts w r
+  unfold unit at a c
+  simp only [e,distance,two]
+  simp [record]
+  grind
+
+theorem pickTotal (i : Fin m) (f : Fin m → Rat) :
+    total (fun j => if i = j then f j else 0) = f i := by
+  have h (j) : (if i = j then f j else 0) = f i*(fixed i).val j := by
+    change _ = f i * (if i = j then 1 else 0)
+    split <;> grind
+  simp only [h,tScale,(fixed i).property.2,Rat.mul_one]
+
+theorem mixMean (i : Fin m) (w : Router m) :
+    total (fun r => tilted b i r * mix w r) = b.e * w.val i := by
+  have t (r) : tilted b i r * mix w r =
+      total (fun j => w.val j * (tilted b i r * coord j r)) := by
+    unfold mix
+    rw [← tScale]; congr 1; funext j; grind
+  simp only [t]
+  have sw := swapOn (List.finRange (size m)) (List.finRange m)
+    (fun r j => w.val j*(tilted b i r*coord j r))
+  refine sw.trans ?_
+  change total (fun j => total (fun r => w.val j*(tilted b i r*coord j r))) = _
+  simp only [tScale,tiltedMean]
+  refine Eq.trans ?_ (pickTotal i (fun j => b.e*w.val j))
+  congr 1; funext j; split <;> grind
+#print axioms mixMean
+
+theorem weightUnit (w : Router m) (i : Fin m) : unit (w.val i) := by
+  have h := tLe (fun j => if i = j then w.val j else 0) w.val
+    (by intro j; have := w.property.1 j; split <;> grind)
+  rw [pickTotal,w.property.2] at h
+  exact ⟨w.property.1 i,h⟩
+
+variable (a : Fin g)
+def panel (i : Fin m) : World g 2 (size m) where
+  record := fun j r => record r (if j = a then 0 else 1)
+  source := fun j => if j = a then tilted b i else uniform m
+  future := fun j => if j = a then tilted b i else uniform m
+  srcLaw := by intro j; split; exact tiltLaw b i; exact uniLaw m
+  dstLaw := by intro j; split; exact tiltLaw b i; exact uniLaw m
+
+def refPanel (m : Nat) : World g 2 (size m) where
+  record := fun j r => record r (if j = a then 0 else 1)
+  source := fun _ => uniform m
+  future := fun _ => uniform m
+  srcLaw := fun _ => uniLaw m
+  dstLaw := fun _ => uniLaw m
+
+theorem riskEq (i : Fin m) (w : Router m) :
+    risk (bank m) (panel b a i) w.val = 1/2 + (-b.e/8)*w.val i := by
+  let c := 1/2 + (-b.e/8)*w.val i
+  let f := fun j => total fun r => (panel b a i).future j r *
+    loss (bank m) w.val ((panel b a i).record j r)
+  have h : f a = c := by
+    have e (r) : (panel b a i).future a r * loss (bank m) w.val ((panel b a i).record a r) =
+        (1/2)*tilted b i r + (-1/8)*(tilted b i r*mix w r) := by
+      simp only [panel,ite_true,(losses w r).1]
+      grind
+    simp only [f,e,tAdd,tScale,(tiltLaw b i).2,mixMean,c]
+    grind
+  have l : 1/4 ≤ c := by
+    have := Rat.mul_le_mul_of_nonneg_left (weightUnit w i).2 (show 0 ≤ b.e by have := b.pos; grind)
+    have := b.small
+    unfold c; grind
+  have e (j : Fin g) : f j ≤ c := by
+    by_cases eq : j = a
+    · rw [eq,h]; exact Rat.le_refl
+    have d (r) : (panel b a i).future j r * loss (bank m) w.val ((panel b a i).record j r) =
+        (1/4)*uniform m r := by
+      simp only [panel,eq,ite_false,(losses w r).2]
+      grind
+    simp only [f,d,tScale,(uniLaw m).2,Rat.mul_one]
+    exact l
+  have v := peakLe ((List.finRange g).map f) c (by grind) (by
+    intro x hx; obtain ⟨j,_,rfl⟩ := List.mem_map.mp hx; exact e j)
+  have u : c ≤ peak ((List.finRange g).map f) :=
+    (foldBound _ 0).2 _ (List.mem_map.mpr ⟨a,List.mem_finRange _,h⟩)
+  change peak ((List.finRange g).map f) = c
+  grind
+
+def ratio (i : Fin m) (j : Fin g) (r : Fin (size m)) := if j = a then mult b i r else 1
+
+theorem density (i : Fin m) (j : Fin g) (r : Fin (size m)) :
+    (panel b a i).source j r = uniform m r * ratio b a i j r := by
+  simp only [panel,ratio]
+  split <;> simp [tilted,Rat.mul_one]
+
+theorem ratioSecond (i : Fin m) (j : Fin g) :
+    total (fun r => uniform m r * (ratio b a i j r)^2) =
+    if j = a then 1+b.e^2 else 1 := by
+  by_cases h : j = a
+  · simp only [ratio,h,ite_true,second]
+  · simp only [ratio,h,ite_false,Rat.pow_succ,Rat.pow_zero,Rat.mul_one,(uniLaw m).2]
+
+theorem drawConst (z : World g 2 q) (c : Rat) (xs : List (Fin g)) (s : Sample g) :
+    draw z (fun _ => c) xs s = c := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons j xs ih =>
+    rw [draw]
+    simp only [ih,Rat.mul_comm _ c,tScale,(z.srcLaw j).2,Rat.mul_one]
+
+theorem drawLinear (z : World g 2 q) (u v : Rat) (f : Sample g → Rat)
+    (xs : List (Fin g)) (s : Sample g) :
+    draw z (fun t => u + v*f t) xs s = u + v*draw z f xs s := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons j xs ih =>
+    rw [draw,draw]
+    have e (r) : z.source j r * (u+v*draw z f xs ((j,z.record j r)::s)) =
+        u*z.source j r + v*(z.source j r*draw z f xs ((j,z.record j r)::s)) := by grind
+    simp only [ih,e,tAdd,tScale,(z.srcLaw j).2,Rat.mul_one]
+#print axioms riskEq
+
+-- Integrate a quadratic majorant of the decision against the common reference law.
+theorem compareDraw (i : Fin m) (f : Sample g → Rat) (h : ∀ s, unit (f s))
+    (xs : List (Fin g)) (s : Sample g) (u t : Rat) :
+    u*t*draw (panel b a i) f xs s ≤
+    u^2*(1+b.e^2)^(xs.count a) + (t^2/4)*draw (refPanel a m) f xs s := by
+  induction xs generalizing s u with
+  | nil =>
+    have p := Rat.mul_nonneg (sq t)
+      (Rat.mul_nonneg (h s).1 (show 0 ≤ 1-f s by have := (h s).2; grind))
+    have z := sq (u-t*f s/2)
+    rw [draw,draw,List.count_nil,Rat.pow_zero]
+    grind
+  | cons j xs ih =>
+    let tail := fun r => (j,(panel b a i).record j r)::s
+    let d := fun r => draw (panel b a i) f xs (tail r)
+    let v := fun r => draw (refPanel a m) f xs (tail r)
+    let C := u^2*(1+b.e^2)^(xs.count a)
+    have hstep (r : Fin (size m)) :
+        (u*t)*((panel b a i).source j r*d r) ≤
+        C*(uniform m r*(ratio b a i j r)^2) + t^2/4*(uniform m r*v r) := by
+      have y := Rat.mul_le_mul_of_nonneg_left (ih (tail r) (u*ratio b a i j r)) ((uniLaw m).1 r)
+      rw [density]
+      unfold d v C
+      grind
+    have w := tLe _ _ hstep
+    rw [tScale,tAdd,tScale,tScale (t^2/4),ratioSecond] at w
+    rw [draw,draw,List.count_cons]
+    change u*t*total (fun r => (panel b a i).source j r*d r) ≤
+      u^2*(1+b.e^2)^(xs.count a + if j == a then 1 else 0) +
+        t^2/4*total (fun r => uniform m r*v r)
+    unfold C at w
+    by_cases eq : j = a
+    · simp only [eq,beq_self_eq_true,ite_true,Rat.pow_succ] at w ⊢
+      grind
+    · simp only [beq_iff_eq,eq,ite_false,Nat.add_zero,Rat.mul_one] at w ⊢
+      exact w
+
+theorem drawRouter (z : World g 2 q) (A : Learner m g 2) (xs : List (Fin g)) (s : Sample g) :
+    law (fun i => draw z (fun t => (A t).val i) xs s) := by
+  induction xs generalizing s with
+  | nil => exact (A s).property
+  | cons j xs ih =>
+    constructor
+    · intro i
+      dsimp only
+      rw [draw]
+      have l := tLe (fun _ : Fin q => 0)
+        (fun r => z.source j r * draw z (fun t => (A t).val i) xs ((j,z.record j r)::s))
+        (fun r => Rat.mul_nonneg ((z.srcLaw j).1 r) ((ih _).1 i))
+      rw [tConst,Rat.mul_zero] at l
+      exact l
+    · simp only [draw]
+      have v := swapOn (List.finRange m) (List.finRange q)
+        (fun i r => z.source j r * draw z (fun t => (A t).val i) xs ((j,z.record j r)::s))
+      refine v.trans ?_
+      change total (fun r => total (fun i => z.source j r * draw z (fun t => (A t).val i)
+        xs ((j,z.record j r)::s))) = 1
+      simp only [tScale,(ih _).2,Rat.mul_one,(z.srcLaw j).2]
+
+theorem lowWeight (w : Router m) (hm : 0 < m) : ∃ i, m*w.val i ≤ (1:Rat) := by
+  by_cases e : ∃ i, m*w.val i ≤ (1:Rat)
+  · exact e
+  have h (i : Fin m) : 1 < (m:Rat)*w.val i := by
+    by_cases z : (m:Rat)*w.val i ≤ 1
+    · exact False.elim (e ⟨i,z⟩)
+    grind
+  let i : Fin m := ⟨0,hm⟩
+  let u := fun j => if i = j then (m:Rat)*w.val j - 1 else 0
+  have y := tLe (fun j => 1 + u j) (fun j => (m:Rat)*w.val j)
+    (by intro j; have := h j; unfold u; split <;> grind)
+  rw [tAdd,tConst,tScale,w.property.2] at y
+  have z : total u = (m:Rat)*w.val i-1 := pickTotal i (fun j => (m:Rat)*w.val j-1)
+  have := h i
+  grind
+#print axioms compareDraw
+
+theorem multSmall (n : Nat) (hm : 4 ≤ m) (small : 4*((growth b)^n-1) ≤ (m:Rat)) :
+    (1+b.e^2)^n ≤ (m:Rat)/2 := by
+  have x := (growthSize b).1
+  have y := growthEq b
+  have l : lo b * hi b ≤ 1 := by
+    have := sq b.e
+    unfold lo hi; grind
+  have t := Rat.mul_le_mul_of_nonneg_left l (show 0 ≤ growth b-1 by grind)
+  have z := sq b.e
+  have u := monoPow (1+b.e^2) (growth b) (by grind) (by grind) n
+  have p := Rat.natCast_le_natCast.mpr hm
+  grind
+
+theorem missedIndex (n : Nat) (A : Learner m g 2) (hm : 4 ≤ m)
+    (small : 4*((growth b)^n-1) ≤ (m:Rat)) :
+    ∃ i : Fin m, draw (panel b a i) (fun s => (A s).val i) (schedule g n) [] ≤ 3/4 := by
+  let xs := schedule g n
+  let w : Router m := ⟨_,drawRouter (refPanel a m) A xs []⟩
+  obtain ⟨i,h⟩ := lowWeight w (by omega)
+  refine ⟨i,?_⟩
+  have l := compareDraw b a i (fun s => (A s).val i) (fun s => weightUnit (A s) i)
+    (schedule g n) [] 1 (m:Rat)
+  rw [times] at l
+  have z := multSmall b n hm small
+  have pos := Rat.natCast_pos.mpr (show 0 < m by omega)
+  have u := Rat.mul_le_mul_of_nonneg_left h (show 0 ≤ (m:Rat) by grind)
+  let d := draw (panel b a i) (fun s => (A s).val i) (schedule g n) []
+  change 1*(m:Rat)*d ≤ (1:Rat)^2*(1+b.e^2)^n + (m:Rat)^2/4*w.val i at l
+  change d ≤ 3/4
+  by_cases e : d ≤ 3/4
+  · exact e
+  have := Rat.mul_pos pos (show 0 < d-3/4 by grind)
+  grind
+
+theorem menuGap (n : Nat) (A : Learner m g 2) (hm : 4 ≤ m)
+    (small : 4*((growth b)^n-1) ≤ (m:Rat)) :
+    ∃ i : Fin m, b.e/32 ≤ testRisk n (bank m) (panel b a i) A -
+      risk (bank m) (panel b a i) (fixed i).val := by
+  obtain ⟨i,h⟩ := missedIndex b a n A hm small
+  refine ⟨i,?_⟩
+  have e : (fixed i).val i = 1 := by
+    change (if i = i then (1:Rat) else 0) = 1
+    simp
+  have v := Rat.mul_le_mul_of_nonneg_left h (show 0 ≤ b.e by have := b.pos; grind)
+  unfold testRisk
+  simp only [riskEq,drawLinear,e]
+  unfold schedule at v
+  grind
+#print axioms menuGap
+
+theorem fullLower (n m g : Nat) (δ : Rat) (hn : 0 < n) (hm : 2 ≤ m)
+    (hg : 2 ≤ g) (hd : unit δ) :
+    ∃ p : Library m 2, restricted p ∧ ∀ A : Learner m g 2,
+      ∃ q : Nat, ∃ z : World g 2 q, shift z δ ∧
+        (∀ a i, (z.record a i).missing = 0) ∧
+        ∃ w : Router m,
+          let e := testRisk n p z A - risk p z w.val
+          0 ≤ e ∧ (1/2097152:Rat) * rate n m g δ ≤ e^2 := by
+  by_cases h : m.log2 ≤ g.log2 ∨ rate n m g δ ≤ 2*δ^2
+  · exact groupDominant n m g δ hn hm hg hd h
+  have u : 1 ≤ g.log2 := (Nat.le_log2 (by omega)).mpr hg
+  have v : 4 ≤ m := (Nat.le_log2 (show m ≠ 0 by omega) (k:=2)).mp (by omega)
+  have hi : g.log2 ≤ m.log2 := by omega
+  have r := rateCompare n g m hn hi δ
+  have t : rate n g m δ = rate n m g δ := by unfold rate; rw [Nat.add_comm]
+  rw [t] at r
+  obtain ⟨x,small,scale⟩ := chooseBias n hn hm
+  let a : Fin g := ⟨0,by omega⟩
+  refine ⟨bank m,bankValid m,?_⟩
+  intro A
+  obtain ⟨i,l⟩ := menuGap x a n A v small
+  have sh : shift (panel x a i) δ := by
+    intro j
+    have z (c : Rat) : max (c-c) (-(c-c)) = 0 := by grind
+    simp only [panel,z,tConst,Rat.mul_zero]
+    have := hd.1
+    grind
+  refine ⟨size m,panel x a i,sh,fun _ _ => rfl,fixed i,?_⟩
+  let e := testRisk n (bank m) (panel x a i) A - risk (bank m) (panel x a i) (fixed i).val
+  change x.e/32 ≤ e at l
+  have := x.pos
+  have y := Rat.mul_nonneg (show 0 ≤ e-x.e/32 by grind) (show 0 ≤ e+x.e/32 by grind)
+  change 0 ≤ e ∧ (1/2097152:Rat)*rate n m g δ ≤ e^2
+  grind
+#print axioms fullLower
+end Menus
+end Boundless.Curated.CS_J_FAIR_0032

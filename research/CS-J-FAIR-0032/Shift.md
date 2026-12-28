@@ -30,4 +30,18 @@ Under the baseline let S be the sum of the g alternative likelihood ratios. Its 
 
 Take L = floor(log₂ g) and the least positive integer t with n ≤ t²L. Set e = 1/(8t). The proof bounds B^(4t²) by 2, hence B^(4n) ≤ g. The resulting squared expected excess is at least min(1,(1+L)/n)/524288. Constants are conservative.
 
-Groups.groupDominant combines this with the shift construction for arbitrary menu sizes m when floor(log₂ m) ≤ L or the target rate is at most 2δ². The dominant-menu regime and the uniform learning upper bound remain open. These are local Lean checks of the population model in [PR #1435](https://github.com/BoundlessResearch/OpenProblems/pull/1435), pending official review.
+Groups.groupDominant combines this with the shift construction for arbitrary menu sizes m when floor(log₂ m) ≤ L or the target rate is at most 2δ².
+
+## A hidden informative model
+
+Menus.fullLower covers the entire joint lower-bound claim of the proposed statement. The new case has at least four models. A prompt is an m-bit string. Model j looks at bit j and selects one of the two stochastic three-token decoders. Write σⱼ for the corresponding ±1 sign. The model's two cumulative probabilities are 1/4 + σⱼ/8 and 3/4 + σⱼ/8.
+
+In world i, one group receives prompts with density 1 + eσᵢ relative to uniform and its survey grade is always 0. Every other group sees uniform prompts and grade 1. All responses are observed. Source and future coincide. Orthogonality on the binary cube makes the first group's risk exactly 1/2 − ewᵢ/8, where wᵢ is the router weight on model i. Every other group has risk 1/4. Selecting model i is optimal.
+
+For the common reference experiment, replace the biased prompts by uniform ones. Some index i has expected weight at most 1/m under this experiment. The second moment of its likelihood ratio is (1+e²)ⁿ since only the n observations from one group change. For any weight W in [0,1], the inequality mLW ≤ L² + m²W/4 follows by completing the square. Menus.compareDraw integrates this bound over the actual sampling recursion. For the bias chosen by Groups.chooseBias with m in place of g, (1+e²)ⁿ ≤ m/2. Hence the expected weight on model i in world i is at most 3/4, giving expected excess at least e/32.
+
+Combining the three regimes gives a lower bound on squared expected excess of
+
+    min(1, δ² + (floor(log₂ m) + floor(log₂ g))/n) / 2097152.
+
+This holds for every n ≥ 1, m,g ≥ 2 and 0 ≤ δ ≤ 1 under the restricted decoder assumptions. The uniform upper bound remains open. The code was checked locally with Lean 4.36.0 against the population statement under review in [PR #1435](https://github.com/BoundlessResearch/OpenProblems/pull/1435).
