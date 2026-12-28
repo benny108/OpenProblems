@@ -45,3 +45,13 @@ Combining the three regimes gives a lower bound on squared expected excess of
     min(1, δ² + (floor(log₂ m) + floor(log₂ g))/n) / 2097152.
 
 This holds for every n ≥ 1, m,g ≥ 2 and 0 ≤ δ ≤ 1 under the restricted decoder assumptions. The uniform upper bound remains open. The code was checked locally with Lean 4.36.0 against the population statement under review in [PR #1435](https://github.com/BoundlessResearch/OpenProblems/pull/1435).
+
+## Ingredients for a uniform upper bound
+
+For a given router, fix a worst completion of a survey record. At each ordinal cut take the sign of the difference between the router CDF and that completion's CDF. Score each model by averaging its signed CDF differences against the same completion. These scores lie in [−1,1]. Their weighted mean at the current router equals the robust loss. Under every competing router the weighted mean is a lower bound on its robust loss. Learn.batchSupport proves this also for any mixture over groups. Learn.lossConvex proves that averaging routers cannot cost more than averaging their losses on the same record.
+
+Learn.regret is a separate pathwise guarantee for n rounds of m-expert gains in [−1,1]. Put K = (n+1)(floor(log₂ m)+1). Start every score Sᵢ at zero. Play the distribution proportional to (1 + Sᵢ/K)^(K−1), observe gains z, then add η times each expert's gain above the played average minus 18η² to its score. For 0 < η ≤ 1/32 all bases remain positive. The sum of their K-th powers never exceeds m because the weighted excess gains cancel and the quadratic correction absorbs the remainder. Each final score is at most floor(log₂ m)+1. Consequently, for any fixed comparator distribution,
+
+    η (comparator gain − played gain) ≤ floor(log₂ m) + 1 + 18nη².
+
+All operations in this update are rational. The pathwise bound by itself does not prove the population learning claim. Relating the decisions to fresh survey draws and controlling the maximum over groups are the remaining steps.

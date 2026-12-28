@@ -1780,3 +1780,459 @@ theorem fullLower (n m g : Nat) (δ : Rat) (hn : 0 < n) (hm : 2 ≤ m)
 #print axioms fullLower
 end Menus
 end Boundless.Curated.CS_J_FAIR_0032
+
+namespace Boundless.Curated.CS_J_FAIR_0032
+namespace Learn
+open Menus
+variable {m g k q : Nat}
+
+def bounded (x : Rat) := -1 ≤ x ∧ x ≤ 1
+
+def dot (w : Router m) (f : Fin m → Rat) := total fun i => w.val i * f i
+
+theorem dotConst (w : Router m) (c : Rat) : dot w (fun _ => c) = c := by
+  unfold dot
+  simp only [Rat.mul_comm _ c,tScale,w.property.2,Rat.mul_one]
+
+theorem dotAdd (w : Router m) (f h : Fin m → Rat) :
+    dot w (fun i => f i + h i) = dot w f + dot w h := by
+  simp only [dot,Rat.mul_add,tAdd]
+
+theorem dotScale (w : Router m) (c : Rat) (f : Fin m → Rat) :
+    dot w (fun i => c*f i) = c*dot w f := by
+  have e (i) : w.val i * (c*f i) = c*(w.val i*f i) := by grind
+  simp only [dot,e,tScale]
+
+theorem dotLe (w : Router m) (f h : Fin m → Rat) (a : ∀ i, f i ≤ h i) :
+    dot w f ≤ dot w h :=
+  tLe _ _ fun i => Rat.mul_le_mul_of_nonneg_left (a i) (w.property.1 i)
+
+theorem dotBound (w : Router m) (f : Fin m → Rat) (h : ∀ i, bounded (f i)) :
+    bounded (dot w f) := by
+  have a := dotLe w (fun _ => -1) f (fun i => (h i).1)
+  have b := dotLe w f (fun _ => 1) (fun i => (h i).2)
+  rw [dotConst] at a b
+  exact ⟨a,b⟩
+
+theorem dotTotal (w : Router m) (f : Fin m → Fin q → Rat) :
+    dot w (fun i => total (f i)) = total (fun j => dot w (fun i => f i j)) := by
+  unfold dot
+  simp only [← tScale]
+  exact swapOn (List.finRange m) (List.finRange q) (fun i j => w.val i*f i j)
+
+theorem dotSwap (w : Router m) (v : Router q) (f : Fin m → Fin q → Rat) :
+    dot w (fun i => dot v (f i)) = dot v (fun j => dot w (fun i => f i j)) := by
+  change dot w (fun i => total (fun j => v.val j * f i j)) = _
+  rw [dotTotal w (fun i j => v.val j * f i j)]
+  simp only [dotScale]
+  rfl
+
+theorem dotBind (w : Router m) (v : Fin m → Router q) (f : Fin q → Rat) :
+    dot w (fun i => dot (v i) f) = total (fun j => dot w (fun i => (v i).val j) * f j) := by
+  unfold dot
+  simp only [← tScale]
+  have s := swapOn (List.finRange m) (List.finRange q)
+    (fun i j => w.val i*((v i).val j * f j))
+  refine s.trans ?_
+  change total (fun j => total (fun i => w.val i*((v i).val j*f j))) = _
+  congr 1
+  funext j
+  rw [Rat.mul_comm _ (f j),← tScale]
+  congr 1; funext i; grind
+
+variable (p : Library m k) (b : Record k)
+
+def empirical (u : List (Fin (k+1))) (r : Fin k) : Rat :=
+  let ys := b.observed ++ u
+  ((ys.filter fun y => decide (y.val ≤ r.val)).length : Rat) / ys.length
+
+def signAt (x : Rat) : Rat := if 0 ≤ x then 1 else -1
+def prices (u : List (Fin (k+1))) (s : Fin k → Rat) (i : Fin m) :=
+  (k:Rat)⁻¹ * total fun r => s r * (response p i b.prompt r - empirical b u r)
+
+theorem evaluate (w : Router m) (u : List (Fin (k+1))) (s : Fin k → Rat) :
+    dot w (prices p b u s) =
+      (k:Rat)⁻¹ * total (fun r => s r * deviation p w.val b u r) := by
+  unfold prices
+  rw [dotScale,dotTotal w (fun i r => s r * (response p i b.prompt r - empirical b u r))]
+  congr 2
+  funext r
+  rw [dotScale]
+  have e (i : Fin m) : response p i b.prompt r - empirical b u r =
+      response p i b.prompt r + (-empirical b u r) := by grind
+  simp only [e,dotAdd,dotConst]
+  change _ * (output p w.val b.prompt r + -empirical b u r) = _
+  unfold deviation empirical
+  grind
+
+theorem supporting (hk : 0 < k) (w : Router m) :
+    ∃ f : Fin m → Rat, (∀ i, bounded (f i)) ∧
+      dot w f = loss p w.val b ∧ ∀ v : Router m, dot v f ≤ loss p v.val b := by
+  obtain ⟨j,e,_⟩ := worstGrade p w.val b hk
+  let u := List.replicate b.missing j
+  let s := fun r => signAt (deviation p w.val b u r)
+  have kp := Rat.natCast_pos.mpr hk
+  have ip := Rat.inv_pos.mpr kp
+  have z : 0 ≤ (k:Rat)⁻¹ := by grind
+  refine ⟨prices p b u s,?_,?_,?_⟩
+  · intro i
+    let t := fun r => s r * (response p i b.prompt r - empirical b u r)
+    have h (r) : bounded (t r) := by
+      have x := responseUnit p i b.prompt r
+      have y : unit (empirical b u r) :=
+        empiricalUnit (b.observed ++ u) (by simpa [u] using b.population) r
+      unfold unit at x y
+      unfold t s signAt bounded
+      split <;> grind
+    have l := Rat.mul_le_mul_of_nonneg_left (tLe (fun _ => -1) t (fun r => (h r).1)) z
+    have a := Rat.mul_le_mul_of_nonneg_left (tLe t (fun _ => 1) (fun r => (h r).2)) z
+    rw [tConst,← Rat.mul_assoc,Rat.inv_mul_cancel _ (by grind)] at l a
+    change bounded ((k:Rat)⁻¹ * total t)
+    unfold bounded; grind
+  · rw [evaluate,← e,distanceSum]
+    have h (r) : s r * deviation p w.val b u r = magnitude p w.val b u r := by
+      unfold s signAt magnitude; split <;> grind
+    simp only [h]
+    rfl
+  · intro v
+    rw [evaluate]
+    apply Rat.le_trans _ (constantBound p v.val b j)
+    rw [distanceSum]
+    apply Rat.mul_le_mul_of_nonneg_left _ z
+    apply tLe
+    intro r
+    change s r * deviation p v.val b u r ≤ magnitude p v.val b u r
+    unfold magnitude s signAt
+    split <;> grind
+#print axioms supporting
+
+noncomputable def slope (hk : 0 < k) (w : Router m) : Fin m → Rat :=
+  Classical.choose (supporting p b hk w)
+
+theorem slopeSpec (hk : 0 < k) (w : Router m) :
+    (∀ i, bounded (slope p b hk w i)) ∧
+    dot w (slope p b hk w) = loss p w.val b ∧
+    ∀ v : Router m, dot v (slope p b hk w) ≤ loss p v.val b :=
+  Classical.choose_spec (supporting p b hk w)
+
+def combine (u : Router g) (w : Fin g → Router m) : Router m := by
+  refine ⟨fun i => dot u (fun a => (w a).val i),?_,?_⟩
+  · intro i
+    have a := dotLe u (fun _ => 0) (fun a => (w a).val i) (fun a => (w a).property.1 i)
+    rw [dotConst] at a
+    exact a
+  · rw [← dotTotal u (fun a => (w a).val)]
+    simp only [(w _).property.2,dotConst]
+
+theorem lossConvex (hk : 0 < k) (u : Router g) (w : Fin g → Router m) :
+    loss p (combine u w).val b ≤ dot u (fun a => loss p (w a).val b) := by
+  obtain ⟨f,_,e,h⟩ := supporting p b hk (combine u w)
+  have a := dotLe u (fun i => dot (w i) f) (fun i => loss p (w i).val b) (fun i => h (w i))
+  rw [dotBind] at a
+  rw [← e]
+  exact a
+
+noncomputable def gradient (hk : 0 < k) (w : Router m) (u : Router g)
+    (batch : Fin g → Record k) (i : Fin m) :=
+  dot u (fun a => slope p (batch a) hk w i)
+
+theorem batchSupport (hk : 0 < k) (w : Router m) (u : Router g)
+    (batch : Fin g → Record k) :
+    (∀ i, bounded (gradient p hk w u batch i)) ∧
+    dot w (gradient p hk w u batch) = dot u (fun a => loss p w.val (batch a)) ∧
+    ∀ v : Router m, dot v (gradient p hk w u batch) ≤
+      dot u (fun a => loss p v.val (batch a)) := by
+  have e (v : Router m) : dot v (gradient p hk w u batch) =
+      dot u (fun a => dot v (slope p (batch a) hk w)) :=
+    dotSwap v u (fun i a => slope p (batch a) hk w i)
+  refine ⟨fun i => dotBound u _ (fun a => (slopeSpec p (batch a) hk w).1 i),?_,?_⟩
+  · rw [e]
+    congr 1; funext a; exact (slopeSpec p (batch a) hk w).2.1
+  · intro v; rw [e]
+    exact dotLe u _ _ (fun a => (slopeSpec p (batch a) hk w).2.2 v)
+#print axioms batchSupport
+#print axioms lossConvex
+end Learn
+end Boundless.Curated.CS_J_FAIR_0032
+
+namespace Boundless.Curated.CS_J_FAIR_0032.Learn
+open Groups Menus
+
+-- A rational power potential gives a finite-horizon experts guarantee.
+theorem quadraticPower (n : Nat) (x : Rat) (lo : -1 ≤ x) (hi : (n:Rat)*x ≤ 1) :
+    (1+x)^n ≤ 1 + (n:Rat)*x + ((n:Rat)*x)^2 := by
+  induction n with
+  | zero => simp [Rat.pow_zero]; grind
+  | succ n ih =>
+    rw [Rat.natCast_add] at hi
+    have h : (n:Rat)*x ≤ 1 := by
+      by_cases a : 0 ≤ x
+      · grind
+      have := Rat.mul_nonneg (show (0:Rat) ≤ n by grind) (show 0 ≤ -x by grind)
+      grind
+    have a := Rat.mul_le_mul_of_nonneg_right (ih h) (show 0 ≤ 1+x by grind)
+    have b := Rat.mul_nonneg (Rat.mul_nonneg (show (0:Rat) ≤ n by grind) (sq x))
+      (show 0 ≤ 1-(n:Rat)*x by grind)
+    have := sq x
+    rw [Rat.pow_succ,Rat.natCast_add]
+    grind
+
+theorem powProduct (a b : Rat) (n : Nat) : (a*b)^n = a^n*b^n := by
+  induction n with
+  | zero => simp [Rat.pow_zero]
+  | succ n ih =>
+    rw [Rat.pow_succ,ih,Rat.pow_succ a n,Rat.pow_succ b n]
+    grind
+
+theorem powerStep (d : Nat) (y x η z : Rat) (hy : 1/2 ≤ y)
+    (gain : -2 ≤ z ∧ z ≤ 2) (small : 0 < η ∧ η ≤ 1/32)
+    (step : ((d+1:Nat):Rat)*x = η*z - 18*η^2) :
+    (y+x)^(d+1) ≤ y^(d+1) + η*(y^d*z) := by
+  let N : Rat := ((d+1:Nat):Rat)
+  let D := η*z - 18*η^2
+  have bound : -3*η ≤ D ∧ D ≤ 3*η := by
+    have := Rat.mul_le_mul_of_nonneg_left small.2 (show 0 ≤ η by grind)
+    have := Rat.mul_le_mul_of_nonneg_left gain.1 (show 0 ≤ η by grind)
+    have := Rat.mul_le_mul_of_nonneg_left gain.2 (show 0 ≤ η by grind)
+    have := sq η
+    unfold D; grind
+  have ny : 1 ≤ N := by unfold N; rw [Rat.natCast_add]; grind
+  let r := x/y
+  have eq : r*y = x := Rat.div_mul_cancel (by grind)
+  have u : N*r*y = D := by rw [Rat.mul_assoc,eq]; exact step
+  have a : -1 ≤ r := by
+    by_cases h : -1 ≤ r
+    · exact h
+    have e := Rat.mul_le_mul_of_nonneg_left (show r ≤ -1 by grind) (show 0 ≤ N by grind)
+    have f := Rat.mul_le_mul_of_nonneg_right e (show 0 ≤ y by grind)
+    have := Rat.mul_le_mul_of_nonneg_right ny (show 0 ≤ y by grind)
+    grind
+  have b : N*r ≤ 1 := by
+    by_cases h : N*r ≤ 1
+    · exact h
+    have := Rat.mul_le_mul_of_nonneg_right (show 1 ≤ N*r by grind) (show 0 ≤ y by grind)
+    grind
+  have c : D^2 ≤ 9*η^2 := by
+    have := Rat.mul_nonneg (show 0 ≤ 3*η-D by grind) (show 0 ≤ 3*η+D by grind)
+    grind
+  have t : y*(N*r)^2 ≤ 18*η^2 := by
+    have v := Rat.mul_le_mul_of_nonneg_right hy
+      (Rat.mul_nonneg (show 0 ≤ y by grind) (sq (N*r)))
+    rw [show y*(y*(N*r)^2) = (N*r*y)^2 by grind, u] at v
+    have aux (A B C : Rat) (l : 1/2*A ≤ B) (t : B ≤ 9*C) : A ≤ 18*C := by grind
+    exact aux _ _ _ v c
+  have f := Rat.mul_le_mul_of_nonneg_left (quadraticPower (d+1) r a b) (show 0 ≤ y by grind)
+  have h : y*(1+r)^(d+1) ≤ y + η*z := by
+    change y*(1+r)^(d+1) ≤ y*(1+N*r+(N*r)^2) at f
+    unfold D at u
+    grind
+  have pos : 0 < y^d := Rat.pow_pos (by grind)
+  have h' := Rat.mul_le_mul_of_nonneg_left h (show 0 ≤ y^d by grind)
+  rw [show y+x=y*(1+r) by grind,powProduct,Rat.pow_succ y d]
+  grind
+#print axioms powerStep
+
+variable {m : Nat}
+abbrev Vec (m : Nat) := Fin m → Rat
+def base (d : Nat) (s : Vec m) (i : Fin m) := 1+s i/((d+1:Nat):Rat)
+def mass (d : Nat) (s : Vec m) (i : Fin m) := (base d s i)^d
+def cert (d t : Nat) (s : Vec m) :=
+  (∀ i, -(t:Rat)/2 ≤ s i) ∧ total (fun i => (base d s i)^(d+1)) ≤ (m:Rat)
+
+theorem initCert (d : Nat) : cert d 0 (fun _ : Fin m => 0) := by
+  constructor
+  · intro; grind
+  · have one (n : Nat) : (1:Rat)^n = 1 := by
+      induction n with
+      | zero => exact Rat.pow_zero _
+      | succ n ih => rw [Rat.pow_succ,ih,Rat.mul_one]
+    have e (i : Fin m) : base d (fun _ => 0) i = 1 := by unfold base; grind
+    simp only [e,one,tConst,Rat.mul_one]; exact Rat.le_refl
+
+theorem level (d t : Nat) (s : Vec m) (h : cert d t s) (ht : t ≤ d+1) (i : Fin m) :
+    1/2 ≤ base d s i := by
+  have N := Rat.natCast_pos.mpr (show 0 < d+1 by omega)
+  have a := Rat.natCast_le_natCast.mpr ht
+  have b := h.1 i
+  have c := Rat.div_mul_cancel (a:=s i) (show ((d+1:Nat):Rat) ≠ 0 by grind)
+  unfold base
+  by_cases e : 1/2 ≤ 1 + s i/((d+1:Nat):Rat)
+  · exact e
+  have := Rat.mul_pos (show 0 < 1/2-(1+s i/((d+1:Nat):Rat)) by grind) N
+  grind
+
+theorem coordLe (f : Vec m) (h : ∀ i, 0 ≤ f i) (i : Fin m) : f i ≤ total f := by
+  rw [← pickTotal i f]
+  apply tLe
+  intro j; split <;> have := h j <;> grind
+
+def decision (hm : 0 < m) (d : Nat) (s : Vec m) : Router m :=
+  let w := mass d s
+  if h : (∀ i, 0 ≤ w i) ∧ 0 < total w then
+    ⟨fun i => (total w)⁻¹*w i,fun i => Rat.mul_nonneg
+      (show 0 ≤ (total w)⁻¹ by have := Rat.inv_pos.mpr h.2; grind) (h.1 i),
+      by rw [tScale,Rat.inv_mul_cancel _ (by have := h.2; grind)]⟩
+  else fixed ⟨0,hm⟩
+
+theorem centered (hm : 0 < m) (d t : Nat) (s z : Vec m)
+    (h : cert d t s) (ht : t ≤ d+1) :
+    total (fun i => mass d s i * (z i - dot (decision hm d s) z)) = 0 := by
+  let w := mass d s
+  have hp (i) : 0 < w i := Rat.pow_pos (by have := level d t s h ht i; grind)
+  have hn (i) : 0 ≤ w i := by have := hp i; grind
+  have u := coordLe w hn ⟨0,hm⟩
+  have pt : 0 < total w := by have := hp ⟨0,hm⟩; grind
+  have e (i) : (decision hm d s).val i = (total w)⁻¹*w i := by
+    have c : (∀ i, 0 ≤ mass d s i) ∧ 0 < total (mass d s) := ⟨hn,pt⟩
+    simp [decision,c,w]
+  have a : total w * dot (decision hm d s) z = total (fun i => w i*z i) := by
+    unfold dot
+    rw [← tScale]
+    congr 1; funext i
+    rw [e,← Rat.mul_assoc,← Rat.mul_assoc,Rat.mul_inv_cancel _ (by grind),Rat.one_mul]
+  let c := dot (decision hm d s) z
+  have b (i) : mass d s i * (z i-c) = w i*z i + (-c)*w i := by unfold w; grind
+  change total (fun i => mass d s i * (z i-c)) = 0
+  simp only [b,tAdd,tScale]
+  unfold c
+  grind
+#print axioms centered
+
+def update (hm : 0 < m) (d : Nat) (η : Rat) (s z : Vec m) : Vec m :=
+  fun i => s i + (η*(z i - dot (decision hm d s) z) - 18*η^2)
+
+theorem maintain (hm : 0 < m) (d t : Nat) (η : Rat) (s z : Vec m)
+    (h : cert d t s) (ht : t ≤ d+1) (small : 0 < η ∧ η ≤ 1/32)
+    (hz : ∀ i, bounded (z i)) : cert d (t+1) (update hm d η s z) := by
+  let u := fun i => z i - dot (decision hm d s) z
+  have hu (i) : -2 ≤ u i ∧ u i ≤ 2 := by
+    have a := dotBound (decision hm d s) z hz
+    have b := hz i
+    unfold bounded at a b
+    unfold u; grind
+  constructor
+  · intro i
+    have := Rat.mul_le_mul_of_nonneg_left (hu i).1 (show 0 ≤ η by grind)
+    have := Rat.mul_le_mul_of_nonneg_left small.2 (show 0 ≤ η by grind)
+    have := h.1 i
+    change -((t+1:Nat):Rat)/2 ≤ s i + (η*u i - 18*η^2)
+    rw [Rat.natCast_add]
+    grind
+  have pt (i) : (base d (update hm d η s z) i)^(d+1) ≤
+      (base d s i)^(d+1) + η*(mass d s i*u i) := by
+    let x := (η*u i-18*η^2)/((d+1:Nat):Rat)
+    have e : base d (update hm d η s z) i = base d s i + x := by
+      unfold base update x u
+      simp only [Rat.div_def]; grind
+    rw [e]
+    apply powerStep d _ _ _ _ (level d t s h ht i) (hu i) small
+    have := Rat.natCast_pos.mpr (show 0 < d+1 by omega)
+    unfold x
+    rw [Rat.mul_comm,Rat.div_mul_cancel (by grind)]
+  have v := tLe _ _ pt
+  have a : total (fun i => mass d s i*u i) = 0 := centered hm d t s z h ht
+  rw [tAdd,tScale,a,Rat.mul_zero,Rat.add_zero] at v
+  exact Rat.le_trans v h.2
+
+theorem bernoulli (x : Rat) (hx : 0 ≤ x) (n : Nat) : 1 + (n:Rat)*x ≤ (1+x)^n := by
+  induction n with
+  | zero => rw [Rat.pow_zero]; grind
+  | succ n ih =>
+    have := Rat.mul_le_mul_of_nonneg_right ih (show 0 ≤ 1+x by grind)
+    have := Rat.mul_nonneg (show (0:Rat) ≤ n by grind) (sq x)
+    rw [Rat.pow_succ,Rat.natCast_add]
+    grind
+
+def degree (n m : Nat) := (n+1)*(m.log2+1)-1
+theorem degEq (n m : Nat) : degree n m + 1 = (n+1)*(m.log2+1) := by
+  have := Nat.mul_pos (show 0 < n+1 by omega) (show 0 < m.log2+1 by omega)
+  unfold degree; omega
+theorem degLarge (n m : Nat) : n ≤ degree n m + 1 := by
+  rw [degEq,Nat.mul_add]; omega
+
+theorem cap (n : Nat) (s : Vec m) (h : cert (degree n m) n s) (i : Fin m) :
+    s i ≤ ((m.log2+1:Nat):Rat) := by
+  let d := degree n m
+  have p (j) : 0 < base d s j := by have := level d n s h (degLarge n m) j; grind
+  have a := coordLe (fun j => (base d s j)^(d+1)) (fun j => by
+    have : 0 < (base d s j)^(d+1) := Rat.pow_pos (p j)
+    grind) i
+  have b := Rat.le_trans a h.2
+  by_cases c : s i ≤ ((m.log2+1:Nat):Rat)
+  · exact c
+  let x := s i / ((d+1:Nat):Rat)
+  have l := Rat.natCast_pos.mpr (show 0 < m.log2+1 by omega)
+  have v := Rat.natCast_pos.mpr (show 0 < d+1 by omega)
+  have xp : 0 ≤ x := by
+    unfold x; rw [Rat.div_def]
+    exact Rat.mul_nonneg (by grind) (by have := Rat.inv_pos.mpr v; grind)
+  have e : x*((d+1:Nat):Rat) = s i := Rat.div_mul_cancel (by grind)
+  rw [show d+1 = (n+1)*(m.log2+1) from degEq n m,Rat.natCast_mul] at e
+  have y : 1 ≤ ((n+1:Nat):Rat)*x := by
+    by_cases r : 1 ≤ ((n+1:Nat):Rat)*x
+    · exact r
+    have := Rat.mul_le_mul_of_nonneg_right (show ((n+1:Nat):Rat)*x ≤ 1 by grind)
+      (show (0:Rat) ≤ ((m.log2+1:Nat):Rat) by grind)
+    grind
+  have u := bernoulli x xp (n+1)
+  have q := monoPow 2 ((1+x)^(n+1)) (by grind) (by grind) (m.log2+1)
+  rw [show d+1 = (n+1)*(m.log2+1) from degEq n m,expProd] at b
+  have r := Rat.le_trans q b
+  have z := (Nat.log2_lt (show m ≠ 0 by have := i.isLt; omega) (k:=m.log2+1)).mp (by omega)
+  have w := Rat.natCast_lt_natCast.mpr z
+  rw [Rat.natCast_pow] at w
+  grind
+#print axioms maintain
+#print axioms cap
+
+/-- Gains are stored newest first. The decision for a round sees only the tail. -/
+def state (hm : 0 < m) (d : Nat) (η : Rat) : List (Vec m) → Vec m
+  | [] => fun _ => 0
+  | z::zs => update hm d η (state hm d η zs) z
+
+def play (hm : 0 < m) (d : Nat) (η : Rat) (zs : List (Vec m)) :=
+  decision hm d (state hm d η zs)
+
+def received (hm : 0 < m) (d : Nat) (η : Rat) : List (Vec m) → Rat
+  | [] => 0
+  | z::zs => dot (play hm d η zs) z + received hm d η zs
+
+def actual (v : Router m) (zs : List (Vec m)) := sumOn zs (fun z => dot v z)
+
+theorem stateCert (hm : 0 < m) (d : Nat) (η : Rat) (zs : List (Vec m))
+    (ht : zs.length ≤ d+1) (small : 0 < η ∧ η ≤ 1/32)
+    (hz : ∀ z ∈ zs, ∀ i, bounded (z i)) :
+    cert d zs.length (state hm d η zs) := by
+  induction zs with
+  | nil => exact initCert d
+  | cons z zs ih =>
+    have h : zs.length ≤ d+1 := by simp only [List.length_cons] at ht; omega
+    exact maintain hm d zs.length η _ z (ih h (fun v hv => hz v (List.mem_cons_of_mem _ hv)))
+      h small (hz z (by simp))
+
+theorem account (hm : 0 < m) (d : Nat) (η : Rat) (zs : List (Vec m)) (v : Router m) :
+    dot v (state hm d η zs) = η*(actual v zs - received hm d η zs) -
+      18*(zs.length:Rat)*η^2 := by
+  induction zs with
+  | nil => simp [state,dotConst,actual,sumOn,received]; grind
+  | cons z zs ih =>
+    have a : actual v (z::zs) = dot v z + actual v zs := by simp [actual,sumOn]
+    rw [state,received,a,List.length_cons,Rat.natCast_add]
+    have e : update hm d η (state hm d η zs) z =
+        fun i => state hm d η zs i + (η*z i + (-(η*dot (play hm d η zs) z) - 18*η^2)) := by
+      funext i; unfold update play; grind
+    rw [e,dotAdd,dotAdd,dotScale,dotConst,ih]
+    grind
+
+theorem regret (hm : 0 < m) (n : Nat) (η : Rat) (zs : List (Vec m)) (v : Router m)
+    (len : zs.length = n) (small : 0 < η ∧ η ≤ 1/32)
+    (hz : ∀ z ∈ zs, ∀ i, bounded (z i)) :
+    η*(actual v zs - received hm (degree n m) η zs) ≤
+      ((m.log2+1:Nat):Rat) + 18*(n:Rat)*η^2 := by
+  subst n
+  have c := stateCert hm _ η zs (degLarge zs.length m) small hz
+  have a := dotLe v _ _ (cap zs.length _ c)
+  rw [dotConst,account] at a
+  grind
+#print axioms regret
+end Boundless.Curated.CS_J_FAIR_0032.Learn
