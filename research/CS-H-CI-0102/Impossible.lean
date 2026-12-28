@@ -685,3 +685,176 @@ theorem chiMoment (d : Panel n) : chi d + 1 = moment d := by
   grind
 #print axioms chiMoment
 end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n m : Nat}
+def wt (b : Fin m → Fin n) (w : Fin m → Rat) (s : Bits n) :=
+  product fun i => if s (b i) then 1-w i else 1+w i
+def mass (b : Fin m → Fin n) (w : Fin m → Rat) (k : Fin n) :=
+  total fun i => if k = b i then w i else 0
+def flipAt (k : Fin n) : Bits n := fun j => decide (k = j)
+theorem splitTotal (f : Fin (m+1) → Rat) :
+    total f = f 0 + total (fun i : Fin m => f i.succ) := by
+  simp [total,List.finRange_succ,Function.comp_def]
+def balanced (x y a : Rat) := 0 ≤ a ∧ 0 ≤ y ∧ y ≤ x ∧ x-y ≤ a*(x+y)
+theorem stepSame (x y a w : Rat) (h : balanced x y a) (p : prob w) :
+    balanced ((1+w)*x) ((1-w)*y) (w+a) := by
+  unfold balanced at *
+  unfold prob at p
+  have u := Rat.mul_nonneg (show 0 ≤ 1-w by grind) (show 0 ≤ y by grind)
+  have v := Rat.mul_nonneg p.1 (show 0 ≤ x+y by grind)
+  have z := Rat.mul_nonneg (show 0 ≤ w+a by grind)
+    (Rat.mul_nonneg p.1 (show 0 ≤ x-y by grind))
+  grind
+theorem stepOther (x y a c : Rat) (h : balanced x y a) (p : 0 ≤ c) :
+    balanced (c*x) (c*y) (0+a) := by
+  rcases h with ⟨ha,hy,hx,hd⟩
+  have u := Rat.mul_nonneg p hy
+  have v := Rat.mul_le_mul_of_nonneg_left hx p
+  have z := Rat.mul_le_mul_of_nonneg_left hd p
+  unfold balanced
+  grind
+theorem paired (b : Fin m → Fin n) (w : Fin m → Rat) (p : ∀ i, prob (w i))
+    (k : Fin n) (s : Bits n) (hs : s k = false) :
+    balanced (wt b w s) (wt b w (twist (flipAt k) s)) (mass b w k) := by
+  induction m with
+  | zero => simp [balanced,wt,product,mass,total]; grind
+  | succ m ih =>
+    have h := ih (fun i => b i.succ) (fun i => w i.succ) (fun i => p i.succ)
+    unfold wt mass at *
+    rw [splitProd,splitProd,splitTotal]
+    by_cases e : k = b 0
+    · have q : s (b 0) = false := e ▸ hs
+      have r : twist (flipAt k) s (b 0) = true := by simp [twist,flipAt,e,q]
+      rw [q,r]; simp only [Bool.false_eq_true,ite_false,ite_true,e] at h ⊢
+      exact stepSame _ _ _ _ h (p 0)
+    · have r : twist (flipAt k) s (b 0) = s (b 0) := by simp [twist,flipAt,e]
+      rw [r]; simp only [e,ite_false]
+      apply stepOther _ _ _ _ h
+      have u := p 0
+      unfold prob at u
+      grind
+theorem avgAdd (f g : Bits n → Rat) :
+    avg (fun s => f s + g s) = avg f + avg g := by
+  unfold avg
+  rw [linear]
+  simp only [Rat.div_def]
+  grind
+theorem doubleAvg (f : Bits n → Rat) (k : Fin n) :
+    avg (fun s => f s + f (twist (flipAt k) s)) = avg f + avg f := by
+  rw [avgAdd,avg,avg,permute]
+theorem tiltBound (b : Fin m → Fin n) (w : Fin m → Rat) (p : ∀ i, prob (w i))
+    (k : Fin n) (v : Rat) (pv : 0 ≤ v) :
+    avg (fun s => (if s k then 1-v else 1+v)*wt b w s) ≤
+      (1+v*mass b w k)*avg (wt b w) := by
+  let f (s : Bits n) := (if s k then 1-v else 1+v)*wt b w s
+  let t := twist (flipAt k)
+  have aux (s : Bits n) (hs : s k = false) :
+      f s + f (t s) ≤ (1+v*mass b w k)*(wt b w s + wt b w (t s)) := by
+    have h := Rat.mul_le_mul_of_nonneg_left (paired b w p k s hs).2.2.2 pv
+    have ht : t s k = true := by simp [t,twist,flipAt,hs]
+    unfold f
+    rw [hs,ht]
+    unfold t
+    grind
+  have pt (s : Bits n) :
+      f s + f (t s) ≤ (1+v*mass b w k)*(wt b w s + wt b w (t s)) := by
+    cases h : s k
+    · exact aux s h
+    · have u := aux (t s) (by simp [t,twist,flipAt,h])
+      rw [show t (t s) = s by funext i; simp [t,twist]] at u
+      grind
+  have a := avgLe _ _ pt
+  unfold t at a
+  rw [doubleAvg,avgScale,doubleAvg] at a
+  change avg f ≤ _
+  grind
+#print axioms tiltBound
+end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n m : Nat}
+def cost (b : Fin m → Fin n) (w : Fin m → Rat) :=
+  total fun i => total fun j =>
+    if i.val < j.val ∧ b i = b j then w i*w j else 0
+theorem totalScale (c : Rat) (f : Fin m → Rat) :
+    total (fun i => c*f i) = c*total f := by
+  induction m with
+  | zero => simp [total]
+  | succ m ih =>
+    rw [splitTotal,splitTotal f,ih (fun i => f i.succ)]
+    grind
+theorem costStep (b : Fin (m+1) → Fin n) (w : Fin (m+1) → Rat) :
+    cost b w = w 0 * mass (fun i : Fin m => b i.succ) (fun i => w i.succ) (b 0) +
+      cost (fun i : Fin m => b i.succ) (fun i => w i.succ) := by
+  unfold cost mass
+  rw [splitTotal,← totalScale]
+  simp only [splitTotal (m:=m),Fin.val_zero,Fin.val_succ,Nat.not_lt_zero,
+    Nat.zero_lt_succ,Nat.succ_lt_succ_iff,false_and,true_and,ite_false,Rat.zero_add]
+  congr 2; funext i; split <;> grind
+theorem massPos (b : Fin m → Fin n) (w : Fin m → Rat) (p : ∀ i, prob (w i))
+    (k : Fin n) : 0 ≤ mass b w k := by
+  induction m with
+  | zero => simp [mass,total]
+  | succ m ih =>
+    have h := ih (fun i => b i.succ) (fun i => w i.succ) (fun i => p i.succ)
+    unfold mass at *
+    rw [splitTotal]
+    have := (p 0).1
+    grind
+theorem costBound (b : Fin m → Fin n) (w : Fin m → Rat) (p : ∀ i, prob (w i)) :
+    0 ≤ cost b w ∧ (cost b w ≤ 1/16 → avg (wt b w) ≤ 1+2*cost b w) := by
+  induction m with
+  | zero =>
+    have h : wt b w = fun _ => 1 := by funext s; simp [wt,product]
+    rw [h,avgConst]
+    simp [cost,total]; grind
+  | succ m ih =>
+    let B := fun i : Fin m => b i.succ
+    let W := fun i : Fin m => w i.succ
+    have q : ∀ i, prob (W i) := fun i => p i.succ
+    have h := ih B W q
+    have a := Rat.mul_nonneg (p 0).1 (massPos B W q (b 0))
+    rw [costStep]
+    change 0 ≤ w 0*mass B W (b 0) + cost B W ∧ _
+    constructor
+    · grind
+    intro small
+    change w 0*mass B W (b 0) + cost B W ≤ 1/16 at small
+    have u := tiltBound B W q (b 0) (w 0) (p 0).1
+    have v := Rat.mul_le_mul_of_nonneg_left (h.2 (by grind))
+      (show 0 ≤ 1+w 0*mass B W (b 0) by grind)
+    have z := Rat.mul_le_mul_of_nonneg_left (show 1+2*cost B W ≤ 2 by grind) a
+    have e : wt b w = fun s => (if s (b 0) then 1-w 0 else 1+w 0)*wt B W s := by
+      funext s
+      exact splitProd _
+    rw [e]
+    change _ ≤ 1+2*(w 0*mass B W (b 0) + cost B W)
+    apply Rat.le_trans u; apply Rat.le_trans v; grind
+
+theorem weakSignal (d : Panel n) (small : information d ≤ 1/16)
+    (t : Test n) (a b : Rat) (h : controls d (alternative d false) t a b) :
+    3/4 ≤ a+b := by
+  let w := fun i => d.gap i ^ 2
+  have p (i) : prob (w i) := by
+    have u := d.signal i
+    have v : 0 ≤ d.gap i := by grind
+    have l := Rat.mul_nonneg v v
+    have r := Rat.mul_le_mul_of_nonneg_left u.2 v
+    unfold prob w
+    rw [Rat.pow_succ,Rat.pow_one]
+    grind
+  have e : information d = cost d.block w := by
+    unfold information pairs cost w
+    congr 1
+    funext i
+    congr 1
+    funext j
+    split <;> grind
+  rw [e] at small
+  have u := (costBound d.block w p).2 small
+  change moment d ≤ 1+2*cost d.block w at u
+  rw [← chiMoment] at u
+  exact weakFromChi d (by grind) t a b h
+#print axioms weakSignal
+end Boundless.Curated.CS_H_CI_0102
