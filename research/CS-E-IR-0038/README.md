@@ -297,3 +297,6 @@ Space.lean extends Scratch.lean. Index.prepareSpec restores the input and alloca
 
 ### Input scan
 Header.lean extends Space.lean. Index.readInputSpec derives the bit length N and the graph parameter n from the initial input tape with six parsing states and two natural-number counters. It restores a working copy of the input. Index.fpMeasured adds 3N+3 scheduled scan, copy and rewind ticks, with counter operations treated at the driver level. The final checker still takes the vertex list separately. Encoding the counters and outer control on a single tape remains open.
+
+### Recovering the incident edges
+Decode.lean extends Header.lean. Index.recoverSpec recovers the sorted incident triple for every vertex from the encoded matrix. Index.scoreArr and Index.colourArr establish invariance of the score and colouring predicate. Index.fpDecoded removes the separate vertex argument from the conditional decision procedure. Its cost field still excludes decoding. Single-tape compilation remains open.
