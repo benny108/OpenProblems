@@ -1,0 +1,621 @@
+import Init
+
+/-! CS-H-CI-0102. Testing sufficiency on a held-out randomized text panel.
+Bin Huang (@benny108), assisted by OpenAI Codex. -/
+namespace Boundless.Curated.CS_H_CI_0102
+
+abbrev Text := List Bool
+abbrev Bits (n : Nat) := Fin n → Bool
+abbrev World := Text → Rat
+def prob (x : Rat) := 0 ≤ x ∧ x ≤ 1
+def valid (p : World) := ∀ x, prob (p x)
+
+structure Panel (n : Nat) where
+  repr : Text → Nat
+  text : Fin n → Bool → Text
+  distinct : ∀ i a j b, text i a = text j b → i = j ∧ a = b
+  collision : ∀ i a j b, repr (text i a) = repr (text j b) ↔ i = j
+  block : Fin n → Fin n
+  gap : Fin n → Rat
+  signal : ∀ i, 0 < gap i ∧ gap i ≤ 1
+
+variable {n : Nat}
+
+def sufficient (d : Panel n) (p : World) :=
+  ∃ f : Nat → Rat, ∀ i a, p (d.text i a) = f (d.repr (d.text i a))
+
+def effect (d : Panel n) (p : World) (i : Fin n) :=
+  p (d.text i true) - p (d.text i false)
+
+-- The block direction is unknown. Magnitudes are either specified or
+-- bounded below, with no restriction on the nuisance means beyond validity.
+def alternative (d : Panel n) (exactGap : Bool) (p : World) :=
+  ∃ s : Bits n, ∀ i,
+    let z := if s (d.block i) then effect d p i else -effect d p i
+    if exactGap then z = d.gap i else d.gap i ≤ z
+
+def sumBits : (n : Nat) → (Bits n → Rat) → Rat
+  | 0,f => f (fun _ => false)
+  | m+1,f => sumBits m (fun b => f (Fin.cases false b)) +
+             sumBits m (fun b => f (Fin.cases true b))
+
+def product (f : Fin n → Rat) := ((List.finRange n).map f).prod
+def total (f : Fin n → Rat) := ((List.finRange n).map f).sum
+def bern (b : Bool) (p : Rat) := if b then p else 1-p
+
+-- Independent assignment bits x and conditionally independent human labels y.
+abbrev Test (n : Nat) := Bits n → Bits n → Rat
+def legal (t : Test n) := ∀ x y, prob (t x y)
+def reject (d : Panel n) (p : World) (t : Test n) :=
+  sumBits n (fun x => sumBits n (fun y =>
+    t x y * product (fun i => bern (y i) (p (d.text i (x i)))))) / 2^n
+
+def controls (d : Panel n) (alt : World → Prop) (t : Test n) (a b : Rat) :=
+  legal t ∧ (∀ p, valid p → sufficient d p → reject d p t ≤ a) ∧
+    (∀ p, valid p → alt p → 1 - reject d p t ≤ b)
+
+def minimax (d : Panel n) (alt : World → Prop) (v : Rat) :=
+  (∃ t a b, controls d alt t a b ∧ a+b = v) ∧
+  ∀ t a b, controls d alt t a b → v ≤ a+b
+
+-- Reference mixture for the exact-gap minimax identity only.
+def mixture (d : Panel n) (z : Bits n) :=
+  sumBits n (fun s => product (fun i =>
+    if z i = s (d.block i) then (1+d.gap i)/2 else (1-d.gap i)/2)) / 2^n
+
+def overlap (d : Panel n) :=
+  sumBits n (fun z => min (1/2^n) (mixture d z))
+
+def pairs (d : Panel n) (f : Fin n → Fin n → Rat) :=
+  total fun i => total fun j =>
+    if i.val < j.val ∧ d.block i = d.block j then f i j else 0
+
+def information (d : Panel n) :=
+  pairs d (fun i j => (d.gap i * d.gap j)^2)
+
+def signed (x y : Bits n) (i : Fin n) : Rat := if x i = y i then 1 else -1
+
+def quadratic (d : Panel n) : Test n := fun x y =>
+  let z := signed x y
+  let u := pairs d (fun i j => d.gap i * d.gap j * z i * z j)
+  if information d ≤ 2*u then 1 else 0
+
+/-- Worst-case type-I plus worst-case type-II error. Constants are
+uniform over all held-out representations, partitions and signal profiles. -/
+def OpenProblem : Prop :=
+  let c : Rat := 1/16
+  let C : Rat := 4096
+  ∀ n : Nat, 0 < n → ∀ d : Panel n,
+    (∀ p, sufficient d p ↔ ∀ i, effect d p i = 0) ∧
+    minimax d (fun p => ¬ sufficient d p) 1 ∧
+    minimax d (alternative d true) (overlap d) ∧
+    ((∀ i j, d.block i = d.block j → i = j) →
+      minimax d (alternative d false) 1) ∧
+    (information d ≤ c →
+      ∀ t a b, controls d (alternative d false) t a b → 3/4 ≤ a+b) ∧
+    (C ≤ information d →
+      ∃ a b, controls d (alternative d false) (quadratic d) a b ∧ a+b ≤ 1/4)
+
+end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n : Nat}
+
+theorem factor (d : Panel n) (p : World) :
+    sufficient d p ↔ ∀ i, effect d p i = 0 := by
+  constructor
+  · rintro ⟨f,h⟩ i
+    unfold effect
+    rw [h,h,(d.collision i true i false).mpr rfl]
+    grind
+  · intro h
+    classical
+    let hit (r : Nat) := ∃ i, d.repr (d.text i false) = r
+    refine ⟨fun r => if e : hit r then p (d.text (Classical.choose e) false) else 0,?_⟩
+    intro i a
+    have v : hit (d.repr (d.text i a)) := ⟨i,(d.collision i false i a).mpr rfl⟩
+    simp only [dite_eq_left v]
+    have eq := (d.collision _ false i a).mp (Classical.choose_spec v)
+    rw [eq]
+    cases a with
+    | false => rfl
+    | true => have e := h i; unfold effect at e; grind
+
+theorem separated (d : Panel n) (p : World) (h : alternative d false p)
+    (i : Fin n) : ¬ sufficient d p := by
+  intro null
+  obtain ⟨s,h⟩ := h
+  have u := h i
+  rw [(factor d p).mp null i] at u
+  have pos := (d.signal i).1
+  cases e : s (d.block i) <;> simp [e] at u <;> grind
+
+theorem bitLaw (d : Panel n) (p : World) (i : Fin n) (z : Bool) :
+    (bern (!z) (p (d.text i false)) + bern z (p (d.text i true)))/2 =
+      if z then (1+effect d p i)/2 else (1-effect d p i)/2 := by
+  cases z <;> simp [bern,effect,Rat.div_def] <;> grind
+
+theorem centeredStrong (d : Panel n) (s : Bits n) :
+    ∃ p, valid p ∧ (∀ i, (if s (d.block i) then effect d p i else -effect d p i) = d.gap i) ∧ alternative d false p ∧
+      ∀ i, p (d.text i true) + p (d.text i false) = 1 := by
+  classical
+  let hit (x : Text) := ∃ u : Fin n × Bool, d.text u.1 u.2 = x
+  let q (u : Fin n × Bool) :=
+    if u.2 = s (d.block u.1) then (1+d.gap u.1)/2 else (1-d.gap u.1)/2
+  let p : World := fun x => if e : hit x then q (Classical.choose e) else 0
+  have read (i : Fin n) (a : Bool) : p (d.text i a) = q (i,a) := by
+    have v : hit (d.text i a) := ⟨(i,a),rfl⟩
+    unfold p
+    simp only [dite_eq_left v]
+    have e := d.distinct _ _ i a (Classical.choose_spec v)
+    rw [show Classical.choose v = (i,a) from Prod.ext e.1 e.2]
+  refine ⟨p,?_,?_,⟨s,?_⟩,?_⟩
+  · intro x
+    unfold p
+    split
+    · rename_i e
+      have h := d.signal (Classical.choose e).1
+      unfold q
+      split <;> unfold prob <;> grind
+    · unfold prob; grind
+  all_goals
+    intro i
+    cases e : s (d.block i) <;> simp [effect,read,q,e] <;> grind
+#print axioms factor
+#print axioms bitLaw
+#print axioms centeredStrong
+end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n m : Nat}
+
+theorem linear (f g : Bits n → Rat) :
+    sumBits n (fun i => f i + g i) = sumBits n f + sumBits n g := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    simp only [sumBits,ih]
+    grind
+
+theorem scale (c : Rat) (f : Bits n → Rat) :
+    sumBits n (fun i => c * f i) = c * sumBits n f := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [sumBits,ih,Rat.mul_add]
+
+theorem swap (f : Bits n → Bits m → Rat) :
+    sumBits n (fun i => sumBits m (f i)) =
+      sumBits m (fun j => sumBits n (fun i => f i j)) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    simp only [sumBits,linear]
+    rw [ih (fun i => f (Fin.cases false i)),ih (fun i => f (Fin.cases true i))]
+
+def twist (u x : Bits n) : Bits n := fun i => xor (u i) (x i)
+
+theorem permute (u : Bits n) (f : Bits n → Rat) :
+    sumBits n (fun x => f (twist u x)) = sumBits n f := by
+  induction n with
+  | zero =>
+    have h : twist u (fun _ => false) = (fun _ => false) := by
+      funext i; exact Fin.elim0 i
+    simp only [sumBits,h]
+  | succ n ih =>
+    have h (b : Bool) (x : Bits n) :
+        twist u (Fin.cases b x) = Fin.cases (xor (u 0) b) (twist (u ∘ Fin.succ) x) := by
+      funext i
+      cases i using Fin.cases <;> simp [twist]
+    simp only [sumBits,h]
+    rw [ih (u ∘ Fin.succ) (fun x => f (Fin.cases (xor (u 0) false) x)),
+        ih (u ∘ Fin.succ) (fun x => f (Fin.cases (xor (u 0) true) x))]
+    cases u 0 <;> simp [Rat.add_comm]
+
+theorem splitProd (f : Fin (n+1) → Rat) :
+    product f = f 0 * product (fun i : Fin n => f i.succ) := by
+  simp [product,List.finRange_succ,Function.comp_def]
+
+theorem tensor (f : Fin n → Bool → Rat) :
+    sumBits n (fun x => product fun i => f i (x i)) / 2^n =
+      product (fun i => (f i false + f i true)/2) := by
+  induction n with
+  | zero => simp [product,sumBits,Rat.pow_zero]; grind
+  | succ n ih =>
+    rw [sumBits,splitProd]
+    simp only [splitProd (n:=n),Fin.cases_zero,Fin.cases_succ,scale]
+    rw [← ih (fun i => f i.succ),Rat.pow_succ]
+    simp only [Rat.div_def,Rat.inv_mul_rev]
+    grind
+
+def decode (x z : Bits n) : Bits n := twist (fun i => !(x i)) z
+
+def signLaw (d : Panel n) (p : World) (z : Bits n) :=
+  product fun i => if z i then (1+effect d p i)/2 else (1-effect d p i)/2
+
+theorem residual (d : Panel n) (p : World) (f : Bits n → Rat) :
+    reject d p (fun x y => f (decode x y)) =
+      sumBits n (fun z => f z * signLaw d p z) := by
+  let mass (x y : Bits n) := product fun i => bern (y i) (p (d.text i (x i)))
+  have flip (x : Bits n) :
+      sumBits n (fun y => f (decode x y) * mass x y) =
+        sumBits n (fun z => f z * mass x (decode x z)) := by
+    have inv (z : Bits n) : decode x (decode x z) = z := by
+      funext i; simp [decode,twist]
+    rw [← permute (fun i => !(x i)) (fun y => f (decode x y) * mass x y)]
+    change sumBits n (fun z => f (decode x (decode x z)) * mass x (decode x z)) = _
+    simp only [inv]
+  have dist (z : Bits n) :
+      sumBits n (fun x => mass x (decode x z)) / 2^n = signLaw d p z := by
+    unfold mass decode twist
+    rw [tensor (fun i b => bern (xor (!b) (z i)) (p (d.text i b)))]
+    unfold signLaw
+    congr 1
+    funext i
+    simpa using bitLaw d p i (z i)
+  change sumBits n (fun x => sumBits n (fun y => f (decode x y) * mass x y)) / 2^n = _
+  simp only [flip]
+  rw [swap (fun x z => f z * mass x (decode x z))]
+  simp only [scale,← dist,Rat.div_def]
+  rw [Rat.mul_comm,← scale]
+  congr 1
+  funext i
+  grind
+
+def oriented (d : Panel n) (s z : Bits n) :=
+  product fun i => if z i = s (d.block i) then (1+d.gap i)/2 else (1-d.gap i)/2
+
+def act (d : Panel n) (u z : Bits n) := twist (u ∘ d.block) z
+
+theorem equivariant (d : Panel n) (s u z : Bits n) :
+    oriented d (twist u s) (act d u z) = oriented d s z := by
+  unfold oriented
+  congr 1
+  funext i
+  simp [act,twist]
+
+theorem invariant (d : Panel n) (u z : Bits n) :
+    mixture d (act d u z) = mixture d z := by
+  change sumBits n (fun s => oriented d s (act d u z)) / 2^n =
+    sumBits n (fun s => oriented d s z) / 2^n
+  rw [← permute u (fun s => oriented d s (act d u z))]
+  simp only [equivariant]
+
+def threshold (d : Panel n) (z : Bits n) : Rat :=
+  if 1/2^n ≤ mixture d z then 1 else 0
+
+theorem samePower (d : Panel n) (s t : Bits n) :
+    sumBits n (fun z => threshold d z * oriented d s z) =
+      sumBits n (fun z => threshold d z * oriented d t z) := by
+  let u := twist s t
+  have e : twist u t = s := by funext i; simp [u,twist]
+  rw [← permute (u ∘ d.block) (fun z => threshold d z * oriented d s z)]
+  change sumBits n (fun z => threshold d (act d u z) * oriented d s (act d u z)) = _
+  rw [← e]
+  simp only [equivariant,threshold,invariant]
+
+theorem exactLaw (d : Panel n) (p : World) (h : alternative d true p) :
+    ∃ s, signLaw d p = oriented d s := by
+  obtain ⟨s,h⟩ := h
+  refine ⟨s,?_⟩
+  funext z
+  unfold signLaw oriented
+  congr 1
+  funext i
+  specialize h i
+  cases e : s (d.block i) <;> cases b : z i <;> simp [e] at h ⊢ <;> grind
+
+theorem uniformLaw (d : Panel n) (p : World) (h : sufficient d p) (z : Bits n) :
+    signLaw d p z = 1/2^n := by
+  have aux (m : Nat) : product (fun _ : Fin m => (1:Rat)/2) = 1/2^m := by
+    induction m with
+    | zero => simp [product,Rat.pow_zero]; grind
+    | succ m ih =>
+      rw [splitProd,ih,Rat.pow_succ]
+      simp only [Rat.div_def,Rat.inv_mul_rev]
+      grind
+  rw [← aux]
+  unfold signLaw
+  congr 1
+  funext i
+  rw [(factor d p).mp h]
+  split <;> grind
+
+theorem constSum (n : Nat) (c : Rat) : sumBits n (fun _ => c) = 2^n*c := by
+  induction n with
+  | zero => simp [sumBits,Rat.pow_zero]
+  | succ n ih => rw [sumBits,ih,Rat.pow_succ]; grind
+
+theorem sumLe (f g : Bits n → Rat) (h : ∀ i, f i ≤ g i) : sumBits n f ≤ sumBits n g := by
+  induction n with
+  | zero => exact h _
+  | succ n ih =>
+    rw [sumBits,sumBits]
+    have a := ih _ _ (fun i => h (Fin.cases false i))
+    have b := ih _ _ (fun i => h (Fin.cases true i))
+    grind
+
+def avg (f : Bits n → Rat) := sumBits n f / 2^n
+
+theorem avgConst (n : Nat) (c : Rat) : avg (n:=n) (fun _ => c) = c := by
+  have h : (0:Rat) < 2^n := Rat.pow_pos (by grind)
+  have u := Rat.mul_inv_cancel ((2:Rat)^n) (by grind)
+  rw [avg,constSum,Rat.div_def]
+  grind
+
+theorem avgLe (f g : Bits n → Rat) (h : ∀ i, f i ≤ g i) : avg f ≤ avg g := by
+  have pos : (0:Rat) < ((2:Rat)^n)⁻¹ := Rat.inv_pos.mpr (Rat.pow_pos (by grind))
+  unfold avg
+  rw [Rat.div_def,Rat.div_def,Rat.mul_comm,Rat.mul_comm (sumBits n g)]
+  exact Rat.mul_le_mul_of_nonneg_left (sumLe _ _ h) (by grind)
+
+theorem avgSwap (f : Bits n → Bits m → Rat) :
+    avg (fun i => sumBits m (f i)) = sumBits m (fun j => avg (fun i => f i j)) := by
+  unfold avg
+  rw [swap f,Rat.div_def,Rat.mul_comm,← scale]
+  congr 1
+  funext j
+  rw [Rat.div_def,Rat.mul_comm]
+
+theorem avgScale (a : Rat) (f : Bits n → Rat) :
+    avg (fun x => a*f x) = a*avg f := by
+  unfold avg
+  rw [scale,Rat.div_def,Rat.div_def]
+  grind
+
+def reduced (t : Test n) (z : Bits n) := avg (fun x => t x (decode x z))
+
+theorem reduction (d : Panel n) (p : World)
+    (h : ∀ i, p (d.text i true) + p (d.text i false) = 1) (t : Test n) :
+    reject d p t = sumBits n (fun z => signLaw d p z * reduced t z) := by
+  have point (x z : Bits n) :
+      product (fun i => bern (decode x z i) (p (d.text i (x i)))) = signLaw d p z := by
+    unfold signLaw
+    congr 1
+    funext i
+    specialize h i
+    cases hx : x i <;> cases hz : z i <;> simp [decode,twist,bern,hx,hz,effect,Rat.div_def] <;> grind
+  let F (x z : Bits n) := signLaw d p z * t x (decode x z)
+  have e (x : Bits n) :
+      sumBits n (fun y => t x y * product (fun i => bern (y i) (p (d.text i (x i))))) =
+        sumBits n (F x) := by
+    rw [← permute (fun i => !(x i)) (fun y => t x y * product (fun i => bern (y i) (p (d.text i (x i)))))]
+    congr 1
+    funext z
+    change t x (decode x z) * product (fun i => bern (decode x z i) (p (d.text i (x i)))) = _
+    rw [point,Rat.mul_comm]
+  simp only [reject,e]
+  exact (avgSwap F).trans (by simp only [F,avgScale,reduced])
+
+theorem normalized (d : Panel n) : sumBits n (mixture d) = 1 := by
+  change sumBits n (fun z => avg (fun s => oriented d s z)) = _
+  rw [← avgSwap (fun s z => oriented d s z)]
+  have each (s : Bits n) : sumBits n (oriented d s) = 1 := by
+    let f (i : Fin n) (b : Bool) := if b = s (d.block i) then (1+d.gap i)/2 else (1-d.gap i)/2
+    have e : (fun i => (f i false + f i true)/2) = fun _ => (1:Rat)/2 := by
+      funext i
+      cases h : s (d.block i) <;> simp [f,h,Rat.div_def] <;> grind
+    have u := tensor f
+    rw [e] at u
+    have w : product (fun _ : Fin n => (1:Rat)/2) = 1/2^n := by
+      apply Eq.trans _ (uniformLaw d (fun _ => 1/2) ⟨fun _ => 1/2,fun _ _ => rfl⟩ (fun _ => false))
+      unfold signLaw
+      congr 1
+      funext i
+      simp [effect]; grind
+    rw [w] at u
+    have a : (0:Rat) < 2^n := Rat.pow_pos (by grind)
+    have b := congrArg (fun x : Rat => x*2^n) u
+    simp only [Rat.div_mul_cancel (show (2:Rat)^n ≠ 0 by grind)] at b
+    exact b
+  simp only [each,avgConst]
+
+theorem mixtureMean (d : Panel n) (f : Bits n → Rat) :
+    avg (fun s => sumBits n (fun z => f z * oriented d s z)) =
+      sumBits n (fun z => f z * mixture d z) := by
+  rw [avgSwap (fun s z => f z * oriented d s z)]
+  simp only [avgScale]
+  rfl
+
+theorem exactRisk (d : Panel n) :
+    minimax d (alternative d true) (overlap d) := by
+  constructor
+  · let f := threshold d
+    let t : Test n := fun x y => f (decode x y)
+    let a := sumBits n (fun z => f z * (1/2^n))
+    let pow := sumBits n (fun z => f z * mixture d z)
+    refine ⟨t,a,1-pow,⟨?_,?_,?_⟩,?_⟩
+    · intro x y
+      unfold t f threshold prob
+      split <;> grind
+    · intro p _ h
+      unfold t a
+      rw [residual]
+      simp only [uniformLaw d p h]
+      grind
+    · intro p _ h
+      obtain ⟨s,e⟩ := exactLaw d p h
+      have u : pow = sumBits n (fun z => f z * oriented d s z) := by
+        unfold pow
+        rw [← mixtureMean]
+        have v (i : Bits n) := samePower d i s
+        unfold f
+        simp only [v,avgConst]
+      unfold t
+      rw [residual,e,u]
+      grind
+    · have point (z : Bits n) :
+          f z * (1/2^n) + mixture d z =
+          min (1/2^n) (mixture d z) + f z * mixture d z := by
+        unfold f threshold
+        split <;> grind
+      have e := congrArg (sumBits n) (funext point)
+      rw [linear,linear,normalized] at e
+      unfold a pow overlap
+      grind
+  · intro t a b h
+    let r := reduced t
+    have legalR (z : Bits n) : prob (r z) := by
+      have lo := avgLe (fun _ => 0) (fun x => t x (decode x z)) (fun x => (h.1 x _).1)
+      have hi := avgLe (fun x => t x (decode x z)) (fun _ => 1) (fun x => (h.1 x _).2)
+      rw [avgConst] at lo hi
+      exact ⟨lo,hi⟩
+    have size : sumBits n (fun z => r z * (1/2^n)) ≤ a := by
+      let p : World := fun _ => 1/2
+      have null : sufficient d p := ⟨p ∘ (fun _ => []),fun _ _ => rfl⟩
+      have u := h.2.1 p (by intro x; unfold prob p; grind) null
+      rw [reduction d p (by intro i; unfold p; grind)] at u
+      simp only [uniformLaw d p null,Rat.mul_comm (1/2^n)] at u
+      exact u
+    have power (s : Bits n) : 1-b ≤ sumBits n (fun z => r z * oriented d s z) := by
+      obtain ⟨p,hp,hs,_,hc⟩ := centeredStrong d s
+      have u := h.2.2 p hp ⟨s,hs⟩
+      have eq : signLaw d p = oriented d s := by
+        funext z
+        unfold signLaw oriented
+        congr 1
+        funext i
+        specialize hs i
+        cases e : s (d.block i) <;> cases z i <;> simp [e] at hs ⊢ <;> grind
+      rw [reduction d p hc,eq] at u
+      simp only [Rat.mul_comm (oriented d s _)] at u
+      unfold r
+      grind
+    have v := avgLe (fun _ => 1-b) (fun s => sumBits n (fun z => r z * oriented d s z)) power
+    rw [avgConst,mixtureMean] at v
+    have point (z : Bits n) : min (1/2^n) (mixture d z) + r z * mixture d z ≤
+        r z * (1/2^n) + mixture d z := by
+      obtain ⟨l,u⟩ := legalR z
+      by_cases e : (1:Rat)/2^n ≤ mixture d z
+      · have m := Rat.mul_nonneg (show 0 ≤ 1-r z by grind) (show 0 ≤ mixture d z - 1/2^n by grind)
+        grind
+      · have m := Rat.mul_nonneg l (show 0 ≤ 1/2^n - mixture d z by grind)
+        grind
+    have w := sumLe _ _ point
+    rw [linear,linear,normalized] at w
+    unfold overlap
+    grind
+#print axioms exactRisk
+end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n : Nat}
+
+theorem singletonFlat (d : Panel n) (inj : ∀ i j, d.block i = d.block j → i = j)
+    (z : Bits n) : mixture d z = 1/2^n := by
+  classical
+  have uniform (y : Bits n) : mixture d y = mixture d z := by
+    let u : Bits n := fun b =>
+      if h : ∃ i, d.block i = b then twist y z (Classical.choose h) else false
+    have e : act d u z = y := by
+      funext i
+      have hi : ∃ j, d.block j = d.block i := ⟨i,rfl⟩
+      have eq : Classical.choose hi = i := inj _ _ (Classical.choose_spec hi)
+      simp only [act,twist,Function.comp_apply,u,dite_eq_left hi,eq]
+      cases y i <;> cases z i <;> rfl
+    exact (congrArg (mixture d) e.symm).trans (invariant d u z)
+  have v := normalized d
+  have e : mixture d = fun _ => mixture d z := funext uniform
+  rw [e,constSum] at v
+  have h : (0:Rat) < 2^n := Rat.pow_pos (by grind)
+  have a := Rat.mul_inv_cancel ((2:Rat)^n) (by grind)
+  rw [Rat.div_def]
+  calc
+    _ = ((2:Rat)^n * mixture d z) * ((2:Rat)^n)⁻¹ := by
+      rw [Rat.mul_comm ((2:Rat)^n),Rat.mul_assoc,a,Rat.mul_one]
+    _ = _ := by rw [v]
+
+theorem singletonOverlap (d : Panel n) (inj : ∀ i j, d.block i = d.block j → i = j) :
+    overlap d = 1 := by
+  have h (z : Bits n) : min (1/2^n) (mixture d z) = mixture d z := by
+    rw [singletonFlat d inj]
+    grind
+  simp only [overlap,h,normalized]
+
+theorem zeroTest (d : Panel n) (alt : World → Prop) :
+    controls d alt (fun _ _ => 0) 0 1 := by
+  have zero (p : World) : reject d p (fun _ _ => 0) = 0 := by
+    simp only [reject,Rat.zero_mul,constSum,Rat.mul_zero,Rat.div_def]
+  refine ⟨fun _ _ => ?_,?_,?_⟩
+  · unfold prob; grind
+  · intro p _ _; rw [zero]; grind
+  · intro p _ _; rw [zero]; grind
+
+theorem exactSubset (d : Panel n) (p : World) (h : alternative d true p) :
+    alternative d false p := by
+  obtain ⟨s,h⟩ := h
+  refine ⟨s,fun i => ?_⟩
+  specialize h i
+  simp only [Bool.false_eq_true,ite_false,ite_true] at h ⊢
+  grind
+
+theorem singletonRisk (d : Panel n) (inj : ∀ i j, d.block i = d.block j → i = j) :
+    minimax d (alternative d false) 1 := by
+  refine ⟨⟨_,_,_,zeroTest d _,by grind⟩,?_⟩
+  intro t a b h
+  rw [← singletonOverlap d inj]
+  exact (exactRisk d).2 t a b ⟨h.1,h.2.1,fun p v e => h.2.2 p v (exactSubset d p e)⟩
+
+theorem unrestricted (d : Panel n) (hn : 0 < n) :
+    minimax d (fun p => ¬ sufficient d p) 1 := by
+  refine ⟨⟨_,_,_,zeroTest d _,by grind⟩,?_⟩
+  intro t a b h
+  let independent : Panel n := {d with block := id}
+  apply (singletonRisk independent (fun _ _ e => e)).2 t a b
+  exact ⟨h.1,h.2.1,fun p v e => h.2.2 p v (separated independent p e ⟨0,hn⟩)⟩
+
+#print axioms singletonRisk
+#print axioms unrestricted
+end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n : Nat}
+
+def chi (d : Panel n) :=
+  sumBits n (fun z => (2:Rat)^n * (mixture d z - 1/2^n)^2)
+
+theorem localChi (N u x : Rat) (pos : 0<N) (one : N*u=1) :
+    u+x ≤ 2*min u x + (N*(x-u)^2+u/4) := by
+  have sq (v : Rat) : 0 ≤ v^2 := by
+    rw [Rat.pow_succ,Rat.pow_one]
+    by_cases h : 0≤v
+    · exact Rat.mul_nonneg h h
+    have := Rat.mul_nonneg (show 0≤ -v by grind) (show 0≤ -v by grind)
+    grind
+  have expand (y : Rat) : N*(y-u/2)^2 = N*y^2-y+u/4 := by
+    calc
+      _ = N*y^2 - (N*u)*y + (N*u)*u/4 := by grind
+      _ = _ := by rw [one]; grind
+  have le (y : Rat) : y ≤ N*y^2+u/4 := by
+    have h := Rat.mul_nonneg (show 0≤N by grind) (sq (y-u/2))
+    rw [expand] at h
+    grind
+  have a := le (x-u)
+  have b := le (u-x)
+  rw [show (u-x)^2=(x-u)^2 by grind] at b
+  by_cases h : u ≤ x <;> grind
+
+theorem chiBound (d : Panel n) (small : chi d ≤ 1/4) : 3/4 ≤ overlap d := by
+  let u : Rat := 1/2^n
+  have pos : (0:Rat) < 2^n := Rat.pow_pos (by grind)
+  have one : (2:Rat)^n * u = 1 := by
+    unfold u
+    rw [Rat.div_def,Rat.one_mul,Rat.mul_inv_cancel _ (by grind)]
+  have pt (z : Bits n) :
+      u + mixture d z ≤ 2 * min u (mixture d z) +
+        ((2:Rat)^n * (mixture d z - u)^2 + u/4) := by
+    exact localChi _ _ _ pos one
+  have b := sumLe _ _ pt
+  rw [linear,linear,scale,linear,constSum,normalized,constSum] at b
+  have e : (2:Rat)^n * (u/4) = 1/4 := by rw [Rat.div_def,Rat.div_def,← Rat.mul_assoc,one]
+  rw [one,e] at b
+  change 1 + 1 ≤ 2 * overlap d + (chi d + 1/4) at b
+  grind
+
+theorem weakFromChi (d : Panel n) (small : chi d ≤ 1/4)
+    (t : Test n) (a b : Rat) (h : controls d (alternative d false) t a b) :
+    3/4 ≤ a+b := by
+  have low := chiBound d small
+  have x := (exactRisk d).2 t a b ⟨h.1,h.2.1,fun p v e => h.2.2 p v (exactSubset d p e)⟩
+  grind
+#print axioms weakFromChi
+end Boundless.Curated.CS_H_CI_0102
