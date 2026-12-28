@@ -619,3 +619,69 @@ theorem weakFromChi (d : Panel n) (small : chi d ≤ 1/4)
   grind
 #print axioms weakFromChi
 end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n : Nat}
+
+theorem crossTensor (f g : Fin n → Bool → Rat) :
+    2^n * sumBits n (fun z => (product fun i => f i (z i)) * (product fun i => g i (z i))) =
+    product (fun i => 2*(f i false*g i false+f i true*g i true)) := by
+  induction n with
+  | zero => simp [product,sumBits,Rat.pow_zero]
+  | succ n ih =>
+    rw [sumBits,splitProd]
+    simp only [splitProd (n:=n),Fin.cases_zero,Fin.cases_succ]
+    simp only [show ∀ a b c d : Rat, a*b*(c*d)=a*c*(b*d) from fun _ _ _ _ => by grind,scale]
+    rw [← ih (fun i => f i.succ) (fun i => g i.succ),Rat.pow_succ]
+    grind
+
+def moment (d : Panel n) := avg (fun s => product fun i =>
+  if s (d.block i) then 1-d.gap i^2 else 1+d.gap i^2)
+
+theorem crossLaw (d : Panel n) (s : Bits n) :
+    2^n * sumBits n (fun z => oriented d (fun _ => false) z * oriented d s z) =
+    product (fun i => if s (d.block i) then 1-d.gap i^2 else 1+d.gap i^2) := by
+  let f (t : Bits n) (i : Fin n) (b : Bool) :=
+    if b = t (d.block i) then (1+d.gap i)/2 else (1-d.gap i)/2
+  refine (crossTensor (f (fun _ => false)) (f s)).trans ?_
+  congr 1
+  funext i
+  cases h : s (d.block i) <;> simp [f,h] <;> grind
+
+theorem momentLaw (d : Panel n) : moment d =
+    2^n * sumBits n (fun z => mixture d z * mixture d z) := by
+  have same (s : Bits n) :
+      sumBits n (fun z => mixture d z * oriented d s z) =
+      sumBits n (fun z => mixture d z * oriented d (fun _ => false) z) := by
+    have e : twist s (fun _ => false) = s := by funext i; simp [twist]
+    rw [← permute (s ∘ d.block) (fun z => mixture d z * oriented d s z)]
+    have eq (z : Bits n) : oriented d s (act d s z) = oriented d (fun _ => false) z :=
+      by have q := equivariant d (fun _ => false) s z; rw [e] at q; exact q
+    change sumBits n (fun z => mixture d (act d s z) * oriented d s (act d s z)) = _
+    simp only [invariant,eq]
+  rw [← mixtureMean d (mixture d)]
+  simp only [same,avgConst]
+  unfold moment
+  simp only [← crossLaw d]
+  rw [avgScale,mixtureMean]
+  simp only [Rat.mul_comm]
+
+theorem chiMoment (d : Panel n) : chi d + 1 = moment d := by
+  let N : Rat := 2^n
+  let u : Rat := 1/N
+  have pos : 0 < N := Rat.pow_pos (by grind)
+  have one : N*u = 1 := by
+    unfold u
+    rw [Rat.div_def,Rat.one_mul,Rat.mul_inv_cancel _ (by grind)]
+  have exp (x : Rat) : N*(x-u)^2 = N*(x*x) + ((-2)*x + u) := by
+    calc
+      _ = N*(x*x) + ((-2)*(N*u)*x + (N*u)*u) := by grind
+      _ = _ := by rw [one]; grind
+  rw [momentLaw]
+  change sumBits n (fun z => N*(mixture d z-u)^2) + 1 = _
+  simp only [exp,linear,scale,constSum,normalized]
+  change N * _ + ((-2)*1 + N*u) + 1 = N * _
+  rw [one]
+  grind
+#print axioms chiMoment
+end Boundless.Curated.CS_H_CI_0102
