@@ -705,3 +705,620 @@ theorem shiftLower (n : Nat) (hm : 2 ≤ m) (hg : 0 < g) (δ : Rat) (hd : unit �
     grind
 #print axioms shiftLower
 end Boundless.Curated.CS_J_FAIR_0032
+
+namespace Boundless.Curated.CS_J_FAIR_0032
+namespace Groups
+variable {g m : Nat}
+
+-- A common preference, or one group with the opposite preference.
+structure Bias where
+  e : Rat
+  pos : 0 < e
+  small : e ≤ 1/2
+
+variable (b : Bias)
+def lo := (1-b.e)/2
+def hi := (1+b.e)/2
+theorem loPos : 0 < lo b := by have := b.small; unfold lo; grind
+theorem hiPos : 0 < hi b := by have := b.pos; unfold hi; grind
+
+def probTwo (j : Option (Fin g)) (a : Fin g) := if j = some a then hi b else lo b
+theorem probUnit (j : Option (Fin g)) (a : Fin g) : unit (probTwo b j a) := by
+  have := b.pos
+  have := b.small
+  unfold probTwo unit hi lo
+  split <;> grind
+
+def pop (j : Option (Fin g)) : World g 2 2 where
+  record := fun _ i => single (if i.val = 0 then 0 else 2)
+  source := fun a => binaryLaw (probTwo b j a)
+  future := fun a => binaryLaw (probTwo b j a)
+  srcLaw := fun a => binaryValid _ (probUnit b j a)
+  dstLaw := fun a => binaryValid _ (probUnit b j a)
+
+abbrev Sample (g : Nat) := Data g 2
+def obs (a : Fin g) (y : Fin 3) (s : Sample g) : Sample g := (a,single y)::s
+def ev (j : Option (Fin g)) (f : Sample g → Rat) (xs : List (Fin g)) (s : Sample g) :=
+  draw (pop b j) f xs s
+theorem step (j : Option (Fin g)) (f : Sample g → Rat) (a : Fin g)
+    (xs : List (Fin g)) (s : Sample g) :
+    ev b j f (a::xs) s =
+      (1-probTwo b j a)*ev b j f xs (obs a 0 s) +
+      probTwo b j a*ev b j f xs (obs a 2 s) := by
+  unfold ev
+  rw [draw,two]
+  simp only [pop,binaryLaw,Fin.val_zero,ite_true,obs]
+  rfl
+
+theorem evConst (j : Option (Fin g)) (x : Rat) (xs : List (Fin g)) (s : Sample g) :
+    ev b j (fun _ => x) xs s = x := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons a xs ih => rw [step,ih,ih]; grind
+theorem evScale (j : Option (Fin g)) (x : Rat) (f : Sample g → Rat) (xs : List (Fin g)) (s : Sample g) :
+    ev b j (fun t => x*f t) xs s = x*ev b j f xs s := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons a xs ih => rw [step,ih,ih,step]; grind
+theorem evAdd (j : Option (Fin g)) (f h : Sample g → Rat) (xs : List (Fin g)) (s : Sample g) :
+    ev b j (fun t => f t+h t) xs s = ev b j f xs s + ev b j h xs s := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons a xs ih => rw [step,ih,ih,step,step]; grind
+theorem evLe (j : Option (Fin g)) (f h : Sample g → Rat) (u : ∀ s, f s ≤ h s)
+    (xs : List (Fin g)) (s : Sample g) : ev b j f xs s ≤ ev b j h xs s := by
+  have a := drawTransfer (pop b j) f h 0 (by intro t; have := u t; grind) xs s
+  unfold ev
+  grind
+
+def lr (i : Fin g) : Sample g → Rat
+  | [] => 1
+  | (a,r)::s =>
+    (if i = a then if r.observed = [0] then lo b / hi b else hi b / lo b else 1) * lr i s
+
+theorem changeLaw (i : Fin g) (f : Sample g → Rat) (xs : List (Fin g)) (s : Sample g) :
+    ev b none (fun t => lr b i t*f t) xs s =
+    lr b i s * ev b (some i) f xs s := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons a xs ih =>
+    rw [step,ih,ih,step]
+    have u : 1-lo b = hi b := by unfold lo hi; grind
+    have v : 1-hi b = lo b := by unfold lo hi; grind
+    by_cases e : i = a
+    · have r : hi b * (lo b / hi b) = lo b := by
+        rw [Rat.mul_comm,Rat.div_mul_cancel (show hi b ≠ 0 by have := hiPos b; grind)]
+      have t : lo b * (hi b / lo b) = hi b := by
+        rw [Rat.mul_comm,Rat.div_mul_cancel (show lo b ≠ 0 by have := loPos b; grind)]
+      subst a
+      simp [probTwo,obs,lr,single,u,v]
+      grind
+    · simp [probTwo,obs,lr,single,e]
+      grind
+
+def growth := lo b*(lo b/hi b)+hi b*(hi b/lo b)
+theorem lrMean (i : Fin g) (xs : List (Fin g)) (s : Sample g) :
+    ev b none (lr b i) xs s = lr b i s := by
+  have u := changeLaw b i (fun _ => 1) xs s
+  simpa only [Rat.mul_one,evConst] using u
+
+theorem lrTilt (i j : Fin g) (xs : List (Fin g)) (s : Sample g) :
+    ev b (some i) (lr b j) xs s =
+    (if i = j then (growth b)^(xs.count j) else 1) * lr b j s := by
+  induction xs generalizing s with
+  | nil => simp only [List.count_nil,Rat.pow_zero,ite_self,Rat.one_mul]; rfl
+  | cons a xs ih =>
+    rw [step,ih,ih,List.count_cons]
+    by_cases h : j = a
+    · subst a
+      by_cases e : i = j
+      · subst i
+        have v : 1-hi b = lo b := by unfold lo hi; grind
+        simp [probTwo,obs,lr,single,v,Rat.pow_succ,growth]
+        grind
+      · have v : 1-lo b = hi b := by unfold lo hi; grind
+        have r : hi b * (lo b / hi b) = lo b := by
+          rw [Rat.mul_comm,Rat.div_mul_cancel (show hi b ≠ 0 by have := hiPos b; grind)]
+        have t : lo b * (hi b / lo b) = hi b := by
+          rw [Rat.mul_comm,Rat.div_mul_cancel (show lo b ≠ 0 by have := loPos b; grind)]
+        simp [probTwo,e,obs,lr,single,v]
+        grind
+    · simp [obs,lr,h,Ne.symm h]
+      grind
+
+def schedule (g n : Nat) := (List.finRange g).flatMap fun a => List.replicate n a
+theorem times (n : Nat) (i : Fin g) : (schedule g n).count i = n := by
+  have aux (l : List (Fin g)) (nd : l.Nodup) :
+      (l.flatMap fun a => List.replicate n a).count i = if i ∈ l then n else 0 := by
+    induction l with
+    | nil => simp
+    | cons a l ih =>
+      have v := (List.nodup_cons.mp nd).1
+      simp only [List.flatMap_cons,List.count_append,List.count_replicate,beq_iff_eq,
+        ih (List.nodup_cons.mp nd).2,List.mem_cons]
+      grind
+  exact (aux _ (List.nodup_finRange g)).trans (by simp)
+
+def mean (n : Nat) (j : Option (Fin g)) (f : Sample g → Rat) := ev b j f (schedule g n) []
+theorem cross (n : Nat) (i j : Fin g) :
+    mean b n none (fun t => lr b i t*lr b j t) =
+    if i = j then (growth b)^n else 1 := by
+  rw [mean,changeLaw,lrTilt,times,lr,lr,Rat.one_mul,Rat.mul_one]
+
+theorem evSum {α : Type} (j : Option (Fin g)) (l : List α) (f : Sample g → α → Rat)
+    (xs : List (Fin g)) (s : Sample g) :
+    ev b j (fun t => sumOn l (f t)) xs s = sumOn l (fun i => ev b j (fun t => f t i) xs s) := by
+  induction l with
+  | nil =>
+    have z (u : α → Rat) : sumOn [] u = 0 := rfl
+    simp only [z,evConst]
+  | cons a l ih =>
+    have u (v : α → Rat) : sumOn (a::l) v = v a + sumOn l v := by simp [sumOn]
+    simp only [u,evAdd,ih]
+
+def mass (t : Sample g) := sumOn (List.finRange g) (fun i => lr b i t)
+theorem massChange (n : Nat) (f : Sample g → Rat) :
+    mean b n none (fun t => mass b t*f t) =
+      sumOn (List.finRange g) (fun i => mean b n (some i) f) := by
+  have e (t : Sample g) : mass b t*f t =
+      sumOn (List.finRange g) (fun i => lr b i t*f t) := by
+    rw [Rat.mul_comm,mass,← scaleOn]
+    congr 1
+    funext i; grind
+  simp only [e,mean,evSum,changeLaw,lr,Rat.one_mul]
+#print axioms massChange
+
+theorem massSecond (n : Nat) (g : Nat) :
+    mean b n none (fun t : Sample g => mass b t*mass b t) =
+      g * (((growth b)^n - 1) + g) := by
+  rw [massChange]
+  have e (i : Fin g) : mean b n (some i) (mass b) = ((growth b)^n - 1) + g := by
+    unfold mean mass
+    rw [evSum]
+    have a (j : Fin g) : ev b (some i) (lr b j) (schedule g n) [] =
+        ((growth b)^n - 1) * (fixed i).val j + 1 := by
+      rw [lrTilt,times,lr,Rat.mul_one]
+      change _ = _ * (if i = j then (1:Rat) else 0) + 1
+      split <;> grind
+    have h : sumOn (List.finRange g) (fixed i).val = 1 := (fixed i).property.2
+    simp only [a,addOn,scaleOn,h,constOn,List.length_finRange,Rat.mul_one]
+  simp only [e,constOn,List.length_finRange]
+
+theorem massFirst (n g : Nat) : mean b n (none : Option (Fin g)) (mass b) = g := by
+  unfold mean mass
+  simp only [evSum,lrMean,lr,constOn,List.length_finRange,Rat.mul_one]
+
+theorem sq (x : Rat) : 0 ≤ x^2 := by
+  rw [Rat.pow_succ,Rat.pow_one]
+  by_cases h : 0 ≤ x
+  · exact Rat.mul_nonneg h h
+  have := Rat.mul_nonneg (show 0 ≤ -x by grind) (show 0 ≤ -x by grind)
+  grind
+
+theorem point (G S x : Rat) (h : -1 ≤ x ∧ x ≤ 1) :
+    G*(G*x + (-1)*(S*x)) ≤ S*S + ((-2*G)*S + (G*G + G*G/4)) := by
+  have a := sq (G-S-G*x/2)
+  have z := Rat.mul_nonneg (sq G)
+    (Rat.mul_nonneg (show 0 ≤ 1-x by grind) (show 0 ≤ 1+x by grind))
+  grind
+
+theorem indistinguishable (n : Nat) (f : Sample g → Rat)
+    (hf : ∀ s, -1 ≤ f s ∧ f s ≤ 1) (hg : 0 < g)
+    (small : 4*((growth b)^n - 1) ≤ (g:Rat)) :
+    (g:Rat) * mean b n none f -
+      sumOn (List.finRange g) (fun i => mean b n (some i) f) ≤ (g:Rat)/2 := by
+  have a := evLe b none _ _ (fun s => point (g:Rat) (mass b s) (f s) (hf s)) (schedule g n) []
+  simp only [evScale,evAdd,evConst] at a
+  have x := massSecond b n g
+  have y := massFirst b n g
+  have z := massChange b n f
+  unfold mean at *
+  rw [x,y,z] at a
+  have gp := Rat.natCast_pos.mpr hg
+  have u := Rat.mul_le_mul_of_nonneg_left small (show 0 ≤ (g:Rat) by grind)
+  by_cases e : (g:Rat) * ev b none f (schedule g n) [] -
+      sumOn (List.finRange g) (fun i => ev b (some i) f (schedule g n) []) ≤ (g:Rat)/2
+  · exact e
+  have := Rat.mul_pos gp (show 0 < (g:Rat) * ev b none f (schedule g n) [] -
+      sumOn (List.finRange g) (fun i => ev b (some i) f (schedule g n) []) - (g:Rat)/2 by grind)
+  grind
+#print axioms indistinguishable
+
+def act (w : Router m) := 8*output (menu m) w.val [] 0 - 2
+theorem actBound (w : Router m) : -1 ≤ act w ∧ act w ≤ 1 := by
+  have pt (i : Fin m) : 1/8 ≤ response (menu m) i [] 0 ∧ response (menu m) i [] 0 ≤ 3/8 := by
+    change 1/8 ≤ response pairMenu (kind i) [] 0 ∧ response pairMenu (kind i) [] 0 ≤ 3/8
+    have := pairCuts
+    unfold kind
+    split <;> decide +kernel
+  let f := fun i => w.val i * response (menu m) i [] 0
+  have l := leOn (List.finRange m) (fun i => (1/8)*w.val i) f (by
+    intro i
+    have := Rat.mul_le_mul_of_nonneg_left (pt i).1 (w.property.1 i)
+    unfold f; grind)
+  have u := leOn (List.finRange m) f (fun i => (3/8)*w.val i) (by
+    intro i
+    have := Rat.mul_le_mul_of_nonneg_left (pt i).2 (w.property.1 i)
+    unfold f; grind)
+  have norm : sumOn (List.finRange m) w.val = 1 := w.property.2
+  rw [scaleOn,norm] at l u
+  change -1 ≤ 8*sumOn (List.finRange m) f - 2 ∧ 8*sumOn (List.finRange m) f - 2 ≤ 1
+  grind
+
+theorem comparators (hm : 2 ≤ m) :
+    (∃ w : Router m, act w = 1) ∧ (∃ w : Router m, act w = 0) := by
+  let i : Fin m := ⟨0,by omega⟩
+  let j : Fin m := ⟨1,by omega⟩
+  let v := fixed i
+  let w := fixed j
+  have a : output (menu m) v.val [] 0 = 3/8 := (fixedCut i).trans pairCuts.1
+  have c : output (menu m) w.val [] 0 = 1/8 := (fixedCut j).trans pairCuts.2.2.1
+  let x := fun k => (1/2)*v.val k + (1/2)*w.val k
+  have norm : law x := by
+    constructor
+    · intro k
+      have := v.property.1 k
+      have := w.property.1 k
+      unfold x; grind
+    · have hv : sumOn (List.finRange m) v.val = 1 := v.property.2
+      have hw : sumOn (List.finRange m) w.val = 1 := w.property.2
+      change sumOn (List.finRange m) x = 1
+      unfold x
+      rw [addOn,scaleOn,scaleOn,hv,hw]
+      grind
+  refine ⟨⟨v,by unfold act; grind⟩,⟨⟨x,norm⟩,?_⟩⟩
+  let r := fun k => response (menu m) k [] 0
+  have e (k) : x k*r k = (1/2)*(v.val k*r k)+(1/2)*(w.val k*r k) := by unfold x; grind
+  change 8*sumOn (List.finRange m) (fun k => x k*r k) - 2 = 0
+  simp only [e,addOn,scaleOn]
+  change sumOn (List.finRange m) (fun k => v.val k*r k) = 3/8 at a
+  change sumOn (List.finRange m) (fun k => w.val k*r k) = 1/8 at c
+  grind
+
+def groupLoss (j : Option (Fin g)) (w : Router m) (a : Fin g) :=
+  total fun i => (pop b j).future a i * loss (menu m) w.val ((pop b j).record a i)
+theorem groupFormula (j : Option (Fin g)) (w : Router m) (a : Fin g) :
+    groupLoss b j w a = 1/2 + (if j = some a then b.e/8 else -b.e/8)*act w := by
+  unfold groupLoss
+  rw [two]
+  simp [pop,binaryLaw,(threeLoss w).2.1,(threeLoss w).2.2,probTwo,hi,lo,act]
+  split <;> grind
+
+theorem baseline (hg : 0 < g) (w : Router m) :
+    risk (menu m) (pop b (none : Option (Fin g))) w.val = 1/2 + (-b.e/8)*act w := by
+  let r := 1/2 + (-b.e/8)*act w
+  let xs := (List.finRange g).map (groupLoss b none w)
+  have eq (a : Fin g) : groupLoss b none w a = r := by
+    rw [groupFormula]; rfl
+  have pos : 0 ≤ r := by
+    have := Rat.mul_le_mul_of_nonneg_left (actBound w).2 (show 0 ≤ b.e by have := b.pos; grind)
+    have := b.small
+    unfold r; grind
+  have u := peakLe xs r pos (by
+    intro y hy; obtain ⟨a,_,rfl⟩ := List.mem_map.mp hy; rw [eq]; exact Rat.le_refl)
+  have l : r ≤ peak xs := (foldBound xs 0).2 _ (List.mem_map.mpr
+    ⟨⟨0,hg⟩,List.mem_finRange _,eq _⟩)
+  change peak xs = r
+  grind
+
+theorem exceptional (i : Fin g) (w : Router m) :
+    1/2 + (b.e/8)*act w ≤ risk (menu m) (pop b (some i)) w.val := by
+  apply (foldBound _ 0).2
+  refine List.mem_map.mpr ⟨i,List.mem_finRange _,?_⟩
+  change groupLoss b (some i) w i = _
+  rw [groupFormula]
+  simp
+
+theorem balanced (j : Option (Fin g)) (w : Router m) (h : act w = 0) :
+    risk (menu m) (pop b j) w.val ≤ 1/2 := by
+  apply peakLe _ _ (by grind)
+  intro y hy
+  obtain ⟨i,_,rfl⟩ := List.mem_map.mp hy
+  change groupLoss b j w i ≤ _
+  rw [groupFormula,h]
+  grind
+
+theorem hardChoice (n : Nat) (f : Sample g → Rat) (hf : ∀ s, -1 ≤ f s ∧ f s ≤ 1)
+    (hg : 0 < g) (small : 4*((growth b)^n-1) ≤ (g:Rat)) :
+    mean b n none f ≤ 3/4 ∨ ∃ i, 1/4 ≤ mean b n (some i) f := by
+  have a := indistinguishable b n f hf hg small
+  by_cases h : mean b n none f ≤ 3/4
+  · exact Or.inl h
+  right
+  by_cases e : ∃ i, 1/4 ≤ mean b n (some i) f
+  · exact e
+  have v := leOn (List.finRange g) (fun i => mean b n (some i) f) (fun _ => 1/4)
+    (by intro i; by_cases z : 1/4 ≤ mean b n (some i) f
+        · exact False.elim (e ⟨i,z⟩)
+        · grind)
+  rw [constOn,List.length_finRange] at v
+  have := Rat.mul_pos (Rat.natCast_pos.mpr hg) (show 0 < mean b n none f-3/4 by grind)
+  grind
+
+theorem groupGap (n : Nat) (A : Learner m g 2) (hm : 2 ≤ m) (hg : 0 < g)
+    (small : 4*((growth b)^n-1) ≤ (g:Rat)) :
+    ∃ j : Option (Fin g), ∃ w : Router m,
+      b.e/32 ≤ testRisk n (menu m) (pop b j) A - risk (menu m) (pop b j) w.val := by
+  obtain ⟨⟨v,hv⟩,⟨w,hw⟩⟩ := comparators hm
+  let f := fun s => act (A s)
+  have pos : 0 ≤ b.e := by have := b.pos; grind
+  rcases hardChoice b n f (fun s => actBound (A s)) hg small with h | ⟨i,h⟩
+  · refine ⟨none,v,?_⟩
+    have e : testRisk n (menu m) (pop b none) A = 1/2 + (-b.e/8)*mean b n none f := by
+      change ev b none (fun s => risk (menu m) (pop b (none : Option (Fin g))) (A s).val)
+        (schedule g n) [] = _
+      simp only [baseline b hg,evAdd,evScale,evConst]
+      rfl
+    rw [e,baseline b hg,hv]
+    have := Rat.mul_le_mul_of_nonneg_left h pos
+    grind
+  · refine ⟨some i,w,?_⟩
+    have e := evLe b (some i) _ _ (fun s => exceptional b i (A s)) (schedule g n) []
+    rw [evAdd,evConst,evScale] at e
+    change 1/2 + b.e/8*mean b n (some i) f ≤ testRisk n (menu m) (pop b (some i)) A at e
+    have a := balanced b (some i) w hw
+    have := Rat.mul_le_mul_of_nonneg_left h pos
+    grind
+#print axioms groupGap
+
+theorem growthEq : (growth b-1)*(lo b*hi b) = b.e^2 := by
+  have r : hi b * (lo b / hi b) = lo b := by
+    rw [Rat.mul_comm,Rat.div_mul_cancel (show hi b ≠ 0 by have := hiPos b; grind)]
+  have t : lo b * (hi b / lo b) = hi b := by
+    rw [Rat.mul_comm,Rat.div_mul_cancel (show lo b ≠ 0 by have := loPos b; grind)]
+  calc
+    _ = lo b*lo b*(hi b*(lo b/hi b)) + hi b*hi b*(lo b*(hi b/lo b)) - lo b*hi b := by
+      unfold growth; grind
+    _ = _ := by rw [r,t]; unfold hi lo; grind
+
+theorem growthSize : 1 ≤ growth b ∧ growth b ≤ 1 + 8*b.e^2 := by
+  have e := growthEq b
+  have u : 1/4 ≤ lo b := by have := b.small; unfold lo; grind
+  have v : 1/2 ≤ hi b := by have := b.pos; unfold hi; grind
+  have h := Rat.mul_le_mul_of_nonneg_left v (show 0 ≤ lo b by have := loPos b; grind)
+  have l : 1/8 ≤ lo b*hi b := by grind
+  have x := Rat.mul_pos (loPos b) (hiPos b)
+  have z := sq b.e
+  constructor
+  · by_cases a : 1 ≤ growth b
+    · exact a
+    have := Rat.mul_pos (show 0 < 1-growth b by grind) x
+    grind
+  · by_cases a : growth b ≤ 1 + 8*b.e^2
+    · exact a
+    have := Rat.mul_le_mul_of_nonneg_left l (show 0 ≤ growth b-1 by grind)
+    grind
+
+theorem powLinear (i : Nat) (x : Rat) (hx : 0 ≤ x) (h : 2*i*x ≤ 1) :
+    (1+x)^i ≤ 1+2*i*x := by
+  induction i with
+  | zero => simp [Rat.pow_zero]; grind
+  | succ i ih =>
+    rw [Rat.natCast_add] at h
+    have a := ih (by grind)
+    have v := Rat.mul_le_mul_of_nonneg_right a (show 0 ≤ 1+x by grind)
+    have u := Rat.mul_le_mul_of_nonneg_right (show 2*i*x ≤ 1 by grind) hx
+    rw [Rat.pow_succ,Rat.natCast_add]
+    grind
+
+theorem monoPow (x y : Rat) (a : 0 ≤ x) (b : x ≤ y) (n : Nat) : x^n ≤ y^n := by
+  induction n with
+  | zero => rw [Rat.pow_zero,Rat.pow_zero]; exact Rat.le_refl
+  | succ n ih =>
+    rw [Rat.pow_succ,Rat.pow_succ]
+    have u : 0 ≤ y^n := by
+      by_cases h : 0 < y
+      · have : 0 < y^n := Rat.pow_pos h
+        grind
+      have e : y = 0 := by grind
+      subst y
+      cases n <;> simp [Rat.pow_succ,Rat.pow_zero] <;> grind
+    exact Rat.le_trans (Rat.mul_le_mul_of_nonneg_right ih a) (Rat.mul_le_mul_of_nonneg_left b u)
+
+theorem expMono (x : Rat) (h : 1 ≤ x) (n m : Nat) (a : n ≤ m) : x^n ≤ x^m := by
+  induction m with
+  | zero => rw [show n = 0 by omega]; exact Rat.le_refl
+  | succ m ih =>
+    by_cases v : n = m+1
+    · subst n; exact Rat.le_refl
+    have q := ih (by omega)
+    have u : 0 < x^m := Rat.pow_pos (by grind)
+    have := Rat.mul_le_mul_of_nonneg_left h (show 0 ≤ x^m by grind)
+    rw [Rat.pow_succ]
+    grind
+
+theorem expProd (x : Rat) (n m : Nat) : x^(n*m) = (x^n)^m := by
+  have add (i j : Nat) : x^(i+j) = x^i*x^j := by
+    induction j with
+    | zero => simp [Rat.pow_zero,Rat.mul_one]
+    | succ j ih => rw [Nat.add_succ,Rat.pow_succ,ih,Rat.pow_succ x j]; grind
+  induction m with
+  | zero => simp [Rat.pow_zero]
+  | succ m ih => rw [Nat.mul_succ,add,ih,Rat.pow_succ]
+
+theorem growthSmall (n t : Nat) (hg : 2 ≤ g) (h : n ≤ t^2*g.log2)
+    (size : 64*(t:Rat)^2*b.e^2 ≤ 1) :
+    4*((growth b)^n-1) ≤ (g:Rat) := by
+  have gb := growthSize b
+  have z := sq b.e
+  have y : (growth b)^(t^2*4) ≤ 2 := by
+    have u := monoPow _ _ (show 0 ≤ growth b by grind) gb.2 (t^2*4)
+    have s : 2*((t^2*4:Nat):Rat)*(8*b.e^2) ≤ 1 := by
+      rw [Rat.natCast_mul,Rat.natCast_pow]
+      grind
+    have v := powLinear _ _ (by grind) s
+    grind
+  have e : ((growth b)^n)^4 ≤ (g:Rat) := by
+    rw [← expProd]
+    have u := expMono _ gb.1 (n*4) ((t^2*4)*g.log2) (by
+      rw [Nat.mul_assoc,Nat.mul_comm 4]
+      simpa [Nat.mul_assoc] using Nat.mul_le_mul_right 4 h)
+    rw [expProd _ (t^2*4)] at u
+    have v := monoPow _ _ (show 0 ≤ (growth b)^(t^2*4) by
+      have : 0 < (growth b)^(t^2*4) := Rat.pow_pos (by grind)
+      grind) y g.log2
+    have a := Rat.natCast_le_natCast.mpr (Nat.log2_self_le (show g ≠ 0 by omega))
+    rw [Rat.natCast_pow] at a
+    exact Rat.le_trans u (Rat.le_trans v a)
+  have u := sq ((growth b)^n-1)
+  have v := sq (((growth b)^n)^2-1)
+  grind
+
+theorem blockSize (n l : Nat) (hn : 0 < n) (hl : 0 < l) :
+    ∃ t : Nat, 0 < t ∧ n ≤ t^2*l ∧ (t = 1 ∨ t^2*l ≤ 4*n) := by
+  have aux (m : Nat) (bound : n ≤ m^2*l) :
+      ∃ t : Nat, 0 < t ∧ n ≤ t^2*l ∧ (t = 1 ∨ t^2*l ≤ 4*n) := by
+    induction m with
+    | zero => simp at bound; omega
+    | succ m ih =>
+      by_cases h : n ≤ m^2*l
+      · exact ih h
+      refine ⟨m+1,by omega,bound,?_⟩
+      by_cases z : m = 0
+      · left; omega
+      right
+      have a := Nat.mul_le_mul (show m+1 ≤ 2*m by omega) (show m+1 ≤ 2*m by omega)
+      have u : (m+1)^2 ≤ 4*m^2 := by
+        rw [Nat.pow_two,Nat.pow_two]
+        exact Nat.le_trans a (by rw [Nat.mul_mul_mul_comm]; exact Nat.le_refl _)
+      have c := Nat.mul_le_mul_right l u
+      rw [Nat.mul_assoc 4] at c
+      omega
+  apply aux n
+  have a := Nat.mul_le_mul_left n hn
+  have u := Nat.mul_le_mul_left (n^2) hl
+  rw [Nat.pow_two] at *
+  omega
+
+theorem rateScale (n t : Nat) (hn : 0 < n) (hg : 2 ≤ g)
+    (h : t = 1 ∨ t^2*g.log2 ≤ 4*n) :
+    (t:Rat)^2 * rate n 2 g 0 ≤ 8 := by
+  have l : 1 ≤ g.log2 := (Nat.le_log2 (by omega)).mpr hg
+  rcases h with rfl | h
+  · unfold rate
+    simp only [Rat.pow_succ,Rat.pow_zero]
+    grind
+  have u := Nat.mul_le_mul_left (t^2) (show Nat.log2 2 + g.log2 ≤ 2*g.log2 by
+    rw [show Nat.log2 2 = 1 by decide]; omega)
+  rw [← Nat.mul_assoc,Nat.mul_comm (t^2) 2,Nat.mul_assoc] at u
+  have v := Rat.natCast_le_natCast.mpr
+    (show t^2*(Nat.log2 2 + g.log2) ≤ 8*n by omega)
+  rw [Rat.natCast_mul,Rat.natCast_pow,Rat.natCast_mul 8] at v
+  have a := Rat.natCast_pos.mpr hn
+  have w := Rat.mul_le_mul_of_nonneg_right v (show 0 ≤ (n:Rat)⁻¹ by
+    have := Rat.inv_pos.mpr a; grind)
+  rw [Rat.mul_assoc ((8:Nat):Rat),Rat.mul_inv_cancel _ (by grind)] at w
+  have s : rate n 2 g 0 ≤ ((Nat.log2 2 + g.log2 : Nat):Rat) / n := by
+    unfold rate; grind
+  have q := Rat.mul_le_mul_of_nonneg_left s (sq (t:Rat))
+  rw [Rat.div_def] at q
+  grind
+
+theorem chooseBias (n : Nat) (hn : 0 < n) (hg : 2 ≤ g) :
+    ∃ b : Bias, 4*((growth b)^n-1) ≤ (g:Rat) ∧ rate n 2 g 0 ≤ 512*b.e^2 := by
+  have l : 1 ≤ g.log2 := (Nat.le_log2 (by omega)).mpr hg
+  obtain ⟨t,ht,h,v⟩ := blockSize n g.log2 hn l
+  have tp := Rat.natCast_pos.mpr ht
+  have p : 0 < 8*(t:Rat) := by grind
+  have s := Rat.inv_pos.mpr p
+  have u := Rat.mul_inv_cancel (8*(t:Rat)) (by grind)
+  let x : Bias := ⟨(8*(t:Rat))⁻¹,s,by
+    have a := Rat.natCast_le_natCast.mpr (show 1 ≤ t by omega)
+    have := Rat.mul_le_mul_of_nonneg_right a (show 0 ≤ (8*(t:Rat))⁻¹ by grind)
+    grind⟩
+  have eq : 64*(t:Rat)^2*x.e^2 = 1 := by
+    change 64*(t:Rat)^2*((8*(t:Rat))⁻¹)^2 = 1
+    have a := congrArg (fun y : Rat => y^2) u
+    grind
+  refine ⟨x,growthSmall x n t hg h (by grind),?_⟩
+  have w := Rat.mul_le_mul_of_nonneg_right (rateScale n t hn hg v) (sq x.e)
+  rw [Rat.mul_comm ((t:Rat)^2),Rat.mul_assoc] at w
+  have q := congrArg (fun y : Rat => rate n 2 g 0*y) eq
+  grind
+
+theorem lower (n m g : Nat) (hn : 0 < n) (hm : 2 ≤ m) (hg : 2 ≤ g)
+    (A : Learner m g 2) :
+    ∃ z : World g 2 2, z.source = z.future ∧
+      (∀ a i, (z.record a i).prompt = [] ∧
+        (z.record a i).missing = 0 ∧
+        (z.record a i).observed = [if i.val = 0 then 0 else 2]) ∧
+      ∃ w : Router m,
+        let e := testRisk n (menu m) z A - risk (menu m) z w.val
+        0 ≤ e ∧ (1/524288:Rat) * rate n 2 g 0 ≤ e^2 := by
+  obtain ⟨x,small,r⟩ := chooseBias n hn hg
+  obtain ⟨j,w,h⟩ := groupGap x n A hm (by omega) small
+  refine ⟨pop x j,rfl,fun _ _ => ⟨rfl,rfl,rfl⟩,w,?_⟩
+  let e := testRisk n (menu m) (pop x j) A - risk (menu m) (pop x j) w.val
+  change x.e/32 ≤ e at h
+  have u := x.pos
+  have a := Rat.mul_nonneg (show 0 ≤ e-x.e/32 by grind) (show 0 ≤ e+x.e/32 by grind)
+  change 0 ≤ e ∧ (1/524288:Rat)*rate n 2 g 0 ≤ e^2
+  grind
+
+theorem groupLower (n g : Nat) (hn : 0 < n) (hg : 2 ≤ g) :
+    ∃ p : Library 2 2, restricted p ∧ ∀ A : Learner 2 g 2,
+      ∃ z : World g 2 2, z.source = z.future ∧
+        (∀ a i, (z.record a i).prompt = [] ∧
+          (z.record a i).missing = 0 ∧
+          (z.record a i).observed = [if i.val = 0 then 0 else 2]) ∧
+        ∃ w : Router 2,
+          let e := testRisk n p z A - risk p z w.val
+          0 ≤ e ∧ (1/524288:Rat) * rate n 2 g 0 ≤ e^2 :=
+  ⟨menu 2,menuValid _,lower n 2 g hn (by decide) hg⟩
+#print axioms groupLower
+end Groups
+end Boundless.Curated.CS_J_FAIR_0032
+
+namespace Boundless.Curated.CS_J_FAIR_0032
+namespace Groups
+theorem rateCompare (n m g : Nat) (hn : 0 < n)
+    (order : m.log2 ≤ g.log2) (δ : Rat) :
+    rate n m g δ ≤ δ^2 + 2*rate n 2 g 0 := by
+  have a := Rat.natCast_le_natCast.mpr (show m.log2 + g.log2 ≤ 2*(Nat.log2 2 + g.log2) by omega)
+  rw [Rat.natCast_mul] at a
+  have p := Rat.inv_pos.mpr (Rat.natCast_pos.mpr hn)
+  have b := Rat.mul_le_mul_of_nonneg_right a (show 0 ≤ (n:Rat)⁻¹ by grind)
+  have := sq δ
+  unfold rate
+  simp only [Rat.div_def]
+  grind
+
+theorem groupDominant (n m g : Nat) (δ : Rat) (hn : 0 < n) (hm : 2 ≤ m) (hg : 2 ≤ g)
+    (hd : unit δ) (order : m.log2 ≤ g.log2 ∨ rate n m g δ ≤ 2*δ^2) :
+    ∃ p : Library m 2, restricted p ∧ ∀ A : Learner m g 2,
+      ∃ q : Nat, ∃ z : World g 2 q, shift z δ ∧
+        (∀ a i, (z.record a i).missing = 0) ∧
+        ∃ w : Router m,
+          let e := testRisk n p z A - risk p z w.val
+          0 ≤ e ∧ (1/2097152:Rat) * rate n m g δ ≤ e^2 := by
+  by_cases h : rate n m g δ ≤ 2*δ^2
+  · obtain ⟨p,v,t⟩ := shiftLower n hm (show 0 < g by omega) δ hd
+    refine ⟨p,v,?_⟩
+    intro A
+    obtain ⟨z,s,u,w,a⟩ := t A
+    refine ⟨2,z,s,u,w,?_⟩
+    let e := testRisk n p z A - risk p z w.val
+    change δ/8 ≤ e at a
+    have := hd.1
+    have := sq δ
+    have b := Rat.mul_nonneg (show 0 ≤ e-δ/8 by grind) (show 0 ≤ e+δ/8 by grind)
+    change 0 ≤ e ∧ (1/2097152:Rat) * rate n m g δ ≤ e^2
+    grind
+  refine ⟨menu m,menuValid _,?_⟩
+  intro A
+  obtain ⟨z,eq,v,w,a⟩ := lower n m g hn hm hg A
+  have s : shift z δ := by
+    intro i
+    have zero (x : Rat) : max (x-x) (-(x-x)) = 0 := by grind
+    simp only [eq,zero]
+    change sumOn (List.finRange 2) (fun _ => 0) ≤ 2*δ
+    rw [constOn,Rat.mul_zero]
+    have := hd.1
+    grind
+  refine ⟨2,z,s,fun i j => (v i j).2.1,w,a.1,?_⟩
+  have c := rateCompare n m g hn (order.resolve_right h) δ
+  have := a.2
+  grind
+#print axioms groupDominant
+end Groups
+end Boundless.Curated.CS_J_FAIR_0032
