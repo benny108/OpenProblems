@@ -1019,3 +1019,108 @@ theorem signalMean (d : Panel n) (p : World) (h : alternative d false p) :
 #print axioms nullMean
 #print axioms signalMean
 end Boundless.Curated.CS_H_CI_0102
+
+namespace Boundless.Curated.CS_H_CI_0102
+variable {n : Nat}
+def edge (d : Panel n) (z : Bits n) (i j : Fin n) :=
+  d.gap i*d.gap j*spin z i*spin z j
+def center (d : Panel n) (p : World) (i j : Fin n) :=
+  d.gap i*d.gap j*effect d p i*effect d p j
+def cov (d : Panel n) (p : World) (i j k l : Fin n) :=
+  E d p (fun z => edge d z i j * edge d z k l) - center d p i j * center d p k l
+
+theorem twoSpin (d : Panel n) (p : World) (i j : Fin n) (ne : i ≠ j) :
+    E d p (fun z => spin z i*spin z j) = effect d p i*effect d p j := by
+  have b := removeSpin d p j (fun _ => 1) (by intro; rfl)
+  simp only [Rat.mul_one,eOne] at b
+  rw [removeSpin d p i (fun z => spin z j) (by intro z; simp [spin,twist,flipAt,ne]),b]
+
+theorem covDisjoint (d : Panel n) (p : World) (i j k l : Fin n)
+    (ij : i ≠ j) (ik : i ≠ k) (il : i ≠ l) (jk : j ≠ k) (jl : j ≠ l) (kl : k ≠ l) :
+    cov d p i j k l = 0 := by
+  have e : (fun z => edge d z i j*edge d z k l) =
+      fun z => (d.gap i*d.gap j*d.gap k*d.gap l)*(spin z i*(spin z j*(spin z k*spin z l))) := by
+    funext z; unfold edge; grind
+  unfold cov center
+  rw [e,eScale,removeSpin d p i (fun z => spin z j*(spin z k*spin z l))
+    (by intro z; simp [spin,twist,flipAt,ij,ik,il]),
+    removeSpin d p j (fun z => spin z k*spin z l)
+    (by intro z; simp [spin,twist,flipAt,jk,jl]),twoSpin d p k l kl]
+  grind
+
+theorem covShared (d : Panel n) (p : World) (i j k : Fin n) (jk : j ≠ k) :
+    cov d p i j i k = d.gap i^2*(1-effect d p i^2)*center d p j k := by
+  have e : (fun z => edge d z i j*edge d z i k) =
+      fun z => (d.gap i^2*d.gap j*d.gap k)*(spin z j*spin z k) := by
+    funext z
+    have a : spin z i = 1 ∨ spin z i = -1 := by unfold spin; grind
+    unfold edge; grind
+  unfold cov center
+  rw [e,eScale,twoSpin d p j k jk]
+  grind
+
+theorem covSelf (d : Panel n) (p : World) (i j : Fin n) :
+    cov d p i j i j = (d.gap i*d.gap j)^2 - center d p i j^2 := by
+  have e : (fun z => edge d z i j*edge d z i j) =
+      fun _ : Bits n => (d.gap i*d.gap j)^2*1 := by
+    funext z
+    unfold edge spin
+    split <;> split <;> grind
+  unfold cov
+  rw [e,eScale,eOne]
+  grind
+#print axioms covDisjoint
+#print axioms covShared
+#print axioms covSelf
+
+theorem pairsScale (d : Panel n) (c : Rat) (f : Fin n → Fin n → Rat) :
+    pairs d (fun i j => c*f i j) = c*pairs d f := by
+  unfold pairs
+  rw [← totalScale]
+  congr 1
+  funext i
+  rw [← totalScale]
+  congr 1
+  funext j
+  split <;> grind
+
+theorem totalSub {m : Nat} (f g : Fin m → Rat) :
+    total (fun i => f i-g i) = total f-total g := by
+  induction m with
+  | zero => simp [total]; grind
+  | succ m ih =>
+    rw [splitTotal,splitTotal f,splitTotal g,ih (fun i => f i.succ) (fun i => g i.succ)]
+    grind
+
+theorem pairsSub (d : Panel n) (f g : Fin n → Fin n → Rat) :
+    pairs d (fun i j => f i j-g i j) = pairs d f-pairs d g := by
+  unfold pairs
+  rw [← totalSub]
+  congr 1
+  funext i
+  rw [← totalSub]
+  congr 1
+  funext j
+  split <;> grind
+
+theorem pairsSquare (d : Panel n) (f : Fin n → Fin n → Rat) :
+    (pairs d f)^2 = pairs d (fun i j => pairs d (fun k l => f i j*f k l)) := by
+  simp only [pairsScale]
+  have h : (fun i j => f i j*pairs d f) = fun i j => pairs d f*f i j := by
+    funext i j; grind
+  rw [h,pairsScale]
+  grind
+
+theorem variancePairs (d : Panel n) (p : World) :
+    E d p (fun z => (score d z)^2) - (mu d p)^2 =
+      pairs d (fun i j => pairs d (fun k l => cov d p i j k l)) := by
+  change E d p (fun z => (pairs d (edge d z))^2) - (pairs d (center d p))^2 = _
+  simp only [cov,pairsSub,pairsSquare]
+  congr 1
+  apply ePairs
+  intro i j _ _
+  apply ePairs
+  intros
+  rfl
+#print axioms variancePairs
+end Boundless.Curated.CS_H_CI_0102
