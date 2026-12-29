@@ -331,32 +331,67 @@ The odds gap exceeds $\varepsilon$ by the exact conversion on page 6. Hence $A(d
 \end{proof}
 
 \paragraph{Audit counts for the example on page 8.}
-For $\tau=1/4$, $\lambda=1/8$ and $\rho=0.004$, the hypotheses hold throughout $0<\varepsilon\le0.05$. The table rounds the lower bound from Theorem 4 and the sufficient audit count from page 6 upward. The latter assumes $n\ge1$.
+For $\tau=1/4$, $\lambda=1/8$ and $\rho=0.004$, the hypotheses hold throughout $0<\varepsilon\le0.05$. The first count is necessary by Theorem 4. The last two are sufficient for the joint rule (page 6, $n\ge1$) and the audit-only rule (Theorem 5), respectively. Counts are rounded upward.
 
 \begin{center}
-\begin{tabular}{rrr}
+\begin{tabular}{rrrr}
 \toprule
-Odds tolerance & Necessary pairs & Sufficient pairs\\
+Tolerance & Necessary & Joint rule & Audits alone\\
 \midrule
-0.050 & 18,724 & 170,687\\
-0.020 & 119,454 & 1,091,393\\
-0.010 & 481,073 & 4,398,622\\
-0.005 & 1,930,819 & 17,660,777\\
-0.002 & 12,092,117 & 110,628,815\\
-0.001 & 48,401,148 & 442,847,458\\
+0.050 & 18,724 & 170,687 & 114,895\\
+0.020 & 119,454 & 1,091,393 & 734,653\\
+0.010 & 481,073 & 4,398,622 & 2,960,859\\
+0.005 & 1,930,819 & 17,660,777 & 11,888,058\\
+0.002 & 12,092,117 & 110,628,815 & 74,467,947\\
+0.001 & 48,401,148 & 442,847,458 & 298,095,400\\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \paragraph{Small tolerances.}
-For fixed $\rho>0$ the hypotheses hold eventually. Taylor expansion gives $1-A(d)\sim d^2/[8(1-\tau^2)]$ and $\delta\sim\varepsilon(1-\tau)^2/2$. Thus the necessary count grows as $32(1-\tau^2)\log(5/3)/[\varepsilon^2(1-\tau)^4]$. The sufficient count has the same inverse-square dependence on precision.
+For fixed $\rho>0$ the hypotheses hold eventually. Taylor expansion gives $1-A(d)\sim d^2/[8(1-\tau^2)]$ and $\delta\sim\varepsilon(1-\tau)^2/2$. Thus the necessary count grows as $32(1-\tau^2)\log(5/3)/[\varepsilon^2(1-\tau)^4]$. Each sufficient count has the same inverse-square dependence on precision.
+
+\newpage
+\section{Calibration from audits alone}
+The joint rule protects four sample averages at once. A study with access to verified pairs can instead use a single average and devote the entire error probability to it. The two tails of this average also admit a small improvement over a direct union bound.
+
+\begin{theorem}[Sufficient audits at 90\% confidence]
+Fix $0<\varepsilon<g(\tau)-1$ and let $\delta$ be as on page 6. Using $W_j=T_jU_j$ from the verified pairs, report
+\[
+ \widehat\Gamma_A=g\left(\min\{\tau,\max\{0,\overline W+\delta/2\}\}\right).
+\]
+For every model in Section 2,
+\[
+ m\ge \frac{8\log(19.1)}{\delta^2}
+ \quad\Longrightarrow\quad
+ \Pr\left(g(t)\le\widehat\Gamma_A\le g(t)+\varepsilon\right)\ge0.9.
+\]
+This rule requires no routine records.
+\end{theorem}
+\begin{proof}
+Write $r=\delta/2$, $S=\sum_j(W_j-t)$ and $q=\exp(-mr^2/2)$. Consider
+\[
+ B_+=\exp(rS-mr^2),\qquad B_-=\exp(-rS-mr^2).
+\]
+The signs $W_j$ are independent with mean $t$. Hoeffding's lemma gives $\E B_+\le q$ and $\E B_-\le q$. On the event $F=\{|\overline W-t|>r\}$, at least one of the two variables exceeds one. On every outcome, $B_+B_-=q^4$, so $B_++B_-\ge2q^2$. Combining these bounds before taking expectations yields
+\[
+ (1-2q^2)\Pr(F)+2q^2\le 2q.
+\]
+The count assumption gives $q\le10/191$. Thus $1-2q^2>0$ and $20q-18q^2\le1$, which imply $\Pr(F)\le0.1$. Outside $F$, the clipped argument of $g$ belongs to $[t,t+\delta]$ and is at most $\tau$. The conversion on page 6 completes the proof.
+\end{proof}
+
+\paragraph{Where the reduction comes from.}
+Replacing the joint rule by a conventional two-sided audit interval changes the logarithmic factor from $\log(80)$ to $\log(20)$. The positive lower bound on $B_++B_-$ further reduces it to $\log(19.1)$. Together these changes lower the sufficient count by about $32.7\%$ before rounding. The choice of rule is made before observing the data. Selecting the smaller of two reported bounds after observing the data would require a separate coverage argument.
+
+\paragraph{Remaining gap.}
+For the parameters on page 9 and $\varepsilon=0.001$, the lower and upper counts are now $48{,}401{,}148$ and $298{,}095{,}400$. Their ratio is about $6.16$. Neither count is known to be optimal.
 
 \newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the audit lower bounds on pages 8 and 9. Table entries and the Taylor expansion are separate calculations. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the audit lower bounds on pages 8 and 9, as well as Theorem 5. Table entries and the Taylor expansion are separate calculations. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
