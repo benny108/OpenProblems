@@ -1,0 +1,93 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Confidence Intervals for Subgroup Treatment Effects},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Subgroup treatment effects}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Confidence Intervals for Subgroup Treatment Effects}
+\begin{abstract}
+How small can a confidence interval for a regional treatment effect be if it must cover uniformly over a class of response surfaces? For a randomized trial with finite covariate support and known sampling weights, we bound the minimax expected length above and below by the same local optimization problem. A single weighted sum yields the upper bound without dividing by the observed subgroup count. On a regular grid, the result identifies the scale at which increasing the size of a contiguous region begins to improve precision.
+\end{abstract}
+\section{Trial and target}
+Let $X$ have known mass $\mu$ on a finite set $S$. Randomize $A\in\{-1,1\}$ independently of covariates and potential outcomes with equal probabilities. Observe the signed binary outcome $Y=Y(A)$. Write $f(x)=\E[Y(1)-Y(-1)\mid X=x]$ on the support. For $R=AY$, each observation has reduced law
+\[
+ P_f(x,r)=\frac{\mu(x)}{2}\left(1+\frac{r f(x)}2\right),\qquad r=\pm1.
+\]
+Indeed $\E[R\mid X]=f(X)/2$. The parameter class $F\subset[-1,1]^S$ is compact, convex, symmetric and contains zero. All its members are realizable by choosing conditional arm means $a f(x)/2$ for arm $a$. In this submodel $A$ is independent of $(X,R)$, so observing the assignment as well adds only independent randomness.
+
+For fixed weights $\nu$, put $T(f)=\sum_x\nu(x)f(x)$. A region or subgroup $G$ of positive mass uses $\nu(x)=\mu(x)\ind_G(x)/\mu(G)$. Define
+\[
+ B(g,f)=n\sum_x\mu(x)g(x)f(x),\qquad
+ \Omega=\max_{f\in F,\ B(f,f)\le1}|T(f)|.
+\]
+For $n$ independent observations let $L_\alpha$ be the infimum of $\sup_{f\in F}\E_f |I|$ over intervals $I$ with $\Pr_f(T(f)\in I)\ge1-\alpha$ for every $f\in F$. Here $|I|$ denotes length.
+\begin{theorem}
+For $0<\alpha\le1/4$,
+\[
+ \Omega/8\ \le\ L_\alpha\ \le\ 2(1+4/\sqrt{\alpha})\Omega .
+\]
+The lower bound holds even for expected length at zero. The upper bound holds on every sample. Both apply also to the full randomized trial over all arm laws realizing the class.
+\end{theorem}
+\newpage
+\section{Proof of the width bounds}
+\paragraph{Two nearby trial laws.}
+Fix $f\in F$ with $B(f,f)\le1$. Convexity gives $f/2\in F$. Relative to $P_0$, the one-row likelihood ratio for $P_{f/2}$ is $g=1+Rf(X)/4$. Thus $\E_0 g=1$ and $\E_0 g^2=1+x$, with $x=\E_\mu f^2/16$ and $nx\le1/16$. The sample ratio $D=\prod_i g_i$ has second moment at most $16/15$, since
+\[
+ (1+x)^n(1-nx)\le1 .
+\]
+This follows by induction using $(1+x)(1-(k+1)x)\le1-kx$. The elementary inequality $\min(1,u)\ge 3u/2-1/8-u^2/2$ follows by completing a square on each branch. Consequently the common mass $\E_0\min(1,D)$ is at least $3/4$.
+
+Under this common subprobability the mass of intervals containing both $0$ and $T(f)/2$ is at least $3/4-2\alpha\ge1/4$, by the two coverage constraints. Their lengths are at least $|T(f)|/2$. Domination by the null gives the claimed bound after maximization. The same common mass argument works after adjoining independent assignment signs in the symmetric submodel, or independent random seeds.
+\paragraph{Choosing weights for the entire target.}
+Choose $h$ maximizing $T(g)/(1+B(g,g))$ over $F$, and let $d$ be this maximum. Compactness gives attainment and $d\ge0$. If $d=0$, symmetry gives $T=0$ throughout $F$ and the singleton zero suffices. Otherwise $h$ maximizes $T(g)-dB(g,g)$. Differentiate along the segment from $h$ to any $f\in F$ to get
+\[
+ T(f)-2dB(h,f)\le T(h)-2dB(h,h)=d(1-B(h,h)).
+\]
+Using zero gives $B(h,h)\le1$, hence $d\le T(h)\le\Omega$. Using both signs of $f$ bounds the absolute bias by $d$.
+\paragraph{A fixed radius.}
+Take $C=4d\sum_i R_i h(X_i)$. Its expectation is $2dB(h,f)$ and by independence its variance is bounded by $16d^2 B(h,h)\le16d^2$. For $t=4/\sqrt{\alpha}$, Chebyshev's inequality gives
+\[
+ \Pr_f\{|C-T(f)|>(1+t)d\}\le \Pr_f\{|C-\E_f C|>td\}\le\alpha .
+\]
+Thus $[C-(1+t)d,C+(1+t)d]$ works simultaneously in the sense of uniform coverage over $F$. The construction uses the subgroup through $T$, even when no sampled covariate belongs to the subgroup. \hfill$\square$
+\newpage
+\section{How the region changes the rate}
+With $n\ge1$ and $F=[-1,1]^S$, Cauchy--Schwarz gives $\Omega\le\min(1,(n\mu(G))^{-1/2})$. Equality follows by taking a function constant at this bound on $G$ and zero elsewhere. Smoothness can substantially change the answer for small regions.
+
+\begin{corollary}
+Let $\mu$ be uniform on $\{j/M:1\le j\le M\}$, and let $G$ consist of $k\ge1$ consecutive sites. Take all functions bounded by one satisfying $|f(x)-f(y)|\le |x-y|^\beta$, $0<\beta\le1$. Set $b=n^{-1/(2\beta+1)}$ and $\ell=\max(k,\lceil Mb\rceil)$. Then
+\[
+ \sqrt{M/(3n\ell)}\ \le\ \Omega\ \le\ 4\sqrt{M/(n\ell)}.
+\]
+\end{corollary}
+\begin{proof}
+Enclose $G$ in a block of $\ell$ sites. The absolute block mean is at most $\sqrt{M/(n\ell)}$ by the energy constraint. For $\ell=k$ this suffices. Otherwise $Mb>1$ and $\ell/M\le2b$. The two means differ by at most $(2b)^\beta\le 2\sqrt{2}\sqrt{M/(n\ell)}$.
+
+For the reverse inequality put $a=\sqrt{M/(3n\ell)}\le b^\beta$ and $f(x)=(a-\operatorname{dist}(x,G)^\beta)_+$. Distance is 1-Lipschitz and $|u^\beta-v^\beta|\le|u-v|^\beta$ for nonnegative arguments. Thus $f\in F$. At most $k+2Mb\le3\ell$ sites contribute, so $B(f,f)\le n(3\ell/M)a^2=1$. Its regional mean is $a$.
+\end{proof}
+Below the smoothing scale, if the grid resolves it, length is of order $n^{-\beta/(2\beta+1)}$. For larger regions it is of order $(nk/M)^{-1/2}$. Dispersed subgroups still obey Theorem 1, though a block of the same size may no longer enclose them.
+\paragraph{Scope and verification.}
+The modulus approach follows the linear-functional inference tradition [1]. Pointwise heterogeneous effect estimation [2] concerns a different loss. Here the design is known and the subgroup is fixed before sampling. Unknown confounding and adaptive subgroup choice are outside this result. The Lean file proves both bounds of Theorem 1 for the reduced experiment. The trial interpretation and grid corollary are given here.
+\par\small
+\noindent[1] T. B. Armstrong and M. Kolesár. \href{https://arxiv.org/abs/1511.06028}{Optimal inference in a class of regression models}. 2017.\\
+{[2]} E. H. Kennedy, S. Balakrishnan, J. M. Robins and L. Wasserman. \href{https://arxiv.org/abs/2203.00837}{Minimax rates for heterogeneous causal effect estimation}. 2023.
+\par\noindent\footnotesize
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0060.json}{Boundless Research, CS-H-CI-0060} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
