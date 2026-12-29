@@ -1,0 +1,132 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Estimating Sharp Bounds for Principal Effects},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Principal effects under weak overlap}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Estimating Sharp Bounds for Principal Effects}
+\begin{abstract}
+Two observed selection rates can force a positive fraction of units to be selected under both assignments. We show how that fraction controls estimation of the sharp binary principal-effect interval. If the guaranteed fraction is at least $\kappa>0$, the minimax squared endpoint error is of order $\min\{1,1/(n\kappa^2)\}$. The result covers the transition to weak overlap. Without a uniform positive floor the worst-case risk stays bounded away from zero. We also construct a compatible joint law for every effect in the interval, including when overlap is possible but not forced.
+\end{abstract}
+
+\section{What the observed margins tell us}
+A randomized evaluation assigns one of two prompts to each independent task. A response can be unscorable, incorrect or correct. If the prompts change which responses are scorable, subtracting the two observed accuracies compares different task populations. We ask about the tasks that would yield a scorable response under either assignment.
+
+Write $S_j$ for selection under assignment $j$ and $Y_j$ for a binary outcome when selected. The target is
+\[
+ \Delta=\E[Y_1-Y_0\mid S_0=S_1=1].
+\]
+The joint selection event must have positive mass. We assume neither monotonicity of selection nor principal ignorability. Random assignment reveals the two marginal laws, with no restriction on their coupling.
+
+For symmetry, mark a selected control when $Y_0=0$ and a selected treatment when $Y_1=1$. Let $a_+,a_-$ be the control probabilities of selected marked and selected unmarked outcomes. Use $b_+,b_-$ for treatment. Put $s_a=a_++a_-$ and $s_b=b_++b_-$, both in $(0,1]$. Write
+\[
+ g=s_a+s_b-1.
+\]
+The guaranteed overlap is $\max(0,g)$. Our estimation result uses a lower bound on this observable quantity. A lower bound on the true but unobserved overlap is a different restriction.
+
+Principal scores and sensitivity analyses are discussed in [1,3]. Sharp bounds for outcomes truncated by selection are available in broader settings [2]. We use a direct binary construction to study the dependence of endpoint risk on $g$.
+\newpage
+\section{Sharpness, including the boundary}
+For $x\ge0$ define
+\[
+ C_g(x)=
+ \begin{cases}
+ \min(1,x/g), & g>0,\\
+ \ind\{x>0\}, & g\le0 .
+ \end{cases}
+\]
+\begin{theorem}
+Over all joint laws with the observed margins and positive overlap, the identified set is the nonempty closed interval $[L,U]$ with
+\[
+ L=1-C_g(a_-)-C_g(b_-),\qquad
+ U=C_g(a_+)+C_g(b_+)-1 .
+\]
+\end{theorem}
+\begin{proof}
+Let $m$ be the overlap mass and let $x,y$ be the control and treatment marked masses inside it. In this coding $\Delta=(x+y)/m-1$. The restrictions are
+\[
+ 0<m\le\min(s_a,s_b),\quad m\ge g,\quad
+ m-\min(m,a_-)\le x\le\min(m,a_+),
+\]
+with the corresponding bounds for $y$ using $b$. They imply the displayed outer bounds by division. Conversely, for any such $m,x,y$, put $z=\min(x,y)$. The table below has the required margins. Its rows and columns indicate marked, unmarked and unselected outcomes.
+\[
+\begin{array}{c|ccc}
+ & + & - & \varnothing\\ \hline
+ + & z & x-z & a_+-x\\
+ - & y-z & m-x-y+z & a_--m+x\\
+ \varnothing & b_+-y & b_--m+y & m-g
+\end{array}
+\]
+All entries are nonnegative. Both mass intervals are nonempty because $m\le s_a,s_b$. For example one may always take $m=\min(s_a,s_b)$.
+
+For the full range choose $m=g$ if $g>0$. Otherwise take $m$ to be the minimum of $s_a,s_b$ and all strictly positive marked and unmarked masses. In either case $\min(m,u)=m C_g(u)$ for each of the four masses $u$. The two feasible intervals for $x$ and $y$ vary independently, so their sum fills $[m(1+L),m(1+U)]$. The table attains each value, even at the endpoints.
+\end{proof}
+
+For example, if $g=0$ and all four masses are positive, the interval is $[-1,1]$. A structural zero can narrow it. The boundary formula retains that information.
+\newpage
+\section{Endpoint estimation}
+Each of $n\ge1$ independent units receives treatment with probability $1/2$. Let $R_n(\kappa)$ be the infimum over estimators of the worst mean squared error over either endpoint and all valid margins with $g\ge\kappa$. The estimator receives the floor $\kappa$. Put $\rho=\min(1,1/(n\kappa^2))$ for $\kappa>0$.
+\begin{theorem}
+For $0<\kappa\le1$,
+\[
+ \rho/8192\le R_n(\kappa)\le64\rho .
+\]
+On the class $g\ge0$, $R_n(0)\ge1/8192$ for every sample size.
+\end{theorem}
+
+\paragraph{Upper bound.}
+For a cell of mass $x$, use the average $\widehat x$ of twice the indicator of observing that arm and cell. For $g$ use the average $\widehat g$ of $+1$ on selection and $-1$ otherwise. Both averages are unbiased, with mean squared error at most $4/n$. Set $D=\max(\kappa,\widehat g)$. Projection gives $|D-g|\le|\widehat g-g|$.
+
+For nonnegative $x,y$ and $d,e\ge\kappa$, the clipped ratios satisfy
+\[
+ \kappa\,|C_d(x)-C_e(y)|\le |x-y|+|d-e|.
+\]
+To see this, suppose the first ratio is larger. Then $C_e(y)=y/e$ and $d C_d(x)\le x$. Multiply the difference by $e$, use $C_d(x)\le1$, and interchange the two ratios for the reverse order.
+
+Consequently $C_D(\widehat x)$ has squared risk at most $16/(n\kappa^2)$. Each endpoint combines two ratios, so its risk is at most $64/(n\kappa^2)$. When $n\kappa^2\le1$, the constant zero estimate has risk at most one.
+
+\paragraph{Why small overlap matters.}
+Even a moderate change in precision for the estimated selection rates can matter when their sum is close to one. If $g$ and $b_+$ are both small, changing $g$ by a constant fraction can change $b_+/g$ by a constant. The construction on the next page realizes this change while keeping the two data laws close.
+\newpage
+\section{A matching lower bound}
+Write $t=\sqrt{\rho}/8$. We construct two laws $P,Q$ for a single randomized observation. Their upper endpoints differ by at least $t/4$, while $n\chi^2(Q\Vert P)\le1/16$.
+
+\paragraph{Small guaranteed overlap.}
+When $\kappa\le1/2$, use the following arm margins, in the order (marked, unmarked):
+\[
+ a=(0,1/2),\quad a'=(0,1/2+\kappa t),\quad
+ b=(\kappa/2,1/2+\kappa/2).
+\]
+Only the control arm changes. The overlap floors are $\kappa$ and $\kappa(1+t)$. The upper endpoint decreases by $1/2-1/(2+2t)\ge t/4$. In the two affected cells the likelihood ratios are $1\pm2\kappa t$, giving $\chi^2=2\kappa^2t^2$.
+
+\paragraph{Large guaranteed overlap.}
+For $\kappa>1/2$ take $a=(1/2,1/2)$, $a'=((1+t)/2,(1-t)/2)$ and $b=(0,1)$. Both arms always select. The upper endpoint changes by $t/2$ and $\chi^2=t^2/2$. In both cases the asserted divergence bound follows from $n\kappa^2t^2\le1/64$.
+
+\paragraph{Testing argument.}
+For the $n$-sample laws the likelihood ratio has second moment at most $(1+1/(16n))^n\le5/4$ under the first law. Cauchy--Schwarz bounds their total variation distance by $1/4$. On their common mass, the sum of the two squared losses is at least half the squared endpoint separation. The larger risk is therefore at least $3(t/4)^2/16\ge\rho/8192$. Setting $\kappa=1/n$ proves the no-floor claim. This is a uniform obstruction. At any fixed positive gap, the upper bound decreases with $n$.
+
+\noindent\textbf{Verification.} Lean checks the joint tables, both risk bounds and the no-floor result for the binary randomized experiment. The proof uses a direct second-moment inequality for common mass.
+\par\small
+\noindent[1] P. Ding and J. Lu. \href{https://arxiv.org/abs/1602.01196}{Principal stratification analysis using principal scores}. 2017.\\
+{[2]} A. Chen, X. Cui and G. Yang. \href{https://arxiv.org/abs/2403.13398}{A unified framework for bounding causal effects on the always-survivor and other populations}. 2024.\\
+{[3]} X. Chen, M. O. Harhay and F. Li. \href{https://arxiv.org/abs/2606.01669}{Beyond principal ignorability: Sharp sensitivity bounds for principal stratification}. 2026.
+\par\noindent\footnotesize
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0030.json}{Boundless Research, CS-H-CI-0030} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
