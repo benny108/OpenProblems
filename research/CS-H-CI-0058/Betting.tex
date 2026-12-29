@@ -1,0 +1,107 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Anytime-Valid Doubly Robust Betting},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Doubly robust betting}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Anytime-Valid Doubly Robust Betting}
+\begin{abstract}
+We construct an e-process for a one-sided conditional mean hypothesis on a finite record space. Either a regression or its representing weight may be correct, with the choice changing from round to round. When both are approximate, a predictable bound on their product bias suffices. For bounded scores we prove validity at bounded stopping times, uniform control of false alarms and an exponential bound on the probability of missing a separated alternative.
+\end{abstract}
+
+\section{A score with predictable bias control}
+Given the observed history $h$, let $P_h$ be the conditional law of the next record on a finite set $S$. Write $\E_h$ for expectation under $P_h$. A record contains a response $Y$ and a cell $z\in Z$, such as a context and action. For fixed record-dependent weights $W_j$, set
+\[
+ L(f)=\sum_{j\in Z} W_j f_j,\qquad t_h=\E_h L(m_h).
+\]
+Here $Z$ is finite. The regression $m_h$ and representing weight $r_h$ satisfy, for every function $f$ on $Z$,
+\[
+ \E_h[f(z)(Y-m_h(z))]=0,\qquad
+ \E_h L(f)=\E_h[r_h(z)f(z)].
+\]
+We use the linear functional formulation of [1]. Before observing the next record, choose fits $g_h,a_h$ and a budget $b_h\ge0$. Suppressing history subscripts on functions, compute
+\[
+ D=L(g)+a(z)(Y-g(z)).
+\]
+\begin{lemma}
+The conditional bias is $R_h=\E_h[(r(z)-a(z))(g(z)-m(z))]$.
+\end{lemma}
+\begin{proof}
+Subtract $t_h$ from $\E_h D$. The direct term gives $\E_h[r(z)(g(z)-m(z))]$ by representation. In the residual term, replacing $Y$ by $m(z)$ preserves the mean by the first identity with $f=a$. Combining the terms gives $R_h$.
+\end{proof}
+At each history assume $g=m$, $a=r$, or a certified bound $|R_h|\le b_h$. Either exact fit permits $b_h=0$. No data from the next record enter the choice of fits or budget.
+
+\newpage
+\section{A test that allows continuous monitoring}
+Fix a threshold $\theta$, a scale $M>0$ and $0<\gamma\le1$. Require $|D-\theta-b_h|\le M$ for every history and record. With $hi$ denoting history $h$ extended by record $i$, define
+\[
+ X_h(i)=\frac{D(i)-\theta-b_h}{M},\qquad
+ K(\varnothing)=1,\qquad K(hi)=K(h)\left(1+\frac{\gamma X_h(i)}4\right).
+\]
+The statistic uses the fitted functions and supplied budget. The true functions enter only the assumptions. The lemma gives the two inequalities
+\[
+ t_h-\theta-2b_h\le M\E_h X_h\le t_h-\theta.
+\]
+Let $K_n$ denote capital after $n$ observations and $T_A$ the first time $K_n\ge A$, including time zero. Take $T_A=\infty$ if the set is empty.
+
+\begin{theorem}
+If $t_h\le\theta$ at every history, $K_n$ is a positive supermartingale. For every stopping time $\tau\le n$ in the record filtration and every $A\ge1$,
+\[
+ \E K_\tau\le1,\qquad \Pr(T_A\le n)\le 1/A.
+\]
+If instead $t_h\ge\theta+2b_h+\gamma M$ at every history, then
+\[
+ \Pr(T_A>n)\le A(1-\gamma^2/8)^n .
+\]
+\end{theorem}
+\begin{proof}
+Every multiplier is at least $3/4$. Under the null its conditional mean is at most one. At a terminal node the stopped payoff equals current capital. At an earlier node we either stop or average the child payoffs, which by backward induction are bounded in expectation by current capital. Taking $\tau=T_A\wedge n$ proves the crossing inequality by positivity.
+
+For power write $y=\gamma X_h/4$. Since $|y|\le1/4$,
+\[
+ (1+y)^{-1}=1-y+\frac{y^2}{1+y}
+ \le 1-y+2y^2\le1-y+\gamma^2/8 .
+\]
+Under the alternative $\E_h y\ge\gamma^2/4$. Thus the conditional mean of the reciprocal multiplier is at most $1-\gamma^2/8$. Iteration gives $\E[1/K_n]\le(1-\gamma^2/8)^n$. On $T_A>n$ we have $K_n<A$, so the bound follows by Markov's inequality.
+\end{proof}
+
+\newpage
+\section{Application to adaptive prompt evaluation}
+Suppose an evaluator observes a task type $C$ and randomizes over prompts $J$ with logged probabilities $q_h(j\mid C)\ge\eta>0$. A binary response indicates success. Fix a target prompt policy $\pi$ and set
+\[
+ z=(C,J),\quad L(f)=\sum_j\pi(j\mid C)f(C,j),\quad
+ r_h(C,J)=\frac{\pi(J\mid C)}{q_h(J\mid C)}.
+\]
+Averaging over $J$ conditional on $C$ proves representation. The target is the conditional mean reward of the target policy under the current task mix, assuming the response law given task and prompt is preserved under the policy change.
+
+With $g\in[0,1]$, $a=r_h$, $b_h=0$ and $\theta\in[0,1]$, one can take $M=1+1/\eta$. The regression may be updated after every observation. Conversely, if the regression is exact, any predictable weight bounded in magnitude by $1/\eta$ gives the same validity. If neither fit is exact, uniform error certificates $u_h,v_h$ for the two fits permit $b_h=u_hv_h$ by the lemma. The scale must then also accommodate the budget.
+
+\paragraph{Interpretation.}
+For a five percent test, stop when capital reaches 20. The crossing events increase with the horizon, so continuity from below gives the same false alarm bound over unlimited monitoring. The Lean proof establishes the finite-horizon inequalities for every $n$ by recursion on histories. It does not formalize an infinite path space.
+
+\paragraph{Scope and prior work.}
+Waudby-Smith et al. [2] already give anytime-valid doubly robust off-policy inference and allow unbounded importance weights. Here we verify a bounded-score construction with a product bias budget and an explicit power bound. The null constrains each conditional target. A bound only on their time average would not justify the one-step argument.
+
+\small
+\paragraph{References}
+[1] V. Chernozhukov, W. Newey and R. Singh. \href{https://arxiv.org/abs/1802.08667}{De-biased machine learning of global and local parameters using regularized Riesz representers}.\\
+{}[2] I. Waudby-Smith, L. Wu, A. Ramdas, N. Karampatziakis and P. Mineiro. \href{https://arxiv.org/abs/2210.10768}{Anytime-valid off-policy inference for contextual bandits}.\\
+{}[3] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0058.json}{Boundless Research, CS-H-CI-0058} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
