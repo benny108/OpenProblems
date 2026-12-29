@@ -36,9 +36,13 @@ Other files certify components rather than a full asymptotic result.
 * [Split.lean](Split.lean) constructs a deterministic partition for ordered caps and targets up to one half. [Update.lean](Update.lean) checks randomized level updates given independent finite score laws. [Detector.lean](Detector.lean) checks product tests given moment bounds.
 * [Boundary.lean](Boundary.lean) bounds prediction error when the other signs in a block predict its direction. It covers deterministic caps and fair ties. For a concrete test take 512 independent blocks. Each has one comparison with cap 63/64 and target one, and 64 peers at cap and target 1/2. Reject if the first sign agrees with the peer majority in every block. Size is at most (127/128)⁵¹². The miss bound is 512 times the probability that a Binomial(64,3/4) variable falls below 32, counting half the mass at 32. Their sum is below 0.023. [check_boundary.py](check_boundary.py) uses rational arithmetic for this example and small finite checks. The checks do not establish limiting claims.
 
+## Further results
+
+[Power, calibration and cancellation](Power.md) gives the latest results on retaining pair identities, testing with opposite directions in a block, and the cost of calibrating at just two distributions. It includes a guide to the additional Lean modules and optional algebra checks.
+
 ## Reproduce
 
-With Lean 4.36.0 on PATH, run the following in this directory. Only Lean Init and the Python standard library are needed.
+With Lean 4.36.0 on PATH, run the following in this directory. These two commands need only Lean Init and the Python standard library. The optional symbolic checks in [Power.md](Power.md) also use SymPy.
 
 ```sh
 sh check.sh
