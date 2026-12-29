@@ -1,0 +1,107 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Bias Thresholds for Orthogonal Causal Scores},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Contamination of orthogonal scores}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Bias Thresholds for Orthogonal Causal Scores}
+\begin{abstract}
+A small fraction of corrupted records can shift a causal score by more than its sampling error. We characterize this crossing exactly for a fixed doubly robust score on a finite record space. The two directions depend separately on the clean bias and the extremes of the score. We also give a fixed-sample confidence interval that allows a known bound on the nuisance error. The analysis conditions on fits trained independently of the evaluation sample.
+\end{abstract}
+
+\section{Targets and orthogonal scores}
+Let $S$ be a finite set of possible records, including those a contaminating distribution may introduce. Write $P$ for the clean law, $Y$ for a real response and $z$ for the observed covariate and action cell in a finite set $Z$. Given weights $W_j$ on records, define
+\[
+ L(f)=\sum_{j\in Z}W_j f_j,\qquad
+ \theta=\E_P L(m),\qquad m_j=\E_P[Y\mid z=j].
+\]
+Allow arbitrary versions on empty cells. Assume a representing weight $h$ exists with $\E_P L(f)=\E_P[h_z f_z]$ for every table $f$. For fixed fitted tables $g,a$, take the regression correction of [1],
+\[
+ D=L(g)+a_z(Y-g_z),\qquad \mu=\E_P D.
+\]
+Subtracting the target and conditioning on $z$ gives
+\[
+ r=\mu-\theta=\E_P[(h_z-a_z)(g_z-m_z)].
+\]
+Thus either correct fit removes clean bias. Along $(g,a)=(m+tv,h+tw)$ the bias equals $-t^2\E_P[w_zv_z]$, establishing first-order orthogonality.
+
+\paragraph{Causal examples.}
+Under consistency, conditional exchangeability and overlap, write $z=(X,A)$ and $L(f)=\sum_j c_j(X)f(X,j)$ with $j$ indexing actions. Then $h(X,A)=c_A(X)/P(A\mid X)$. For binary treatment the choice $(c_0,c_1)=(-1,1)$ gives the average effect. Selecting the action of a fixed rule gives its policy value. Multiplying the contrast by $\ind\{X=x\}/P(X=x)$ gives the conditional effect at a stratum of known positive mass. Alternatively sample within that stratum. The weights used to compute $D$ must be available at evaluation.
+\newpage
+\section{When bias first exceeds sampling error}
+Observe $n\ge1$ independent draws from $M=(1-\epsilon)P+\epsilon Q$, with $Q$ arbitrary on $S$ and $0\le\epsilon\le1$. Let $\bar D$ denote the sample mean. Put $\ell=\min_S D$, $u=\max_S D$ and $s=\sqrt{\operatorname{Var}_P(D)/n}$. Following CTR-2 [4], breakdown means that some contamination law makes the absolute bias exceed one clean standard error. This definition measures a finite bias threshold even for bounded scores.
+
+\begin{theorem}
+Breakdown occurs exactly when at least one of the following strict inequalities holds,
+\[
+ \epsilon(u-\mu)>s-r,\qquad
+ \epsilon(\mu-\ell)>s+r .
+\]
+\end{theorem}
+\begin{proof}
+Independence gives the clean mean squared deviation $\E_{P^n}(\bar D-\mu)^2=s^2$. Under contamination the bias is
+\[
+ \E_{M^n}\bar D-\theta=r+\epsilon(\E_Q D-\mu).
+\]
+The mean under $Q$ ranges between $\ell$ and $u$. Point masses at minimizing and maximizing records attain the two endpoints, which gives the equivalence.
+\end{proof}
+
+If $|r|>s$, the criterion already holds at zero. Otherwise define
+\[
+ \epsilon_*=\min\left\{\frac{s-r}{u-\mu},\frac{s+r}{\mu-\ell}\right\},
+\]
+taking a ratio with zero denominator as $+\infty$. The crossing set is $(\epsilon_*,1]$ if $\epsilon_*<1$ and empty otherwise. At equality the bias only reaches the threshold. With either correct fit, the infimum reduces to $s/\max(u-\mu,\mu-\ell)$ whenever a crossing exists. These quantities describe population sensitivity. They need not be observable from a contaminated sample alone.
+
+\paragraph{Example.}
+Suppose assignment is fair, the two binary outcome means are both $1/2$, and both fits are correct for the average effect. The score is $2(2A-1)(Y-1/2)$ and has equal mass at $-1$ and $1$. At $n=400$ the clean standard error is $0.05$. A contaminant concentrated on a record of score one produces bias $0.05$ at five percent contamination. Every larger fraction permits bias strictly above one standard error.
+\newpage
+\section{A confidence interval under contamination}
+Assume $\epsilon<1$ and a supplied bound $|r|\le b$. One can take $b=0$ if either fit is correct. More generally, Cauchy--Schwarz permits the product of valid upper bounds on the two clean root mean squared nuisance errors. For $0<\alpha<1$ define
+\[
+ H=\frac{u-\ell}{\sqrt{n\alpha}} .
+\]
+\begin{theorem}
+Uniformly over contaminating laws, the following interval contains $\theta$ with probability at least $1-\alpha$,
+\[
+ \left[\frac{\bar D-H-\epsilon u}{1-\epsilon}-b,\
+       \frac{\bar D+H-\epsilon\ell}{1-\epsilon}+b\right].
+\]
+\end{theorem}
+\begin{proof}
+Write $\nu=\E_M D$. Each score lies in $[\ell,u]$, so the variance of the sample mean is at most $(u-\ell)^2/n$. Chebyshev's inequality gives $|\bar D-\nu|\le H$ with probability at least $1-\alpha$. For a constant score the event holds surely. On this event, solve
+\[
+ \nu=(1-\epsilon)\mu+\epsilon\E_Q D,\qquad
+ \ell\le\E_Q D\le u
+\]
+for $\mu$ and expand both ends by $b$. This includes $\theta$.
+\end{proof}
+
+The formula also accepts an upper bound $\epsilon$ on the actual fraction $\eta$. For $\epsilon>0$ absorb the difference into a contaminating distribution $(1-\eta/\epsilon)P+(\eta/\epsilon)Q$. At $\epsilon=0$ the law is clean. The endpoints require the full possible score range, including records missing from the sample.
+
+\paragraph{Scope.}
+Wang and Ramdas [2] study sequential mean inference, and Lee et al. [3] study robust causal inference under contamination. Our result is fixed-time and conditional on frozen nuisance fits. Replacing records in the training data can change the score itself. The threshold above does not describe that separate mechanism.
+
+\small
+\paragraph{References}
+[1] V. Chernozhukov, W. Newey and R. Singh. \href{https://arxiv.org/abs/1802.08667}{De-biased machine learning of global and local parameters using regularized Riesz representers}.\\
+{}[2] H. Wang and A. Ramdas. \href{https://proceedings.mlr.press/v206/wang23p.html}{Huber-robust confidence sequences}.\\
+{}[3] B. Lee et al. \href{https://arxiv.org/abs/2507.17439}{Penalized empirical likelihood for doubly robust causal inference under contamination in high dimensions}.\\
+{}[4] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0045.json}{Boundless Research, CS-H-CI-0045} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
