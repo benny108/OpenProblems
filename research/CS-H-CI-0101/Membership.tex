@@ -1,0 +1,166 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Testing Membership and Width under Partial Identification},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Membership and width under partial identification}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Testing Membership and Width\\[3pt] under Partial Identification}
+\begin{abstract}
+An audit may identify an interval of plausible causal effects. Can more observations establish that the true effect lies in a smaller set? For any nonempty proper subset of a sharp interval, membership cannot be tested uniformly with false-positive and false-negative probabilities summing to less than one, even with adaptive queries. The width of the interval can nevertheless be testable. For finite query and response menus, we give an exact certificate of insufficient sample size for any binary target. A certificate consists of a finite prior and a positive value of a backward recursion, even when the latent world space is infinite. In a model of ambiguity in language-model evaluation, the same data that fail to identify a hidden attribution yield a sharp sample requirement for detecting positive width.
+\end{abstract}
+\noindent\textbf{Keywords}\quad partial identification, adaptive testing, causal attribution, minimax risk
+
+\section{Two questions about one interval}
+Suppose an evaluator marks some answers to causal questions as ambiguous. The audit can count these answers, but the data may leave open how many arose from a given hidden mechanism. More evaluations could establish that ambiguity is widespread while leaving its cause unresolved. This distinction matters when moving from observable answer accuracy to claims about causal reasoning. Benchmarks such as CLadder \cite{jin} motivate the application. Our example specifies a statistical model and uses no benchmark data.
+
+The question in TST-3 \cite{op} asks for a lower bound on the sample size for testing membership in a strict subset of the identified set. Its title refers to testing the width of that set. We give separate answers. Membership can vary across worlds with exactly the same observations. Width is a property of the observable law once the model is specified.
+
+Manski \cite{manski} relates identification to statistical decisions. Romano and Shaikh \cite{romano} study inference for the identified set. Bertanha and Moreira \cite{bertanha} analyze settings in which inference has trivial power. We use the elementary equal-law argument for membership. For other labels we combine finite-dimensional separation with a query recursion to characterize both error constraints at each budget.
+
+\newpage
+\section{Membership and adaptive observations}
+Let $W$ be a set of worlds, $\theta:W\to\R$ the parameter, and $P_w$ the observable law. For a law $P$ in the image, its sharp identified set is
+\[
+ I(P)=\{\theta(v):v\in W,\ P_v=P\}.
+\]
+A prescribed set $S(P)$ defines the label $L(w)=\ind\{\theta(w)\in S(P_w)\}$. A positive decision asserts membership. Fix error bounds $\alpha,\beta\in[0,1]$ on false positives and false negatives, respectively. All bounds are uniform over worlds of the corresponding label.
+
+\begin{theorem}\label{th:oracle}
+An oracle assigning a positive-decision probability to each observable law can meet both bounds if and only if $\alpha+\beta\ge1$ or $L$ is constant on every class of equal laws. In particular, if for one law $P$ we have
+\[
+ \varnothing\ne S(P)\subsetneq I(P)=[\ell,u],
+\]
+then the optimal sample requirement is infinite for $\alpha+\beta<1$ and zero otherwise.
+\end{theorem}
+\begin{proof}
+Two worlds with the same law and opposite labels impose $1-\beta\le r(P)\le\alpha$ on the common probability of a positive decision. Sharpness supplies these worlds by taking a value inside and a value outside $S(P)$. When $\alpha+\beta\ge1$, an independent coin of bias $\alpha$ suffices. If each class has one label, the oracle can assign it directly. This last assignment is set-theoretic. It need not be attainable from finitely many observations.
+\end{proof}
+
+\paragraph{Adaptive queries.}
+Consider finite nonempty sets of queries $Q$ and responses $Y$. A world specifies probabilities $p_w(y\mid h,q)$ for the next response at history $h$ under query $q$. Define the likelihood of each transcript recursively by
+\[
+ P_w(\varnothing)=1,\qquad P_w(h,q,y)=P_w(h)\,p_w(y\mid h,q).
+\]
+We identify laws by these numbers over all finite transcripts. Conditional probabilities at unreachable histories can differ without changing a law.
+
+A deterministic audit with budget $n$ chooses queries along a depth-$n$ tree and labels its leaves. Each leaf has the likelihood of its path. Thus equal laws give identical decision probabilities even when the next query depends on all previous responses. Drawing a tree at random preserves equality. Random bits can be drawn in advance, and a decision made early can be repeated on all descendants. The bound in Theorem~\ref{th:oracle} therefore applies to every finite adaptive audit.
+
+\newpage
+\section{An exact certificate of insufficient budget}
+Let $L:W\to\{0,1\}$ now be any binary label, including a threshold on interval width. For hypotheses separated by a gap in width, retain only the two tested ranges of worlds. This keeps entire classes of equal laws together. Define excess loss at decision $d$ by
+\[
+ c_w(d)=\ind\{d\ne L(w)\}-
+ \begin{cases}\alpha,&L(w)=0,\\ \beta,&L(w)=1.\end{cases}
+\]
+For a deterministic tree $t$, let $A_w(t)$ be its expected excess loss. A distribution $\pi$ on trees is feasible precisely when $\sum_t\pi_t A_w(t)\le0$ for every $w$.
+
+Take a finite list of worlds $w_i$ and nonnegative weights $a_i$. For $m$ remaining queries, define
+\begin{align}
+ B_0(h,a)&=\min_{d\in\{0,1\}}\sum_i a_i c_{w_i}(d),\label{eq:zero}\\
+ B_{m+1}(h,a)&=\min_{q\in Q}\sum_{y\in Y}
+ B_m\!\left((h,q,y),\big(a_i p_{w_i}(y\mid h,q)\big)_i\right).\label{eq:recur}
+\end{align}
+
+\begin{theorem}\label{th:finite}
+No randomized audit meets both error bounds with budget $n$ if and only if some finite list and weights summing to one satisfy $B_n(\varnothing,a)>0$.
+\end{theorem}
+
+\begin{proof}
+For a fixed first query, the weighted cost splits into a sum over responses. Each continuation can be chosen independently, and finite menus ensure attainment at every step. Induction gives $B_n(\varnothing,a)=\min_t\sum_i a_i A_{w_i}(t)$. Branches of zero probability have zero contribution. A strictly positive value rules out every mixture of trees.
+
+For the converse write $T$ for the finite set of trees and $C$ for the convex hull of the vectors $A_w$ in $\R^T$. A point of $C$ strictly positive in every coordinate gives the required finite prior. Suppose none exists. The open convex set
+\[
+ D=\{x:\text{some }z\in C\text{ satisfies }x_t<z_t\text{ for every }t\}
+\]
+excludes zero. If there are no worlds, feasibility is immediate. Otherwise separation gives a nonzero linear functional $f$ with $f(x)<0$ on $D$. Closure of $D$ under decreasing any single coordinate implies $f(e_t)\ge0$. Since $A_w-\varepsilon\mathbf 1\in D$ for every $\varepsilon>0$, we have $f(A_w)\le0$. Normalizing the coefficients $f(e_t)$ to sum to one gives a feasible mixture, as required.
+\end{proof}
+
+\paragraph{Reading the certificate.}
+The prior can depend on the budget. A single positive value at depth $n$ also excludes every smaller budget, since a shorter audit can ignore extra observations. A zero value for one prior is inconclusive. Feasibility requires nonpositive values for \emph{all} finite priors. The query minimization in \eqref{eq:recur} takes place separately at each history, so a lower bound established in this way covers adaptive selection.
+
+\newpage
+\section{A width test for ambiguous causal answers}
+Consider a population of answers. A fraction $w$ is ambiguous, and a fraction $t$ of the entire population is both ambiguous and attributable to a specified mechanism. The model permits every $0\le t\le w$. A query $q$ examines a fresh answer and reports a binary flag with probability $w r_q$, where $0\le r_q\le1$ is known. Assume at least one query has $r_q=1$. A flag reveals ambiguity but carries no further information about attribution.
+
+A single perfectly sensitive query identifies $w$ from its response law. All transcript likelihoods depend only on $w$. Consequently $I=[0,w]$ for the hidden attribution $t$. For $w>0$, testing $t\le w/2$ encounters the obstruction of Theorem~\ref{th:oracle}. What happens if we ask whether the interval itself has positive width?
+
+\begin{theorem}\label{th:width}
+Restrict the worlds to $w=0$ or $\delta\le w\le1$ for $0<\delta\le1$. A positive decision asserts positive width. A budget of $n$ permits the two error guarantees exactly when
+\[
+ \boxed{\ (1-\alpha)(1-\delta)^n\le\beta\ } .
+\]
+The convention $0^0=1$ includes the zero-query case.
+\end{theorem}
+
+\begin{proof}
+For a fixed tree, under $w=0$ every answer is zero. At $w=\delta$ the probability of following that same path is
+\[
+ \prod_{j=1}^n(1-\delta r_{q_j})\ge(1-\delta)^n,
+\]
+where the $q_j$ are the queries along the all-zero path. Trees deciding zero on this path have total mixing weight at least $1-\alpha$. Their contribution alone gives the lower bound on missed detections.
+
+Conversely use a query with sensitivity one in every round. Decide positive if any flag appears. If none appears, decide positive with probability $\alpha$. The false-positive probability equals $\alpha$, and the miss probability is $(1-\alpha)(1-w)^n$, largest at $w=\delta$.
+\end{proof}
+
+\paragraph{Example.}
+With $\alpha=0.05$, $\beta=0.20$ and $\delta=0.10$, fourteen samples leave a worst-case miss probability of at least $0.2173$, while fifteen suffice with approximately $0.1956$. These design values illustrate the width criterion. No sample size at these error levels can decide which half of a positive-width interval contains the hidden attribution.
+
+For $0<\delta<1$ and $0<\beta<1-\alpha$, the exact minimum is
+\[
+ n_{\min}=\left\lceil\frac{\log((1-\alpha)/\beta)}{-\log(1-\delta)}\right\rceil .
+\]
+If the alternative allows arbitrarily small positive widths, taking $\delta$ down to zero in the lower bound yields $\beta\ge1-\alpha$ at every fixed $n$. Separation from zero therefore matters even though width is identified by the law.
+
+\newpage
+\section{Verification and interpretation}
+The Lean 4.36.0 development represents a depth-zero tree by a Boolean decision. Each additional level consists of a query and a continuation for each answer. The world space may be infinite. Separation takes place in the finite-dimensional space indexed by deterministic trees. This is why the certificate uses only finitely many worlds even when parameters vary continuously.
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Lean declaration in \texttt{Proof} & Verified statement\\
+\midrule
+\texttt{oracle} & Arbitrary-law decision criterion\\
+\texttt{pairSum}, \texttt{strict} & Equal path likelihoods and the strict-subset bound\\
+\texttt{alternative} & Finite-prior separation for a finite decision set\\
+\texttt{recursion}, \texttt{certificate} & Exact weighted cost and budget obstruction\\
+\texttt{Width.interval} & Sharp attribution interval in the flag model\\
+\texttt{Width.exactWidth} & Matching lower bound and achievable width test\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The formal proof multiplies the loss at a node by its path likelihood. This avoids division by a probability that could vanish. The main declaration \texttt{BR.solution} combines the oracle criterion, finite-prior characterization and strict-subset impossibility. The flag model is a separate formal application. The decimal example in Section 4 follows by substitution.
+
+\paragraph{Scope.}
+Controlled sensing provides a broader setting for adaptive hypothesis tests \cite{sensing}. The finite-prior criterion here concerns exact feasibility at a given budget. The number of deterministic trees can grow rapidly, and the criterion gives no general efficient search for the prior. In a practical language-model audit, genuinely new supervision that distinguishes mechanisms changes the observable law. The identified set then has to be recomputed. A conservative interval containing unattainable points also need not have the sharp-set property used by Theorem~\ref{th:oracle}.
+
+\paragraph{Acknowledgments.}
+We acknowledge the problem catalogue maintained by Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivations, Lean formalization, checks and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\setlength{\itemsep}{3pt}
+\bibitem{jin} Z. Jin et al. \href{https://arxiv.org/abs/2312.04350}{CLadder: Assessing causal reasoning in language models}. arXiv:2312.04350, 2023.
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0101.json}{Testing the width of a partially identified set}. TST-3, CS-H-CI-0101.
+\bibitem{manski} C. F. Manski. \href{https://arxiv.org/abs/2204.11318}{Identification and statistical decision theory}. arXiv:2204.11318, revised 2024.
+\bibitem{romano} J. P. Romano and A. M. Shaikh. \href{https://home.uchicago.edu/~amshaikh/webfiles/idset.pdf}{Inference for the identified set in partially identified econometric models}. \emph{Econometrica} 78(1), 169--211, 2010.
+\bibitem{bertanha} M. Bertanha and M. J. Moreira. \href{https://arxiv.org/abs/1612.02024}{Impossible inference in econometrics: Theory and applications}. arXiv:1612.02024, revised 2020.
+\bibitem{sensing} S. Nitinawarat, G. Atia and V. V. Veeravalli. \href{https://arxiv.org/abs/1205.0858}{Controlled sensing for multihypothesis testing}. arXiv:1205.0858, revised 2013.
+\end{thebibliography}}
+\end{document}
