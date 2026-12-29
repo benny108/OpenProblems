@@ -213,13 +213,21 @@ Equality holds at $s=\tau$. The last expression is at most $\varepsilon$ exactly
 \paragraph{A planning example.}
 Take $1-\alpha=0.9$, $\tau=1/4$, $\lambda=1/8$ and $\varepsilon=1/4$. Then $\delta=9/116$. The audit condition asks for $5{,}824$ verified pairs. With no audits, the routine condition asks for $3{,}354{,}428$ triples at $\rho=0$ and $9{,}716{,}740$ at $\rho=0.001$. It gives no finite count once $\rho\ge9/3712$. Failure of this sufficient condition alone does not imply impossibility.
 
-\paragraph{A necessary condition at 90\% confidence.}
-Clip any successful odds bound to $[1,g(\tau)]$ and apply $g^{-1}$. Since $g'\ge2$, this gives alignment width at most $\varepsilon/2$ on the same event. Theorem 3 therefore requires $R\le128\varepsilon$. In particular, if $\tau>128\varepsilon$ and $m<(128\varepsilon)^{-2}$, then
+\paragraph{Necessary counts at 90\% confidence.}
+Suppose any statistic $G$ satisfies $\Pr(g(t)\le G\le g(t)+\varepsilon)\ge0.9$ for every model. Set $C=128\varepsilon/(2+\varepsilon)$. If $\tau>C$ and $m<C^{-2}$, then necessarily
 \[
- 128\varepsilon\lambda^2>\tau\rho,\qquad
- n\ge\left(\frac{\lambda+\tau}{128\varepsilon\lambda^2-\tau\rho}\right)^2 .
+ \tau\rho<C\lambda^2,\qquad
+ n\ge\max\left\{\frac{1}{C^2\lambda^2},
+ \left(\frac{\tau}{C\lambda^2-\tau\rho}\right)^2\right\}.
 \]
-This converse concerns small tolerances and does not certify the numerical counts above as necessary.
+Indeed, on success put $y=G-g(t)\in[0,\varepsilon]$. The inverse transform $(G-1)/(G+1)$, defined as zero at $G=-1$, exceeds $t$ by
+\[
+ \frac{2y}{(g(t)+1)(g(t)+1+y)}\le\frac{y}{2+y}\le\frac{\varepsilon}{2+\varepsilon}.
+\]
+Apply the two lower bounds in the proof of Theorem 3 separately. Since $\tau$ and $m^{-1/2}$ both exceed $C$, this forces $1/(\lambda\sqrt n)\le C$ and $\tau(\rho+1/\sqrt n)\le C\lambda^2$. Rearranging proves the claim, including when $m=0$.
+
+\paragraph{When routine data cannot suffice.}
+Take $\tau=1/4$, $\lambda=1/8$, $\rho=0.004$ and $\varepsilon=0.001$. Then $C=128/2001$ and $\tau\rho>C\lambda^2$. Regardless of $n$, at least $\lceil(2001/128)^2\rceil=245$ audited pairs are necessary. This lower bound does not establish that 245 pairs suffice.
 
 \newpage
 \section{Matching lower bounds}
@@ -270,7 +278,7 @@ Indeed model 1 requires $H\ge t_1$ with probability at least $0.9$, and the audi
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. The odds-scale converse follows on paper from Theorem 3. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the example requiring at least 245 audited pairs. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
