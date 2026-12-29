@@ -1,0 +1,102 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Two-Phase Estimation with a Treatment Proxy},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Two-phase estimation with a treatment proxy}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Two-Phase Estimation with a Treatment Proxy}
+\begin{abstract}
+A randomized experiment records binary outcomes and a noisy treatment label for everyone. The true label is retrieved at rates that depend on the outcome. We derive finite-sample minimax bounds for the average treatment effect in terms of the validation probabilities and a bound on the proxy error. Fair assignment makes validation in a single outcome stratum sufficient. The proof gives an explicit estimator and alternatives that separate ordinary sampling noise from the cost of incomplete validation.
+\end{abstract}
+
+\section{A two-phase experiment}
+Let $X$ be a fair treatment bit independent of binary potential outcomes $(Y_0,Y_1)$ and let $Y=Y_X$. The estimand is $\theta=\E(Y_1-Y_0)$. Phase one records $Y$ and a proxy $\tilde X$ with $P(\tilde X\ne X)\le\delta\le1/2$. We allow errors to depend on treatment and response. Phase two reveals $X$ with known probability $r$ for $Y=1$ and $b$ for $Y=0$, independently of other variables given $Y$. Label outcomes so that $0\le b\le r\le1$, with $r>0$. Flipping the outcome reverses the effect and preserves squared loss.
+
+For $n\ge1$ independent records let $\mathcal R$ be the infimum over estimators of the worst mean squared error over the laws just described. The design and the error budget are known.
+\begin{theorem}
+For every admissible design and error budget,
+\[
+ \frac{R}{512}\le\mathcal R\le32R,\qquad
+ R=\frac1n+\min\left\{\delta^2,\frac{\delta}{nr}\right\}.
+\]
+\end{theorem}
+The second term changes regime at $nr\delta=1$. At $\delta=0$ the proxy suffices, while for fixed positive $\delta$ and sparse validation the second term can dominate. The theorem allows $b=0$.
+
+This answers the rate question in A25 [1] for binary randomized experiments with costly treatment verification. For example, a prompt evaluation might record correctness and a noisy routing label, with the original assignment available through an audit. Harada and Taguri [2] study efficiency for weighted effects under two-phase sampling. Here the objective is worst-case finite-sample error with a possibly vanishing validation probability. Unknown observational propensities and missing confounders are outside this model.
+\newpage
+\section{Why one outcome stratum suffices}
+Let $W$ be $+1$ when $\tilde X=Y$ and $-1$ otherwise, let $E=\ind\{X\ne\tilde X\}$, and let $A=W(1-2E)$. Given $Y$, the sign $W$ recovers the proxy and $A$ recovers the true treatment. Since $A=(2X-1)(2Y-1)$,
+\[
+ \E A=\theta,\qquad
+ \E[A\ind\{Y=1\}]-\E[A\ind\{Y=0\}]=\E(2X-1)=0.
+\]
+The first equality follows by conditioning on treatment and applying randomization. Thus $\theta=2\E[A\ind\{Y=1\}]$. This identity avoids division by the smaller validation probability.
+
+The Lean statement works with cells $p(y,w,e)$. Equality of the two signed row sums is precisely fair assignment. Conversely, any such table induces a fair law for $X$. Draw potential outcomes independently with margins $P(Y=1\mid X=x)$ for arm $x$, assign a fair independent treatment, then draw the proxy from its induced conditional law given $(X,Y)$. This realizes the table, with arbitrary versions at null cells. Consequently the lower bounds below use realizable randomized experiments.
+
+\section{An estimator with two regimes}
+Let $V$ indicate validation. We can observe $VE$ even though $E$ is missing when $V=0$. Average the following score over the sample,
+\[
+ Z_c=2\ind\{Y=1\}W(1-2cVE),\qquad
+ c=\begin{cases}
+ 0& nr\delta\le1,\\
+ 1/r&nr\delta>1.
+ \end{cases}
+\]
+The exact bias and an upper bound on the second moment are
+\begin{align*}
+ \E Z_c-\theta&=4(1-rc)\E[\ind\{Y=1\}WE],\\
+ \E Z_c^2&\le 4+16rc^2\delta .
+\end{align*}
+For the second line expand the square, drop its nonpositive linear term and use $P(Y=1,V=1,E=1)\le r\delta$. At $c=0$ the squared bias is at most $16\delta^2$ and variance of the average is at most $4/n$. At $c=1/r$ the bias vanishes and the variance is at most $4/n+16\delta/(nr)$. Either choice gives the stated upper bound. The formal proof uses twice the sum of these terms to bound squared error.
+\newpage
+\section{Two sources of unavoidable error}
+Take $Y$ fair, $W$ a fair sign and $E$ Bernoulli with probability $d\le\delta$, all independent. For $0\le t,u\le1/4$ multiply each full cell probability by
+\[
+ 1+w\{t+(e-d)u\}.
+\]
+These factors are nonnegative and average to one over $w$. The error probability stays $d$, and the two outcome rows remain identical. The effect moves from zero to
+\[
+ \Delta=(1-2d)t-2d(1-d)u.
+\]
+For an unvalidated record the multiplier averages to $1+wt$. For a validated record it remains unchanged. The observed likelihood ratio $G$ therefore satisfies
+\[
+ \E_0 G^2=1+t^2+f d(1-d)u^2,\qquad f=(r+b)/2.
+\]
+Here $f$ is the actual validation fraction in expectation for this family. Whenever $n(\E_0G^2-1)\le1/16$, independence bounds the product second moment by $\exp(1/16)<5/4$. Cauchy--Schwarz gives total variation at most $1/4$. Integrating the two squared losses against the common mass, at least $3/4$, yields $16B\ge3\Delta^2$ for any uniform risk bound $B$.
+
+\paragraph{Sampling noise.}
+Take $d=u=0$ and $t=1/(4\sqrt n)$. The second moment condition holds with equality, so $3/n\le256B$.
+
+\paragraph{Validation noise.}
+For $\delta>0$ take $d=\delta$, $t=0$ and
+\[
+ u=\tfrac14\sqrt{\min\{1,(nr\delta)^{-1}\}} .
+\]
+Since $f\le r$ the moment condition holds. As $2(1-\delta)\ge1$, we have $\Delta^2\ge\delta^2u^2$. Thus $3\min\{\delta^2,\delta/(nr)\}\le256B$. Adding the inequalities implies the stated lower bound, including $\delta=0$ by the first bound alone.
+
+Both constructions have balanced outcomes. On that subclass $f\le r\le2f$, so the rate also holds up to constants with $f$ replacing $r$. For arbitrary outcome prevalence the actual fraction depends on the population. The theorem uses the two design probabilities directly.
+
+\small
+\paragraph{References}
+[1] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0012.json}{Boundless Research, CS-H-CI-0012} (boundlessresearchteam@gmail.com).\\
+{}[2] K. Harada and M. Taguri. \href{https://arxiv.org/abs/2511.06808}{Efficient estimation of weighted treatment effects under two-phase sampling}, arXiv:2511.06808.\\
+OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
