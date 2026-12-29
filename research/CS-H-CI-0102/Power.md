@@ -2,7 +2,7 @@
 
 This continues the [bounded-null analysis](Extensions.md) for [CS-H-CI-0102](Results.md). Each pair yields a random side $X_i$ and a binary response $Y_i$. The sign $Z_i=X_i(2Y_i-1)$ has mean $\theta_i$, the difference of the two response probabilities. Signs are independent across pairs. Centered probabilities $(1\pm\theta_i)/2$ make the assignments independent of the signs, so bounds against all sign rules can also bound every rule using raw observations.
 
-The null allows $|\theta_i|\le\eta_i$. In the aligned alternative a block has an unknown common direction, with $|\theta_i|\ge\delta_i$. The two sections on cancellation replace this alternative explicitly. Power means minimum rejection probability over the alternative at a specified maximum null rejection probability.
+The null allows $|\theta_i|\le\eta_i$. In the aligned alternative a block has an unknown common direction, with $|\theta_i|\ge\delta_i$. The sections on cancellation replace this alternative explicitly. Power means minimum rejection probability over the alternative at a specified maximum null rejection probability.
 
 ## What one block can hide
 
@@ -70,6 +70,32 @@ $$
 
 The minimum of the limiting expression on $[1/2,3/2]$ is $3/(2e)$ at one. Thus the worst-case power of Quad has upper limit at most $1-3/(2e)<1/2$. [check_cancellation.py](check_cancellation.py) checks algebraic identities only.
 
+## Optimal power below the critical cutoff
+
+Keep the preceding two-pair assumptions and suppose $k\le t<c$. Write $\bar\Phi=1-\Phi$. For all tests of level $\alpha$ on the full observations, the optimal worst-case power is
+
+$$
+\pi_\alpha=\frac{\alpha}{2\bar\Phi(t)}+O(G^{-1/2}).
+$$
+
+**A test.** Count the blocks with agreeing signs, $N=(G+S)/2$. Set $j=\lfloor(G+t\sqrt G)/2\rfloor$ and let $f$ have values $0,2/3,1$ below, at and above $j$, respectively. Under the null, $N$ is binomial with parameters $G,1/2$. Reject with probability $q f(N)$ where $q=\min(1,\alpha/\mathbb E_0 f(N))$. The level is at most $\alpha$.
+
+The alternative has $\mathbb E N\ge j$. Independently thin the successes to reduce the mean to $j$. This cannot increase the expected score. For the resulting independent Bernoulli sum, minimize the expected score at fixed mean on the compact cube. Choose a minimizer with the fewest interior probabilities. Holding the sum of two interior probabilities $x,y$ fixed, the score expectation has the form $a+bxy$. Unequal interior probabilities require $b=0$ at a minimum, allowing a move to an endpoint. Thus the minimizing count is a fixed integer plus a binomial $X$ with integer mean $m$. A deterministic count scores $2/3$. Otherwise the [Jogdeo–Samuels bound](https://doi.org/10.1214/aoms/1177698243) gives $\Pr(X<m)+\Pr(X=m)/3\le 1/2$. Hence power is at least $q/2$. Under the null the normal approximation with Berry–Esseen error gives $\mathbb E_0 f(N)=\bar\Phi(t)+O(G^{-1/2})$. This lower guarantee also works when $k>t$.
+
+**An upper bound for any test.** Let $S_i$ be a fair product-sign walk from zero. Stop at the first $i\le G$ such that
+
+$$
+S_i\ge t\sqrt G,\qquad S_i\ge (k/\sqrt G)(i+S_i).
+$$
+
+Write $E$ for the event of a stop. Conditional on $E$, use the realized product steps before and including the stop as deterministic product means. For each step $x$, choose the two gaps uniformly from the two sign pairs with product $x$. Set later gaps to zero. Use centered probabilities throughout. A deterministic step contributes $x$ to $b$ and $1+x$ to $B$, so every draw is feasible. Given the prefix, the remaining signs are fresh fair signs. The orientations of the sign pairs and the original side assignments have their fair conditional laws. Consequently the mixture on the raw observations equals the centered fair null conditional on $E$. For $\Pr_0(E)>0$ every level-$\alpha$ rule has minimum power at most $\alpha/\Pr_0(E)$.
+
+For large $G$ the event contains a hit by time $G$ of the positive integer $r=\lceil\max(t\sqrt G,G/(\sqrt G/k-1))\rceil$. For $k\le t$ this is $t\sqrt G+O(1)$. Reflection at $r$ gives hitting probability $\Pr_0(S_G\ge r)+\Pr_0(S_G>r)=2\bar\Phi(t)+O(G^{-1/2})$. This proves the matching upper bound.
+
+**Finite example.** For $G=10{,}000$, $t=k=1$ and $\alpha=0.05$, the test weights ties at 5,050. The stopping event is a hit of 100 by step 9,900 or 101 by step 9,999. Reaching 102 on the final step requires a previous hit of 101. The resulting interval is $0.15676<\pi_\alpha<0.15776$, compared with a limiting value of about 0.157574. The stop is a proof device. Data collection uses the whole panel.
+
+[OneSided.lean](OneSided.lean) proves the rational upper bounds. [Threshold.lean](Threshold.lean) proves the level and a constructive heterogeneous reduction for rational inputs, with the homogeneous binomial bound as an explicit hypothesis. [verify_value.py](verify_value.py) checks the numerical bounds using integer and rational arithmetic. The limiting argument is a written proof.
+
 ## Reproduction and scope
 
 Run these commands in this directory. Use Lean 4.36.0 and Python 3.9 or later. The last two checks use SymPy 1.14.0.
@@ -80,6 +106,7 @@ python3 -B -S check_boundary.py
 python3 -B -S check_weights.py
 python3 -B -S check_geometry.py
 python3 -B -S check_roc.py
+python3 -B -S verify_value.py
 python3 -B check_endpoints.py
 python3 -B check_cancellation.py
 ```
