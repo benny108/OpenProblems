@@ -11,6 +11,55 @@ import Mathlib.Tactic.Linarith
 Bin Huang (@benny108), assisted by OpenAI Codex. -/
 noncomputable section
 namespace Boundless.Curated.CS_H_CI_0110
+open MeasureTheory
+
+abbrev Vec (d : ℕ) := Fin d → ℝ
+
+structure SCM (d m : ℕ) where
+  A : Fin d → Fin d → ℝ
+  noise : Fin d → Measure ℝ
+  target : Equiv.Perm (Fin d)
+  scale : Fin d → ℝ
+  offset : Fin d → ℝ
+  mix : Vec d → Vec m
+  base : Vec d → Vec d
+  post : Fin d → Vec d → Vec d
+
+variable {d m : ℕ}
+
+def admissible (M : SCM d m) : Prop :=
+  (∃ rank : Fin d → ℕ, ∀ i j, M.A i j ≠ 0 → rank j < rank i) ∧
+  (∀ i, IsProbabilityMeasure (M.noise i) ∧ (M.noise i).IsOpenPosMeasure) ∧
+  Topology.IsEmbedding M.mix ∧ Differentiable ℝ M.mix ∧
+  Measurable M.base ∧
+  (∀ e i, M.base e i = (∑ j, M.A i j * M.base e j) + e i) ∧
+  ∀ k, 0 < M.scale k ∧ Measurable (M.post k) ∧
+    (∀ e i, M.post k e i = if i = M.target k then M.scale k * e i + M.offset k
+      else (∑ j, M.A i j * M.post k e j) + e i) ∧
+    (Measure.pi M.noise).map (M.post k) ≠ (Measure.pi M.noise).map M.base
+
+def sameLaws (M N : SCM d m) : Prop :=
+  (Measure.pi M.noise).map (M.mix ∘ M.base) = (Measure.pi N.noise).map (N.mix ∘ N.base) ∧
+  ∀ k, (Measure.pi M.noise).map (M.mix ∘ M.post k) =
+    (Measure.pi N.noise).map (N.mix ∘ N.post k)
+
+def aligned (M N : SCM d m) : Prop :=
+  ∃ (σ : Equiv.Perm (Fin d)) (c : Vec d), (∀ i, c i ≠ 0) ∧
+    (∀ k, N.target k = σ (M.target k)) ∧
+    (∀ x, N.mix (fun j => c j * x (σ.symm j)) = M.mix x) ∧
+    ∀ i j, N.A i j * c j = c i * M.A (σ.symm i) (σ.symm j)
+
+/-- Two linear DAGs with independent full-support noises and one nontrivial
+perfect intervention per node have identical visible laws but have no
+simultaneous alignment of the targets, mixing maps and structural matrices. -/
+def OpenProblem : Prop :=
+  ∃ d m : ℕ, 0 < d ∧ 0 < m ∧ ∃ M N : SCM d m,
+    admissible M ∧ admissible N ∧ sameLaws M N ∧ ¬ aligned M N
+
+end Boundless.Curated.CS_H_CI_0110
+/- CS-H-CI-0110. Bin Huang (@benny108), assisted by OpenAI Codex. -/
+noncomputable section
+namespace Boundless.Curated.CS_H_CI_0110
 open MeasureTheory ProbabilityTheory Set Real
 variable {I : Type} [Fintype I] [DecidableEq I]
 
@@ -33,26 +82,6 @@ def examplePair (I : Type) [Fintype I] [DecidableEq I] (μ ν : Measure ℝ)
   (∀ i, after μ f i t = after ν id i t ∧ after μ f i t ≠ visible I μ f ∧
     after μ id i t ≠ visible I μ id ∧ after ν id i t ≠ visible I ν id) ∧
   ¬ ∃ (σ : Equiv.Perm I) (c b : I → ℝ), ∀ x i, f x i = c i * x (σ i) + b i
-
-def translation (t : ℝ) (x : ℝ) := x + t
-
-/-- In every positive finite dimension there are two independent-noise
-linear SCMs on the empty graph with full support. Model one uses f and
-model two the identity. The intervention indexed by i shifts only noise i,
-with unit scale. The laws agree in every environment but the embeddings
-are unrelated even by coordinatewise affine maps and permutations.
-The second clause characterizes invisible shifts for scalar order isomorphisms. -/
-def OpenProblem : Prop :=
-  (∀ (I : Type) [Fintype I] [DecidableEq I] [Nonempty I], ∃ μ ν f t, examplePair I μ ν f t) ∧
-  (∀ (μ : Measure ℝ) [IsProbabilityMeasure μ] [μ.IsOpenPosMeasure] (h : ℝ ≃o ℝ) (t : ℝ),
-    μ.map (h ∘ translation t) = (μ.map h).map (translation t) ↔ ∀ x, h (x+t) = h x + t)
-
-end Boundless.Curated.CS_H_CI_0110
-/- CS-H-CI-0110. Bin Huang (@benny108), assisted by OpenAI Codex. -/
-noncomputable section
-namespace Boundless.Curated.CS_H_CI_0110
-open MeasureTheory ProbabilityTheory Set Real
-variable {I : Type} [Fintype I] [DecidableEq I]
 
 def wave (x : ℝ) := x + sin x / 2
 
@@ -173,6 +202,8 @@ theorem witness (I : Type) [Fintype I] [DecidableEq I] [Nonempty I] :
     (gaussianReal_absolutelyContinuous' 0 one_ne_zero).isOpenPosMeasure
   exact ⟨_,_,_,_,construction I (gaussianReal 0 1)⟩
 
+def translation (t : ℝ) (x : ℝ) := x + t
+
 theorem criterion (μ : Measure ℝ) [IsProbabilityMeasure μ] [μ.IsOpenPosMeasure]
     (h : ℝ ≃o ℝ) (t : ℝ) :
     μ.map (h ∘ translation t) = (μ.map h).map (translation t) ↔
@@ -202,10 +233,42 @@ theorem criterion (μ : Measure ℝ) [IsProbabilityMeasure μ] [μ.IsOpenPosMeas
   intro e
   exact congrArg (fun f : ℝ → ℝ => μ.map f) (funext e)
 
+def emptyModel (n : ℕ) (μ : Measure ℝ) (f : Vec n → Vec n) (t : ℝ) : SCM n n where
+  A := fun _ _ => 0
+  noise := fun _ => μ
+  target := Equiv.refl _
+  scale := fun _ => 1
+  offset := fun _ => t
+  mix := f
+  base := id
+  post := fun k => shift k t
+
+theorem emptyOK (n : ℕ) (μ : Measure ℝ) (f : Vec n → Vec n) (t : ℝ)
+    (hμ : IsProbabilityMeasure μ) (hs : μ.IsOpenPosMeasure)
+    (hf : Topology.IsEmbedding f) (hd : Differentiable ℝ f)
+    (hn : ∀ k : Fin n, after μ id k t ≠ visible (Fin n) μ id) :
+    admissible (emptyModel n μ f t) := by
+  refine ⟨⟨fun _ => 0, by simp [emptyModel]⟩,fun _ => ⟨hμ,hs⟩,hf,hd,
+    measurable_id,by simp [emptyModel],fun k => ⟨zero_lt_one,?_,?_,hn k⟩⟩
+  · exact Measurable.of_eval fun j => (measurable_pi_apply j).add_const _
+  intro e i
+  by_cases h : i = k <;> simp [emptyModel,shift,h]
+
+theorem solve : OpenProblem := by
+  obtain ⟨μ,ν,f,t,hm,hn,sm,sn,_,df,_,eq,post,ne⟩ := witness (Fin 2)
+  refine ⟨2,2,by decide,by decide,emptyModel 2 μ f t,emptyModel 2 ν id t,
+    emptyOK 2 μ f t hm sm f.isEmbedding df (fun k => (post k).2.2.1),
+    emptyOK 2 ν id t hn sn .id differentiable_id (fun k => (post k).2.2.2),
+    ⟨eq,fun k => (post k).1⟩,?_⟩
+  rintro ⟨σ,c,_,_,hf,_⟩
+  apply ne
+  refine ⟨σ.symm,c,fun _ => 0,fun x i => ?_⟩
+  rw [add_zero]
+  exact (congrFun (hf x) i).symm
+
 end Boundless.Curated.CS_H_CI_0110
 
-open Boundless.Curated.CS_H_CI_0110 in
 theorem BR.solution : Boundless.Curated.CS_H_CI_0110.OpenProblem :=
-  ⟨witness,criterion⟩
+  Boundless.Curated.CS_H_CI_0110.solve
 
 #print axioms BR.solution
