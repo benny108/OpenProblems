@@ -1,0 +1,234 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={When Is a Treatment Effect Easier to Estimate Than Its Outcome Bridge?},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Outcome bridge and treatment effect risks}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{When Is a Treatment Effect Easier to\\[3pt] Estimate Than Its Outcome Bridge?}
+\begin{abstract}
+A bridge can be hard to recover in directions that contribute little to a treatment contrast. We compare minimax squared risks for the two targets at each sample size. In a finite experiment with $N$ sample outcomes and target dimension $D$, one needs posterior risks of priors on at most $ND+1$ candidate laws. This gives a test of every proposed risk ratio without optimizing over estimators. For a fixed proxy marginal the comparison has a directional interpretation in terms of posterior variance. In a binary experiment with proxy strength $p$ and population imbalance $m$, the ratio of treatment effect risk to bridge risk tends to zero exactly when $p<1/2$ and $m=0$. The conditional proxy operator alone therefore cannot decide separation. We provide a Lean 4 verification of the finite comparison and the reduced binary experiment.
+\end{abstract}
+
+\noindent\textbf{Keywords}\quad proximal inference, minimax risk, negative controls, proxy variables
+
+\section{Introduction}
+Two separate texts written before treatment can supply proxies for an incompletely observed confounder \cite{chen}. Even when the proxies suffice to identify an outcome bridge, estimating its values at all proxy levels may be expensive. Reporting an average treatment effect (ATE) requires a single contrast. How much does that distinction buy?
+
+Causal A2 \cite{op} asks for the relation between the rates. Kallus et al.\ \cite{kallus} study learning with negative controls. Bennett et al.\ \cite{bennett} analyze inference on strongly identified functionals of weakly identified functions. Zhang et al.\ \cite{zhang} examine proximal inference without unique bridges. These results motivate distinguishing the function from the target of inference.
+
+We take the loss, experiment and population class as inputs. We first give a finite-support comparison for uniformly bounded, identified bridges. An explicit family then shows how the rate ratio can change while keeping the proxy channel and its singular values fixed. The example uses a finite parameter set, so exponential rates are possible.
+
+\newpage
+\section{A comparison at every sample size}
+A record consists of a treatment $A\in\{0,1\}$, proxies $Z,W$ and an outcome $Y$ with a real value. All alphabets are finite. A nonempty index set $\mathcal U$ describes possible laws $P_u$. We assume a unique outcome bridge $h_u$ for each law, with $|h_u(a,w)|\le B$ uniformly. Its equations and the standardized effect are
+\begin{align*}
+ 0 &= \sum_{w,y}P_u(a,z,w,y)\{y-h_u(a,w)\} \qquad \text{for all }a,z,\\
+ \tau_u &=\sum_w P_u(W=w)\{h_u(1,w)-h_u(0,w)\}.
+\end{align*}
+We assume the proximal identification conditions for the causal interpretation of $\tau_u$. The statistical comparison requires the displayed equations and targets only. In particular, the marginal weights in $\tau_u$ may be unknown and vary with $u$.
+
+Let $S$ contain all samples of $n$ independent records and $N=|S|$. Write $L_u(s)$ for their product likelihood. For either target $T_u=h_u$ or $T_u=\tau_u$, write $D$ for its dimension and $\|v\|_w^2=\sum_k w_k v_k^2$ with fixed positive weights, using unit weight for the scalar. Define
+\[
+ R_T=\inf_{x:S\to\mathbb R^D}\ \sup_{u\in\mathcal U}
+       \sum_{s\in S}L_u(s)\|x(s)-T_u\|_w^2 .
+\]
+For a finite prior $\pi$ let $M_\pi(s)=\sum_u\pi_u L_u(s)$ and let $t_\pi(s)$ be the posterior mean of $T$, set to zero if $M_\pi(s)=0$. Put
+\[
+ V_T(\pi)=\sum_{s,u}\pi_u L_u(s)\|T_u-t_\pi(s)\|_w^2 .
+\]
+\begin{theorem}\label{profile}
+The minimax risk is attained, and
+\[
+ R_T=\sup_{\pi:\,|\operatorname{supp}\pi|\le ND+1} V_T(\pi).
+\]
+Consequently, a factor $c\ge0$ satisfies $R_\tau\le cR_h$ precisely when the scalar supremum is at most $c$ times the bridge supremum. The two priors may differ.
+\end{theorem}
+The support limit depends on the sample space, which can grow exponentially with $n$. It bounds the number of laws needed to disprove a risk budget. It need not make the optimization computationally easy.
+
+\newpage
+\section{Proof of the finite comparison}
+\begin{proof}[Proof of Theorem~\ref{profile}]
+Fix a risk budget $r$. For any prior, completing the square in each sample cell shows that the average risk of $x$ is
+\[
+ V_T(\pi)+\sum_s M_\pi(s)\|x(s)-t_\pi(s)\|_w^2 .
+\]
+Thus feasibility implies $V_T(\pi)\le r$. We prove the converse for the stated support limit.
+
+Choose $C=B$ for the bridge and $C=2B$ for the effect. Coordinatewise clipping to $[-C,C]$ cannot increase the loss, so work in the box $K=[-C,C]^{ND}$. Write $F_u(x)$ for risk under $P_u$. Each set $K_u=\{x\in K:F_u(x)\le r\}$ is compact and convex because $F_u$ is a sum of nonnegative multiples of squared affine functions.
+
+If the intersection is empty, compactness gives a finite subfamily with empty intersection. By Helly's theorem there is one indexed by $J$ with $|J|\le ND+1$. In $\mathbb R^J$ consider
+\[
+ \mathcal C=\{(F_u(x))_{u\in J}:x\in K\}+\mathbb R_+^J.
+\]
+This set is closed as the sum of a compact set and a closed set. Convexity of each $F_u$ makes $\mathcal C$ convex. It excludes the constant vector $r\mathbf 1$. Strict separation gives a nonzero $a$ with
+\[
+ r\sum_{u\in J}a_u < \inf_{x\in K}\sum_{u\in J}a_u F_u(x).
+\]
+Every coordinate of $a$ must be nonnegative, since $\mathcal C$ is closed under addition of nonnegative vectors. Normalize $a$ to a probability $\pi$. Its posterior mean belongs to $K$, including at null samples. Substitution yields $r<V_T(\pi)$, the required witness.
+
+The risk supremum over priors is finite by boundedness. Taking that value as the budget proves existence of an estimator at the minimax value, even if no maximizing prior exists.
+\end{proof}
+
+This is a finite-dimensional application of classical minimax and Bayes decision theory. For general minimax questions and the role of prior classes see Duanmu et al.\ \cite{minimax}. Here the support bound follows from the number of coordinates in the decision table.
+
+\newpage
+\section{Which directions matter for the effect?}
+For any prior on finitely many laws, expansion of the weighted variance gives
+\[
+ V_T(\pi)=\frac12\sum_{s:\,M_\pi(s)>0}
+  \sum_{u,v}\frac{\pi_u\pi_v L_u(s)L_v(s)}{M_\pi(s)}
+            \|T_u-T_v\|_w^2 .
+\]
+Indeed the two squared norms in the expansion contribute the posterior second moment, while the cross term subtracts the squared posterior mean. This expression compares laws that give positive mass to the same data.
+
+Suppose the proxy marginal $\mu$ is common to all laws. Define $b_{1,w}=\mu(w)$ and $b_{0,w}=-\mu(w)$, so $\tau_u=b^\top h_u$. For $V_h(\pi)>0$ put
+\[
+ D(\pi)=\frac{V_\tau(\pi)}{V_h(\pi)},\qquad
+ H(\pi)=\frac{V_h(\pi)}{R_h}.
+\]
+Set $D(\pi)=0$ when the denominator vanishes. In this case $V_\tau(\pi)$ vanishes too. If $R_h>0$, Theorem~\ref{profile} gives the exact identity
+\[
+ \frac{R_\tau}{R_h}=\sup_{\pi:\,|\operatorname{supp}\pi|\le N+1} H(\pi)D(\pi).
+\]
+Here $H$ measures how much of the worst bridge uncertainty the prior retains. The factor $D$ is an average of squared projections $(b^\top v)^2/\|v\|_w^2$ of bridge differences, weighted by their contributions to posterior variance.
+
+\paragraph{A separation criterion.}
+Consider a sequence of experiments with $R_h>0$ and uniformly bounded $\sum_k b_k^2/w_k$. Then $R_\tau=o(R_h)$ if and only if, for every fixed $\eta>0$, $D(\pi)$ tends uniformly to zero over the indicated priors with $H(\pi)\ge\eta$. Necessity follows by division by $\eta$. For sufficiency, priors with $H<\eta$ contribute at most $\eta\sum_k b_k^2/w_k$ by Cauchy--Schwarz. Let $\eta$ decrease to zero.
+
+\paragraph{Varying proxy marginals.}
+The pairwise formula and Theorem~\ref{profile} still apply with the actual scalar contrasts. A fixed projection can be misleading in that case. Two laws can agree on their bridge and differ on the weights used to average it.
+
+\newpage
+\section{A binary proxy experiment}
+Use signs $-1,+1$ for $A,Z,W$, with $+1$ denoting treatment. Fix known $0<p<1$ and $-1<m<1$. The parameter consists of two unknown signs $s,t$. Draw $Z$ with mean $m$. Conditional on $Z=z$, draw $A,W$ independently with
+\[
+ \Pr(A=z\mid Z=z)=3/4,\qquad
+ \Pr(W=w\mid Z=z)=(1+pzw)/2.
+\]
+Independently draw $J\sim\mathrm{Bernoulli}(p)$. The potential and observed outcomes are
+\[
+ Y(a)=
+ \begin{cases}
+ as/2 & J=0,\\
+ aZt & J=1,
+ \end{cases}
+ \qquad Y=Y(A).
+\]
+The conditional proxy matrix has singular values $1,p$. Its two rows do not depend on $m$. This simple example allows direct adjustment for $Z$. It isolates the estimation comparison without requiring residual hidden confounding.
+
+\paragraph{Bridge and effect.}
+The unique solution and its standardized contrast are
+\[
+ h(a,w)=a\{(1-p)s/2+wt\},\qquad
+ \tau=(1-p)s+2pmt .
+\]
+To verify the bridge equation, replace $w$ by its conditional mean $pz$ given $(A,Z)=(a,z)$. This gives the conditional mean of $Y$. The determinant of the proxy matrix is $p$ up to ordering, hence the solution is unique. Since $\E W=pm$, averaging the bridge contrast gives the stated effect. Direct averaging of $Y(+1)-Y(-1)$ agrees.
+
+\paragraph{Reduction to observed signs.}
+The magnitude $|Y|$ reveals $J$. When $J=0$ the record gives $s=2AY$, and when $J=1$ it gives $t=AZY$. For $n\ge1$ the report contains only $t$ with probability $p^n$, only $s$ with probability $(1-p)^n$, and both otherwise.
+
+Conversely, conditional on which signs appear, sample the flag sequence from its known conditional distribution, then draw $(Z,A,W)$ in each record from the known law. Each outcome is reconstructed using a reported sign. This conditional distribution of the full sample is free of the unreported sign. Conditional averaging of any estimator given the report therefore gives a valid report estimator with no larger squared risk. Both experiments have the same minimax risks.
+
+\newpage
+\section{Exact risks and the separation boundary}
+\begin{theorem}\label{binary}
+With unit weight on each of the four bridge entries, the minimax squared risks for $n\ge1$ in Section 5 are
+\begin{align*}
+ R_h&=(1-p)^2p^n+4(1-p)^n,\\
+ R_\tau&=(1-p)^2p^n+4p^2m^2(1-p)^n .
+\end{align*}
+For fixed $p,m$, the limit of $R_\tau/R_h$ is
+\[
+ \begin{cases}
+ p^2m^2 & p<1/2,\\[2pt]
+ \displaystyle\frac{(1-p)^2+4p^2m^2}{(1-p)^2+4} & p=1/2,\\[5pt]
+ 1 & p>1/2.
+ \end{cases}
+\]
+In particular, strict rate separation holds exactly for $p<1/2$ and $m=0$.
+\end{theorem}
+\begin{proof}
+Write either target as $ds+vt$ with known vectors $d,v$. Use a reported sign when present and zero otherwise. At most one sign is missing, so the risk is constant over all four parameter values and equals
+\[
+ p^n\|d\|_w^2+(1-p)^n\|v\|_w^2 .
+\]
+Under independent uniform signs the estimate is the posterior mean. Its Bayes risk lower bounds the worst risk of every estimator, proving equality. The bridge coefficients have squared norms $(1-p)^2$ and $4$. The scalar coefficients are $1-p$ and $2pm$. For $p<1/2$ divide both risks by $(1-p)^n$ and use $(p/(1-p))^n\to0$. For $p>1/2$ divide by $p^n$. At equality the common exponential factor cancels.
+\end{proof}
+
+\paragraph{Same channel, different rates.}
+Take $p=1/4$. In a balanced population the treatment effect risk is $(9/16)4^{-n}$, while the leading term of the bridge risk is $4(3/4)^n$. Changing only the distribution of $Z$ to $m=1/2$ gives limiting ratio $1/64$. A small positive ratio can thus coexist with identical asymptotic orders. The distinction concerns the entire sequence of risks.
+
+\newpage
+\section{Extension to dominated experiments}
+The same posterior comparison admits a version for continuous proxies. Suppose each sample law has density $L_u$ relative to a common probability measure $\lambda$. Let $T_u$ belong to a separable real Hilbert space $\mathcal H$ with $\sup_u\|T_u\|\le C<\infty$. An example is a uniformly norm-bounded bridge in a fixed $L^2$ space. For the scalar target assume the standardized contrast is defined and uniformly bounded.
+
+\begin{theorem}
+For squared Hilbert loss the minimax risk is attained and equals the supremum of the posterior risks over all finitely supported priors, with integration against $\lambda$ replacing the sample sum.
+\end{theorem}
+\begin{proof}
+Project estimators pointwise onto the closed ball of radius $C$. This does not increase squared distance to any target. In $L^2(\lambda;\mathcal H)$ the resulting decision set is bounded and convex. It is norm closed because the distance to the ball is a Lipschitz function and the $L^2$ norm of that distance vanishes on the set. It is therefore weakly compact by reflexivity.
+
+For each $u$ the risk is the supremum over positive integers $j$ of
+\[
+ x\longmapsto \int \min(L_u,j)\,\|x-T_u\|^2\,d\lambda .
+\]
+Each truncated functional is convex and norm continuous, hence weakly lower semicontinuous. The same is true of the supremum. An infeasible budget consequently has a finite witness $J$ by compactness.
+
+For this finite family the upper risk set is closed. Indeed, along any convergent sequence of upper bounds choose feasible decisions, take a weakly convergent subnet and use lower semicontinuity in each coordinate. Convexity and separation now apply as in Section 3. The finite posterior mean is measurable, lies in the ball, and minimizes the integrated squared loss by the same square completion. This proves the claim.
+\end{proof}
+
+There is no dimension-based support limit in this argument. The criterion remains variational. Specific smoothness classes or restrictions on the proxy operator are needed to derive corresponding numerical rates. The binary example illustrates one possibility within this broader comparison.
+
+\newpage
+\section{Verification and scope}
+The accompanying \texttt{Full.lean} checks the proposed finite statement in Lean 4.36.0 with Mathlib. The entry point is \texttt{BR.solution}. The main declarations have the following roles.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Declaration & Verified result\\
+\midrule
+\texttt{Proof.postBest} & Posterior optimality, including null observations\\
+\texttt{Proof.exactProfile} & Risk feasibility and bounded prior support\\
+\texttt{Model.exactRates} & Joint comparison for the two targets\\
+\texttt{Reveal.binaryCase} & Proxy marginal, unique bridge and contrast\\
+\texttt{Reveal.pair} & Exact minimax risks for the reduced report\\
+\texttt{Reveal.exactLimit} & Limit of the risk ratio in all three regimes\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The formalization uses nonnegative, unnormalized prior weights. A positive total can be divided out and the all-zero case imposes no constraint. Its risk criteria use weak inequalities, so they cover the boundary of the achievable region.
+
+The projection interpretation in Section 4, the causal construction and equivalence of observations in Section 5, and the dominated extension in Section 7 are paper arguments. The verification of the report experiment presupposes its displayed probabilities. No empirical claims about a text model are needed for these results.
+
+\paragraph{Acknowledgments.}
+We thank the catalogue team at Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivations, Lean implementation, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{3pt}
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0108.json}{Separation between bridge-function rate and functional rate}. Causal A2, CS-H-CI-0108.
+\bibitem{chen} J. M. Chen, R. Bhattacharya and K. A. Keith. \href{https://arxiv.org/abs/2401.06687}{Proximal Causal Inference With Text Data}. arXiv:2401.06687, 2024.
+\bibitem{kallus} N. Kallus, X. Mao, M. Uehara and Z. Zhang. \href{https://arxiv.org/abs/2103.14029}{Causal Inference Under Unmeasured Confounding With Negative Controls: A Minimax Learning Approach}. arXiv:2103.14029, version 5, 2026.
+\bibitem{bennett} A. Bennett, N. Kallus, X. Mao, W. Newey, V. Syrgkanis and M. Uehara. \href{https://arxiv.org/abs/2208.08291}{Inference on Strongly Identified Functionals of Weakly Identified Functions}. arXiv:2208.08291, 2023.
+\bibitem{zhang} J. Zhang, W. Li, W. Miao and E. Tchetgen Tchetgen. \href{https://arxiv.org/abs/2303.10134}{Proximal Causal Inference without Uniqueness Assumptions}. arXiv:2303.10134, 2023.
+\bibitem{minimax} H. Duanmu, D. M. Roy and D. Schrittesser. \href{https://arxiv.org/abs/2212.13250}{Statistical minimax theorems via nonstandard analysis}. arXiv:2212.13250, 2022.
+\end{thebibliography}}
+\end{document}
