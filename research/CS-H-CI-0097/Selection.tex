@@ -1,0 +1,111 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp Risk Bounds under Outcome Sampling},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Outcome sampling and confounding}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp Risk Bounds under Outcome Sampling}
+\begin{abstract}
+Under unmeasured confounding, increasing sampling coverage and increasing sample size address different uncertainties. We characterize the entire identified interval for the binary causal risk difference in two models with known coverage and no instrument. We prove matching finite-sample rates for estimating its endpoints. Restricting selection to depend only on the outcome can tighten the interval while making estimation sensitive to rare outcomes.
+\end{abstract}
+
+\section{What the selected records determine}
+Write $X$ for binary treatment, $Y_0,Y_1$ for binary potential outcomes, $Y=Y_X$ for the factual outcome and $S$ for selection. The target is $\theta=\E(Y_1-Y_0)$ in the full population. Treatment may depend arbitrarily on the potential outcomes. The overall sampling probability $r=P(S=1)\in(0,1]$ is known. The observed law $p$ describes $(Y,D)$ given $S=1$, where $D=\ind\{X\ne Y\}$. This coding recovers $X$ from the observed pair. Assume both outcomes have positive selected mass.
+
+We study two models. In model $s=1$, selection is independent of $(X,Y_0,Y_1)$ given $Y$. In model $s=0$, latent factors may jointly determine selection, treatment and response, with no restriction on selection by type. Define
+\[
+ d=P_p(D=1),\qquad m_y=P_p(D=1\mid Y=y),\qquad
+ (m,M)=
+ \begin{cases}
+ (\min_y m_y,\max_y m_y)&s=1,\\
+ (0,1)&s=0.
+ \end{cases}
+\]
+\begin{theorem}\label{sharp}
+The set of compatible population effects is exactly
+\[
+ [L,U]=[-rd-(1-r)M,\quad 1-rd-(1-r)m].
+\]
+At fixed $p$ its width is $1+(1-r)(M-m)$. Each unit increase in coverage removes $M-m$ units of width.
+\end{theorem}
+
+The outcome-only formula recovers the bounds of Gabriel, Sachs and Sjölander [1, Result 1] with known coverage. We give an attainability argument and quantify estimation error. This treatment of F11 [2] covers two models without an instrument. Designs with instruments and inference with unknown coverage remain outside the theorem.
+\newpage
+\section{Completions and sharpness}
+\begin{proof}[Proof of Theorem \ref{sharp}]
+Encode the unobserved response by $C=Y_1$ if $X=0$ and $C=1-Y_0$ if $X=1$. The following table gives the two possible effects in each factual cell.
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$X$&$Y$&$D$&Effect if $C=0$&Effect if $C=1$\\
+\midrule
+0&0&0&0&1\\
+0&1&1&$-1$&0\\
+1&0&1&$-1$&0\\
+1&1&0&0&1\\
+\bottomrule
+\end{tabular}
+\end{center}
+Thus $(Y,D,C)$ determines the entire type and $Y_1-Y_0=C-D$.
+
+Let $q$ denote the law of $(Y,D)$ among missing records, auxiliary and unused at full coverage. Let $u$ and $v$ be the selected and missing conditional probabilities of $C=1$ given $(Y,D)$. In model 1, $q(y,1)=q_Y(y)m_y$ and we can take $u=v$, choosing versions on null cells. Conversely, any such tables define a population by mixing the two completed laws with weights $r,1-r$. Selecting a type with outcome $y$ with probability
+\[
+ \frac{r p_Y(y)}{r p_Y(y)+(1-r)q_Y(y)}
+\]
+reproduces the tables because the conditional type laws agree within outcome. In model 0 the same mixture works with selection probabilities given by the selected contribution divided by total mass at each positive-mass type.
+
+The missing discordance $d_q$ lies between $m$ and $M$. Model 1 attains each extreme by putting all missing mass on an extremizing outcome, retaining its conditional discordance. Model 0 puts all missing mass on a cell with the desired discordance. Since $0\le C\le1$, the claimed outer bounds follow. For either extreme, set $u=v=t$ everywhere. As $t$ varies from zero to one the effect traverses
+\[
+ [-rd-(1-r)d_q,\ 1-rd-(1-r)d_q].
+\]
+Both intervals contain zero, so their union fills $[L,U]$. Subtraction gives the width.
+\end{proof}
+
+For example, if $m_0=0.1$ and $m_1=0.7$, raising coverage from $0.5$ to $0.9$ reduces model 1 width from $1.30$ to $1.06$. Even a census leaves width one because each individual reveals only one response.
+\newpage
+\section{Estimating the endpoints}
+Observe $n\ge1$ independent selected records. For $0<\kappa\le1/2$ restrict $p_Y(y)\ge\kappa$ for both outcomes. Let $\mathcal R$ be the infimum over estimator pairs of the supremum over such $p$ of the larger of the two endpoint mean squared errors.
+\begin{theorem}
+For either model and every admissible $r,n,\kappa$,
+\[
+ R/5120\le\mathcal R\le 8R,\qquad
+ R=\frac{r^2}{n}+s(1-r)^2\min\{1,(n\kappa)^{-1}\}.
+\]
+\end{theorem}
+\begin{proof}
+Use empirical cell proportions, setting missing empirical conditional frequencies to zero. Each cell error $e_{yj}=\hat p(y,j)-p(y,j)$ has second moment at most $p(y,j)/n$, giving $\E(\hat d-d)^2\le 2/n$. Even for an empty row of true mass $a=p_Y(y)$,
+\[
+ a(\hat m_y-m_y)=(1-\hat m_y)e_{y1}-\hat m_y e_{y0}.
+\]
+The conditional error thus has second moment at most $\min\{1,2/(na)\}$. Each squared extreme error is bounded by the sum of the two squared conditional errors in model 1 and vanishes in model 0. Applying $(x+y)^2\le2x^2+2y^2$ to each endpoint gives the upper bound.
+
+For $a\in[\kappa,1/2]$ take $p_Y(0)=a$, $m_1=1/2$, $m_0=1/2+t$. Compare $t=0$ with $t=\sqrt{\min\{1,1/(na)\}}/8$. The likelihood ratio under the null has second moment $(1+4at^2)^n\le e^{1/16}\le5/4$ for the sample. Cauchy--Schwarz bounds total variation by $1/4$. The lower endpoints differ by $\Delta=(ra+s(1-r))t$. At each sample the sum of squared distances to these targets is at least $\Delta^2/2$. Integrating against the common mass gives $2B\ge3\Delta^2/8$ for any uniform risk bound $B$. Hence
+\[
+ (ra+s(1-r))^2\min\{1,1/(na)\}\le1024B.
+\]
+Taking $a=1/2$ bounds the first term of $R$ by $4096B$. Taking $a=\kappa$ bounds the second by $1024B$.
+\end{proof}
+For fixed $r<1$, model 1 admits no uniformly consistent endpoint estimator over all positive row masses. Model 0 has wider or equal bounds but avoids estimating conditional frequencies.
+
+\small
+\paragraph{References and credit}
+[1] E. E. Gabriel, M. C. Sachs and A. Sjölander. \href{https://arxiv.org/abs/2002.10519}{Causal bounds for outcome-dependent sampling in observational studies} (2020).\\
+{}[2] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0097.json}{Boundless Research, CS-H-CI-0097} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
