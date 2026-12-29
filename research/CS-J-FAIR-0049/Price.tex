@@ -1,0 +1,204 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={The Accuracy Cost of Adding False Positive Parity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape The accuracy cost of adding false positive parity}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{The Accuracy Cost of Adding\\[3pt] False Positive Parity}
+\begin{abstract}
+Consider a binary decision rule that recovers the same fraction of positive examples in each group. How much accuracy can be lost by also requiring equal false positive rates? With randomized group-aware decisions the sharp population loss is $(1-m/N)\min(P,N)$, where $P$ and $N$ are the total positive and negative masses and $m$ is the smallest joint mass of negatives in any group. This bound is attained by a binary score. We also characterize the cost for each fixed system of group ROC regions and give a sharp test for every tolerance on false positive disparity. The proof reduces the uniform comparison to an optimization over one scalar. The per-instance test, the uniform test and the exact parity formula have been verified in Lean 4.
+\end{abstract}
+
+\noindent\textbf{Keywords}\quad equal opportunity, equalized odds, postprocessing, ROC curves
+
+\section{Introduction}
+In document retrieval, equal recall can coexist with large differences in the fraction of irrelevant documents returned for each language. A decision maker may want those differences bounded while keeping recall equal. Adjusting the false positive rates at the current recall gives one feasible policy. Accuracy can improve if the common recall is also allowed to change.
+
+We address the population accuracy alternative in Fair OP-E1 \cite{op}. The question asks for the cost of moving from equal opportunity to equalized odds. We follow the ROC formulation of randomized group-aware rules in Hardt, Price and Srebro \cite{hardt}. They explain how a group with a difficult prediction task can constrain all the others under equalized odds. Zhong and Tandon \cite{zhong} study intrinsic accuracy tradeoffs under equalized odds. Our baseline already requires a common true positive rate.
+
+We separate two questions. Given the attainable rates of a particular scoring system, we reduce both accuracy calculations to a search over the common true positive rate. Given only population masses, we determine the smallest accuracy allowance that suffices for \emph{every} such scoring system. A two-valued score witnesses the worst case even if more complicated scores are permitted.
+
+\newpage
+\section{The cost for a fixed scoring system}
+Let $G$ be a nonempty finite set of groups. All groups have positive mass in both classes. Write $P$ for the total mass of positives and $n_i=\Pr(G_{\rm obs}=i,Y=0)$ for the joint mass of negatives in group $i$. Put $N=\sum_i n_i=1-P$ and $m=\min_i n_i$.
+
+Require a common true positive rate $t$ and let $f_i$ denote group $i$'s false positive rate. The error and fairness constraints are
+\[
+ L(t,f)=P(1-t)+\sum_i n_i f_i,\qquad f_i-f_k\le e\quad(i,k\in G).
+\]
+Here $0\le e\le1$. Equal opportunity corresponds to $e=1$ and equalized odds to $e=0$. The allocation of positives among groups drops out because $t$ is common.
+
+\paragraph{Operating points.}
+Groups may choose their rules separately. For each $t\in[0,1]$ suppose group $i$ has an attained minimum false positive rate $a_i(t)$. We require
+\begin{enumerate}
+\item $0\le a_i(t)\le t$, with every $f_i\in[a_i(t),t]$ available,
+\item $a_i(ut)\le u a_i(t)$ whenever $0\le u\le1$.
+\end{enumerate}
+Randomized rules on a finite score meet these assumptions. A minimum exists by compactness. Mixing a minimizing rule with an independent coin of bias $t$ fills the interval. Mixing with the rule that never predicts positive gives the scaling inequality.
+
+\begin{theorem}\label{thm:instance}
+Let $M(t)=\max_i a_i(t)$. An error budget $b$ is feasible at tolerance $e$ if and only if some $t\in[0,1]$ satisfies
+\[
+   P(1-t)+\sum_i n_i\max\{a_i(t),M(t)-e\}\le b .
+\]
+\end{theorem}
+\begin{proof}
+Choose $k$ with $a_k(t)=M(t)$. A feasible vector obeys $f_i\ge a_i(t)$ and $f_i\ge f_k-e\ge M(t)-e$. The larger of these two lower bounds never exceeds $M(t)\le t$. Setting each $f_i$ equal to this larger value is attainable and gives a range of at most $e$.
+\end{proof}
+Write $R_e$ for the infimum over $t$ of the expression in the theorem. The accuracy loss for the given system is $R_e-R_1$. These two infima can occur at different recall levels.
+
+\newpage
+\section{Reduction to one difficult group}
+Call $c$ sufficient if for every allowed scoring system and every feasible equal opportunity budget $b$, the budget $b+c$ is feasible at tolerance $e$. Define $[x]_+=\max(0,x)$ and
+\[
+ H_F(u)=P(1-u)+m uF+(N-m)[uF-e]_+ .
+\]
+\begin{theorem}\label{thm:reduction}
+The smallest sufficient cost is
+\[
+ C_e=\max_{0\le F\le1}\ \min_{0\le u\le1}\{H_F(u)-mF\}.
+\]
+\end{theorem}
+The extrema exist by continuity on compact intervals. We first prove sufficiency.
+
+\paragraph{Upper bound.}
+Take any equal opportunity solution of error at most $b$, with recall $t$. Put $F=M(t)$ and let $k$ attain the maximum. Even if all other groups had zero false positives, its error would be at least $n_kF$, hence $b\ge mF$.
+
+For any $u\in[0,1]$ scale the recall to $ut$. Every floor $a_i(ut)$ is at most $u a_i(t)$ and the largest floor is at most $uF$. By Theorem~\ref{thm:instance} the new optimal rates at this recall obey
+\[
+  f'_i\le u f_i + \mathbf{1}_{i\ne k}[uF-e]_+ .
+\]
+Indeed, for group $k$ both terms in the maximum from Theorem~\ref{thm:instance} are bounded by $uF\le uf_k$. For the other groups the sum on the right dominates both terms.
+
+Summing the costs gives
+\begin{align*}
+ L(ut,f') &\le u b + (1-u)P + (N-n_k)[uF-e]_+\\
+          &\le b + (1-u)(P-mF)+(N-m)[uF-e]_+\\
+          &= b + H_F(u)-mF .
+\end{align*}
+Minimizing over $u$ establishes the upper bound for this system. The outer maximum makes it uniform over all systems.
+
+\paragraph{Why the smallest negative mass enters.}
+The original budget pays for false positives at the group that forces the largest floor. Under a more restrictive tolerance, every other group can have to raise its rate. The total negative mass outside the forcing group is at most $N-m$.
+
+\newpage
+\section{A matching score and an exact budget test}
+Choose a group $j$ of negative mass $m$. Fix any $F\in[0,1]$. Let a binary score $S$ have the following conditional probabilities.
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Group & $\Pr(S=1\mid Y=1,i)$ & $\Pr(S=1\mid Y=0,i)$\\
+\midrule
+$i=j$ & $1$ & $F$\\
+$i\ne j$ & $1$ & $0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+All positives have score one. At common recall $u$ the rule must predict positive with probability $u$ at score one. If the probability at score zero is $v_i$, group $j$ has false positive rate $uF+(1-F)v_j$ and the other groups have rates $v_i$. Thus the floors are $uF$ and zero respectively.
+
+At recall one the equal opportunity budget $mF$ is feasible. Under the additional constraint, Theorem~\ref{thm:instance} gives exactly $H_F(u)$ at each recall $u$. Every sufficient $c$ must therefore satisfy $c\ge\min_u H_F(u)-mF$ for every $F$. This proves the reverse bound in Theorem~\ref{thm:reduction}. \hfill$\square$
+
+\begin{corollary}\label{cor:test}
+A cost $c$ suffices exactly when $c\ge0$ and, for every $F\in[e,1]$ with $mF\le P$, at least one of the two inequalities holds
+\[
+ (N-m)(F-e)\le c
+ \qquad\text{or}\qquad
+ (P-mF)(F-e)\le cF .
+\]
+\end{corollary}
+\begin{proof}
+Taking $F=0$ shows that $c\ge0$ is necessary. If $F\le e$, the choice $u=1$ costs nothing extra. If $mF\ge P$, take $u=0$. In the remaining range $F>e$, the objective decreases up to $u=e/F$ and is affine from that point to one. Its minimum is at the join or at one. Substitution yields the displayed inequalities, including the harmless boundary cases.
+\end{proof}
+
+The matching system also witnesses the optimal accuracy loss. A positive maximum must occur with $mF<P$ and $F>e$. Then the equal opportunity error $P(1-u)+muF$ is minimized at $u=1$. If the maximum is zero, a perfectly separating binary score attains it.
+
+\newpage
+\section{Exact equalized odds and intermediate tolerances}
+\begin{theorem}\label{thm:price}
+The sharp cost of moving from equal opportunity to equalized odds is
+\[
+  C_0=(N-m)\frac{\min(P,N)}{N}.
+\]
+\end{theorem}
+\begin{proof}
+At $e=0$ we have $H_F(u)=P(1-u)+NuF$. Its minimum is $\min(P,NF)$. Subtracting $mF$ gives an increasing or constant function up to $F=P/N$ and a decreasing function thereafter. On $[0,1]$ the maximum occurs at $F=\min(P,N)/N$. Substitution proves the claim.
+\end{proof}
+
+\paragraph{Computing the cost for $e>0$.}
+If $P\le me$, Corollary~\ref{cor:test} gives $C_e=0$. Otherwise define
+\[
+ F_*=\min\left\{1,\max\left\{\frac PN,\sqrt{\frac{Pe}{m}}\right\}\right\}.
+\]
+Then
+\[
+ C_e=\min\{(N-m)(F_*-e),\ (P-mF_*)(1-e/F_*)\}.
+\]
+Indeed, on $e<F\le\min(1,P/m)$ the first expression in the minimum is smaller up to $P/N$, after which the second is smaller. The first has slope $N-m\ge0$. The derivative of the second is $Pe/F^2-m$, changing sign at $\sqrt{Pe/m}$. Since $P>me$ this critical point lies between $e$ and $P/m$, and $P/N\le P/m$. Clipping at one gives the stated maximizer.
+
+\paragraph{Numerical illustration.}
+Suppose positive documents have mass $0.3$ and the two language groups have negative masses $0.1$ and $0.6$. The following are sharp population bounds for these masses.
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+FPR tolerance $e$ & Maximizing $F$ & Accuracy loss $C_e$\\
+\midrule
+$0$ & $3/7$ & $9/35$\\
+$1/10$ & $\sqrt{3/10}$ & $(\sqrt{0.3}-0.1)^2$\\
+$1/2$ & $1$ & $1/10$\\
+$1$ & $1$ & $0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+At exact parity the example on page 4 has equal opportunity error $3/70$ and equalized odds error $3/10$. Their difference is about $25.7$ percentage points. The maximizing score distribution can change with the tolerance.
+
+\newpage
+\section{Verification and scope}
+The accompanying Lean file quantifies over finite group types, all positive masses satisfying the normalization, and any choice of a group of minimum negative mass. It uses a relation for available rate pairs together with the attained floor at every recall. No derivatives or numerical ROC approximations enter the verified statements.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Declaration & Mathematical content\\
+\midrule
+\texttt{Proof.fixed} & Exact budget at each family of ROC regions\\
+\texttt{Proof.uniformUp} & Recall scaling and uniform sufficiency\\
+\texttt{Proof.binaryModel} & Admissibility of the two-valued score\\
+\texttt{Proof.uniformLo} & Matching lower bound\\
+\texttt{Proof.test} & Elimination of the recall variable\\
+\texttt{Proof.strictPrice} & Closed form for exact parity\\
+\texttt{BR.solution} & Combined budget equivalences\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The proof uses inequalities on budgets to avoid assuming that the optimum over recall is attained in a general system. For a finite score with randomized predictions, compactness also lets one work directly with minima. The formula for $F_*$ and the table are deductions from the verified test. The Lean check of the combined theorem uses only propositional extensionality, classical choice and quotient soundness.
+
+\paragraph{Implications for evaluation.}
+One can use the mass bound before estimating any score distributions. For an existing classifier, the group ROC regions give a more specific answer. In particular, identical lower boundaries imply zero additional cost regardless of the masses. If a deployed system cannot use group-aware randomization, the interval filling step may fail. Estimation of these boundaries from finite groups is a separate statistical problem.
+
+\paragraph{Acknowledgments.}
+We thank the catalogue team at Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivation, Lean formalization, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{3pt}
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0049.json}{Minimal cost of relaxing EOpp to EO}. Fair OP-E1, CS-J-FAIR-0049.
+\bibitem{hardt} M. Hardt, E. Price and N. Srebro. \href{https://arxiv.org/abs/1610.02413}{Equality of Opportunity in Supervised Learning}. \emph{Advances in Neural Information Processing Systems}, 29, 2016.
+\bibitem{zhong} M. Zhong and R. Tandon. \href{https://arxiv.org/abs/2405.07393}{Intrinsic Fairness-Accuracy Tradeoffs under Equalized Odds}. arXiv:2405.07393, 2024.
+\end{thebibliography}}
+\end{document}
