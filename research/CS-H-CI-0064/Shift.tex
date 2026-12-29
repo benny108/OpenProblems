@@ -1,0 +1,108 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp Mean Shifts under Nonresponse},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Mean shifts under nonresponse}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp Mean Shifts under Nonresponse}
+\begin{abstract}
+For an outcome with finitely many ordered levels, we map a marginal response odds bound to the exact interval of additive mean adjustments. Two explicit missing-outcome laws attain all tail bounds simultaneously. A minimum-width criterion alone selects the no-shift model. Given a feasible external interval of adjustments, the smallest odds factor covering that interval minimizes width. We show why no finite factor chosen solely from the observed law can guarantee coverage over all missingness mechanisms.
+\end{abstract}
+
+\section{Two sensitivity parameters}
+Work within one covariate stratum. Let $R$ indicate that an outcome $Y$ is recorded, with $0<\pi=\Pr(R=1)<1$. Denote the conditional laws of $Y$ given $R=1$ and $R=0$ by $P$ and $Q$. We use the conditional mean version of delta adjustment,
+\[
+ \delta=\E_Q Y-\E_P Y,\qquad
+ \E Y=\E_P Y+(1-\pi)\delta .
+\]
+Delta adjustment is also used in imputation models [1]. Here it specifies one moment. It imposes no translation of the entire distribution.
+
+For an outcome cell with positive masses $x$ under $P$ and $y$ under $Q$, Bayes' rule gives
+\[
+ \frac{\Pr(R=1\mid\text{cell})}{\Pr(R=0\mid\text{cell})}
+ \frac{1-\pi}{\pi}=\frac{x}{y}.
+\]
+Bounding this relative odds between $1/G$ and $G$ for $G=\Gamma\ge1$ gives $x/G\le y\le Gx$. We take these mass inequalities as the definition at zero mass. They imply common support for finite $G$. Summation preserves both inequalities on any union of cells.
+
+Write the outcome levels in descending order $v_0>\cdots>v_k$. For $i=1,\ldots,k$ set $w_i=v_{i-1}-v_i$ and let $p_i,q_i$ be the respective probabilities of the top $i$ levels. Append endpoints zero and one. Consecutive differences give the cell masses. Since each level equals $v_k$ plus its applicable gaps,
+\[
+ \delta=\sum_{i=1}^k w_i(q_i-p_i).
+\]
+This representation also handles a constant outcome by taking an empty sum.
+
+\newpage
+\section{Simultaneous attainment}
+For $0\le x\le1$ define
+\[
+ H_G(x)=\min\{Gx,\,1-(1-x)/G\},\qquad
+ L_G(x)=1-H_G(1-x).
+\]
+Applying the mass bounds to a tail and its complement gives
+$L_G(p_i)\le q_i\le H_G(p_i)$. To bound the mean sharply, all upper endpoints must be attainable by one law and all lower endpoints by another.
+
+\begin{theorem}
+For fixed $P$ and $G\ge1$ the compatible mean shifts form precisely the interval $[D_-(G),D_+(G)]$, where
+\[
+ D_-(G)=\sum_i w_i[L_G(p_i)-p_i],\qquad
+ D_+(G)=\sum_i w_i[H_G(p_i)-p_i].
+\]
+\end{theorem}
+\begin{proof}
+The tail inequalities and nonnegative gaps give necessity. Each affine function in the minimum defining $H_G$ has slope between $1/G$ and $G$. For $x\le y$ both increase by at least $(y-x)/G$ and at most $G(y-x)$. Taking minima preserves these two bounds on increments. Thus
+\[
+ (y-x)/G\le H_G(y)-H_G(x)\le G(y-x).
+\]
+Reflection gives the same conclusion for $L_G$. Both maps fix zero and one. Hence transforming every tail by either map gives a probability law whose individual cell masses satisfy the required bounds. This proves both endpoint claims.
+
+For $0\le t\le1$, the map $(1-t)L_G+tH_G$ has the same endpoints and increment bounds. Its mean shift varies continuously from $D_-(G)$ to $D_+(G)$, including the case where these coincide.
+\end{proof}
+
+\paragraph{Example with three levels.}
+Let the scores be $2,1,0$ with respondent probabilities $(1/5,1/2,3/10)$. At $G=2$, the tails $(1/5,7/10)$ map to $(2/5,17/20)$ above and $(1/10,2/5)$ below. The corresponding missing laws are $(2/5,9/20,3/20)$ and $(1/10,3/10,3/5)$. The resulting mean shift ranges from $-0.40$ to $0.35$. At a missing fraction of $20\%$, the overall mean ranges from $0.82$ to $0.97$.
+
+\newpage
+\section{What can minimum width select?}
+Define $W(G)=D_+(G)-D_-(G)$. As $G$ increases, $H_G(x)$ increases weakly and $L_G(x)$ decreases weakly. Consequently $W$ is nondecreasing. At $G=1$ both maps are the identity and $W(1)=0$. Minimizing width without a coverage constraint always admits $G=1$.
+
+\begin{theorem}
+Suppose an externally calibrated range $[a,b]$ is covered at some finite factor. Then
+\[
+ G_*=\min\{G\ge1:D_-(G)\le a,\quad b\le D_+(G)\}
+\]
+exists, covers each adjustment in $[a,b]$, and minimizes width among all factors meeting that constraint.
+\end{theorem}
+\begin{proof}
+The two endpoint functions are continuous on $[1,\infty)$ by the finite formulas. The feasible set is closed, nonempty and bounded below, so it contains its infimum. The first theorem gives attainability of each requested adjustment. Monotonicity of width gives optimality.
+\end{proof}
+
+One can double a trial upper factor until coverage holds, then bisect while retaining the feasible upper endpoint. With $a=b$ this inverts the mapping for one specified shift. Using empirical tails gives a plug-in calculation. It does not account for sampling uncertainty.
+
+\paragraph{Why the external constraint matters.}
+Suppose some $w_i>0$ has $0<p_i<1$. For any $B>G\ge1$, both branches of $H_B(p_i)$ strictly exceed $H_G(p_i)$. All other terms are nondecreasing. The upper law at $B$ therefore has shift strictly larger than $D_+(G)$. Keeping $P$ and $\pi$ fixed leaves the observed law unchanged. Whatever finite $G$ a rule returns on that law, this construction yields a compatible observed distribution with a missed shift.
+
+\paragraph{Relation to prior work.}
+Dorn and Guo [2] derive sharp sensitivity bounds via quantile balancing. Our finite proof uses tail increments and targets an additive mean difference. The risk-ratio proposal mentioned in [3] concerns a different scale.
+
+\small
+\paragraph{References}
+[1] J. Zhang et al. \href{https://arxiv.org/abs/2411.13829}{Sensitivity analysis methods for outcome missingness using substantive-model-compatible multiple imputation and their application in causal inference}.\\
+{}[2] J. Dorn and K. Guo. \href{https://arxiv.org/abs/2102.04543}{Sharp sensitivity analysis for inverse propensity weighting via quantile balancing}.\\
+{}[3] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0064.json}{Boundless Research, CS-H-CI-0064} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
