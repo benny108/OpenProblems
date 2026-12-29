@@ -300,3 +300,25 @@ Header.lean extends Space.lean. Index.readInputSpec derives the bit length N and
 
 ### Recovering the incident edges
 Decode.lean extends Header.lean. Index.recoverSpec recovers the sorted incident triple for every vertex from the encoded matrix. Index.scoreArr and Index.colourArr establish invariance of the score and colouring predicate. Index.fpDecoded removes the separate vertex argument from the conditional decision procedure. Its cost field still excludes decoding. Single-tape compilation remains open.
+
+### Real scores and approximate rankings
+
+[Curated.lean](Curated.lean) imports the catalogue module for CS-E-IR-0038. The theorem `realScore` identifies its logarithmic objective with the incidence score. Theorem `fromGoal` specializes the conditional driver to the actual search statement, including its encodings. Its clock still excludes incidence decoding and outer machine compilation.
+
+[GapSupport.lean](GapSupport.lean) factors the loss estimates from Discount.lean over the shared definitions in Decode.lean. [Robust.lean](Robust.lean) proves the following for the catalogue score at α = 1/2 on the cubic family with 2n vertices and 3n edges, n ≥ 1.
+
+* `attainable` equates three-edge-colourability with attainment of the relaxed ceiling divided by four.
+* `penalized` bounds the score of any ranking that fails the three-block test by the same ceiling divided by four minus 1/[8(2n+2)³]. The estimate follows from 1−1/t ≤ log t and log t ≤ t, applied to adjacent discounts.
+* `robust` and `relative` show that the test decides colourability for any feasible permutation with additive error strictly below 1/[8(2n+2)³] or with score at least (1−ε) times optimum for ε = 1/[100(3n+1)⁴]. The test only reads the order. It does not compare logarithms.
+
+With Lean 4.36.0, the repository's Mathlib environment and the two Boundless imports built, run in this directory with the local folder on the module search path.
+
+```sh
+export LEAN_PATH="$PWD${LEAN_PATH:+:$LEAN_PATH}"
+lean -o Decode.olean Decode.lean
+lean -o GapSupport.olean GapSupport.lean
+lean -o Curated.olean Curated.lean
+lean Robust.lean
+```
+
+These are partial results. The Lean proofs do not establish the full one-tape complexity reduction or settle the catalogue FP proposition.
