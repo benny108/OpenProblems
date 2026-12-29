@@ -47,3 +47,7 @@ Three models vote A, two vote B, T=5. Assume a in [0.30,0.35] and j <= 0.05. Plu
 For any fixed pair of B rounds, an adversary can put (A,B,OTHER) probabilities (7/8,0,1/8) on those rounds and (0,1,0) elsewhere. This satisfies the bounds but makes that fixed schedule score zero. Randomization protects against this concentration only when the adversary cannot observe the private draw before choosing truths. There is no realized-accuracy guarantee per draw.
 
 Run `python3 verify.py` with NumPy and SciPy. The example is synthetic. The program checks every group and schedule, solves the two marginal LPs and independently verifies the example with rational arithmetic.
+
+## Finite historical data
+
+See [the simultaneous confidence theorem and worked example](CONFIDENCE.md). Run `python3 confidence.py` for the synthetic checks. This extension targets a future batch drawn from a specified population, conditional on its canonical voting pattern.
