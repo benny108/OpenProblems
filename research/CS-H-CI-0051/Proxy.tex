@@ -19,11 +19,11 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small \href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Calibrating Sensitivity with\\[3pt]Dependent Proxies and Audits}
 \begin{abstract}
-How many audited records can two imperfect measurements of a hidden confounder replace? We study a symmetric binary model in which the measurements may have correlated errors. We derive the exact set of compatible treatment odds ratios and a finite-sample upper confidence bound. Two alternatives give matching lower bounds for fixed confidence. Near random assignment, sampling noise in the treatment--proxy correlations determines precision. Further from random assignment, uncertainty in the proxy reliabilities can dominate. We also show that a bound valid under dependent errors must sometimes remain wide even when the errors are independent. An independent audit sample limits this loss.
+How many audited records can two imperfect measurements of a hidden confounder replace? We study a symmetric binary model in which the measurements may have correlated errors. We derive the exact set of compatible treatment odds ratios and a finite-sample upper confidence bound with an explicit formula for the largest feasible alignment. Two alternatives give matching lower bounds for fixed confidence. Near random assignment, sampling noise in the treatment--proxy correlations determines precision. Further from random assignment, uncertainty in the proxy reliabilities can dominate. We also show that a bound valid under dependent errors must sometimes remain wide even when the errors are independent. An independent audit sample limits this loss.
 \end{abstract}
 
 \section{The calibration problem}
@@ -119,6 +119,32 @@ On the simultaneous event, $X\ge ta$, $Y\ge tb$ and $L\le ab$. Thus $S\ge t$. If
 If only $A$ is available but $a=d>0$ is known, project $\hat x/d+\varepsilon$ onto $[0,\tau]$. Its value lies in $[t,t+2\varepsilon]$ with probability at least $1-\alpha$ whenever $n\alpha(d\varepsilon)^2\ge1$, by Chebyshev's inequality. Without calibration the joint law depends only on $dt$.
 
 \newpage
+\section*{Computing the upper endpoint}
+The reliability cap of $1/2$ yields an immediate improvement. Put $J=\min(X,Y)$ and
+\[
+ B=\min\{S,J/(2L)\}.
+\]
+For every feasible $(s,a,b,z')$, we have $ab\ge L$, $a,b\le 1/2$ and therefore $\min(a,b)\ge2L$. Since $s\min(a,b)\le J$, a nonempty set implies $H\le B\le S$. On the simultaneous event all three bounds cover $t$ with the width in Theorem 2.
+
+\paragraph{Strict improvement.}
+Take $\lambda=0.1$, $\tau=0.5$, $\rho=0$, $r_n=0.01$, no audits and $(\hat x,\hat y,\hat z)=(0.21,0.07,0.11)$. Then $S=\sqrt{0.176}$ while $B=0.4$. The feasible point $(0.4,0.5,0.2,0.1)$ proves $H=B$.
+
+\paragraph{Exact endpoint on a nonempty set.}
+Write $Z_-=\hat z-r_n$, $D=1-Z_-$ and $k=(\sqrt{D^2+4L}-D)/2$. Then
+\[
+ H=\min\{B,J/k\}.
+\]
+Indeed, $D\ge0$, $k>0$ and $k(k+D)=L$. Feasibility requires $|a-b|\le D$, so the smaller mean $v$ satisfies $v(v+D)\ge L$ and $v\ge k$. This proves the upper bound.
+
+For the converse, let $s$ be the proposed endpoint. If $s=0$ the conclusion follows. Otherwise start from any feasible $(s_0,a_0,b_0,z_0)$ and set
+\[
+ a_1=\max\{\lambda,a_0s_0/s\},\qquad b_1=\max\{\lambda,b_0s_0/s\}.
+\]
+Since $s\ge s_0$, both means weakly decrease and their difference in absolute value cannot increase. The two fitted cross moments weakly increase but stay below $X,Y$ because $s\lambda\le J$. The audit interval still contains $s$. If $a_1b_1\ge L$, use $z_1=\min(z_0,a_1b_1+\rho)$. This stays in the observed interval, meets the tolerance, and preserves the difference constraint. The sum constraint follows from the original one when $z_1=z_0$ and from $a_1+b_1\le1$ otherwise.
+
+If $a_1b_1<L$, then $L=Z_- -\rho>\lambda^2$. Set $z_1=Z_->0$. Relabel so $X\ge Y$ and put $P=\min(1/2,X/s)$ and $Q=\min(1/2,Y/s)$. The pair $(\min(P,Q+D),Q)$ has product at least $L$. Indeed $PQ\ge L$ follows from $s\le\sqrt{XY/L}$, $s\le J/(2L)$ and $L\le1/4$. Also $Q\ge k$ since $s\le J/k$ and nonemptiness gives $k\le1/2$. This pair dominates $(a_1,b_1)$ coordinatewise because $|a_1-b_1|\le D$. Along the segment joining them all linear constraints hold, including the sum constraint since $z_1>0$. Continuity gives a point of product $L$, completing the construction.
+
+\newpage
 \section{Matching lower bounds}
 Fix confidence $90\%$. Let $W$ be the infimum over widths $w$ achievable by some statistic $H$ with $\Pr(t\le H\le t+w)\ge0.9$ for every model. Write $m^{-1/2}=+\infty$ at zero and define
 \[
@@ -167,7 +193,7 @@ Indeed model 1 requires $H\ge t_1$ with probability at least $0.9$, and the audi
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, the closed-form alternative in Theorem 2, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. The optimization formulation in Theorem 2 is proved on paper. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. The formula involving $J/k$ is proved on paper. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements

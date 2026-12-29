@@ -1,0 +1,960 @@
+import Mathlib.Analysis.LocallyConvex.Separation
+import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+import Mathlib.Analysis.Calculus.Deriv.MeanValue
+import Mathlib.Analysis.Calculus.Deriv.Inv
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+/-! CS-H-CI-0051. Minimax calibration under dependent proxy errors.
+Bin Huang (@benny108), assisted by OpenAI Codex. -/
+noncomputable section
+namespace Boundless.Curated.CS_H_CI_0051.Exact
+open Finset Real
+variable {S : Type} [Fintype S]
+def iid (n : ℕ) (p : S → ℝ) (x : Fin n → S) := ∏ i, p (x i)
+theorem total (n : ℕ) (p : S → ℝ) : ∑ x, iid n p x = (∑ i, p i)^n := by
+  simpa [iid] using (Fintype.prod_sum (κ:=fun _ : Fin n => S) (fun _ i => p i)).symm
+def mean (ν f : S → ℝ) := ∑ x, ν x * f x
+def avg {n : ℕ} (f : S → ℝ) (x : Fin n → S) := (∑ i, f (x i))/(n:ℝ)
+def miss {n : ℕ} (f : S → ℝ) (μ r : ℝ) (x : Fin n → S) : ℝ :=
+  if |avg f x - μ| ≤ r then 0 else 1
+
+
+theorem calculus (F G : ℝ → ℝ) (μ r : ℝ) (pf : ∀ x, 0 < F x)
+    (df : ∀ x, HasDerivAt F (G x) x) (dg : ∀ x, HasDerivAt G (F x) x)
+    (h0 : F 0 = 1) (g0 : G 0 = μ) (hr : 0 ≤ r) :
+    F r ≤ exp (r*μ+r^2/2) := by
+  have d (x : ℝ) := ((dg x).fun_div (df x) (pf x).ne').fun_sub (hasDerivAt_id' x)
+  have dec := antitone_of_hasDerivAt_nonpos d (by
+    intro x
+    change (F x * F x - G x * G x) / F x ^ 2 - 1 ≤ 0
+    rw [sub_nonpos,div_le_iff₀ (pow_pos (pf x) 2)]
+    nlinarith [sq_nonneg (G x)])
+  have de (x : ℝ) : HasDerivAt (fun y => log (F y) - (y*μ+y*y/2))
+      (G x/F x - (μ+x)) x := by
+    convert ((df x).log (pf x).ne').fun_sub
+      (((hasDerivAt_id' x).mul_const μ).fun_add
+      (((hasDerivAt_id' x).fun_mul (hasDerivAt_id' x)).div_const 2)) using 1
+    ring
+  have mono : AntitoneOn (fun x => log (F x) - (x*μ+x*x/2)) (Set.Ici 0) := by
+    apply antitoneOn_of_deriv_nonpos (convex_Ici (0:ℝ))
+    · exact fun x _ => (de x).continuousAt.continuousWithinAt
+    · exact fun x _ => (de x).differentiableAt.differentiableWithinAt
+    intro x hx
+    rw [(de x).deriv]
+    have hx0 : x ∈ Set.Ici (0:ℝ) := interior_subset hx
+    have a : G x / F x - x ≤ G 0 / F 0 - 0 := dec (Set.mem_Ici.mp hx0)
+    rw [h0,g0,div_one] at a
+    linarith only [a]
+  have h := mono (Set.mem_Ici.mpr le_rfl) (Set.mem_Ici.mpr hr) hr
+  simp [h0] at h
+  exact (log_le_iff_le_exp (pf r)).mp (by linarith only [h])
+
+theorem mgfBound (p f : S → ℝ) (μ : ℝ)
+    (hp : ∀ i, 0 ≤ p i) (sp : ∑ i, p i = 1)
+    (hm : mean p f = μ) (hf : ∀ i, f i ^ 2 = 1)
+    (r : ℝ) (hr : 0 ≤ r) :
+    ∑ i, p i*exp (r*f i) ≤ exp (r*μ+r^2/2) := by
+  let F := fun x : ℝ => ∑ i, p i*exp (x*f i)
+  let G := fun x : ℝ => ∑ i, p i*f i*exp (x*f i)
+  have pf (x : ℝ) : 0 < F x := by
+    have e : ∃ i ∈ univ, 0 < p i := by
+      by_contra! a
+      have u : ∑ i, p i ≤ 0 := sum_nonpos a
+      linarith
+    obtain ⟨i,hi,h⟩ := e
+    exact sum_pos' (fun j _ => mul_nonneg (hp j) (exp_pos _).le) ⟨i,hi,mul_pos h (exp_pos _)⟩
+  have df (x : ℝ) : HasDerivAt F (G x) x := by
+    apply HasDerivAt.fun_sum (A:=fun i y => p i*exp (y*f i))
+    intro i _
+    convert (((hasDerivAt_id' x).mul_const (f i)).exp.const_mul (p i)) using 1
+    ring
+  have dg (x : ℝ) : HasDerivAt G (F x) x := by
+    apply HasDerivAt.fun_sum (A:=fun i y => p i*f i*exp (y*f i))
+    intro i _
+    convert (((hasDerivAt_id' x).mul_const (f i)).exp.const_mul (p i*f i)) using 1
+    linear_combination -p i * exp (x*f i) * hf i
+  have h0 : F 0 = 1 := by simp [F,sp]
+  have g0 : G 0 = μ := by simpa [G,mean] using hm
+  exact calculus F G μ r pf df dg h0 g0 hr
+
+def bet {n : ℕ} (f : S → ℝ) (μ r : ℝ) (x : Fin n → S) :=
+  exp (r*(∑ i, f (x i)) - n*(r*(μ+r)))
+
+theorem expLower : 80 ≤ exp (9/2) := by
+  have e : (9:ℝ)/2 = (100:ℕ)*(9/200:ℝ) := by norm_num
+  rw [e,exp_nat_mul]
+  exact le_trans (by norm_num : (80:ℝ) ≤ (9/200+1)^100)
+    (pow_le_pow_left₀ (by norm_num) (add_one_le_exp _) _)
+
+theorem betMean (n : ℕ) (p f : S → ℝ) (μ r : ℝ)
+    (hp : ∀ i, 0 ≤ p i) (sp : ∑ i, p i = 1)
+    (hm : mean p f = μ) (hf : ∀ i, f i ^ 2 = 1)
+    (hr : 0 < r) :
+    mean (iid n p) (bet f μ r) ≤ exp (-(n*r^2/2)) := by
+  have a := mgfBound p f μ hp sp hm hf r hr.le
+  have g (x : Fin n → S) : iid n p x * bet f μ r x =
+      iid n (fun i => p i*exp (r*f i)) x / exp (n*(r*(μ+r))) := by
+    unfold bet iid
+    rw [exp_sub,← mul_div_assoc,prod_mul_distrib,← exp_sum,← mul_sum]
+  unfold mean
+  simp only [g,div_eq_mul_inv,← sum_mul,total]
+  rw [← div_eq_mul_inv]
+  have h := pow_le_pow_left₀ (sum_nonneg fun i _ => mul_nonneg (hp i) (exp_pos _).le) a n
+  rw [← exp_nat_mul] at h
+  refine le_trans (div_le_div_of_nonneg_right h (exp_pos _).le) ?_
+  rw [← exp_sub]
+  exact exp_le_exp.mpr (by linarith)
+
+theorem tailBound (n : ℕ) (p f : S → ℝ) (μ r α : ℝ)
+    (hp : ∀ i, 0 ≤ p i) (sp : ∑ i, p i = 1)
+    (hm : mean p f = μ) (hf : ∀ i, f i ^ 2 = 1)
+    (hr : 0 < r) (hα : 0 ≤ α)
+    (hn : (n=0 ∧ |μ| ≤ r) ∨ (0 < n ∧ exp (-(n*r^2/2)) ≤ α/2)) :
+    mean (iid n p) (miss f μ r) ≤ α := by
+  rcases hn with ⟨rfl,hb⟩|⟨h,hb⟩
+  · simpa [mean,miss,avg,hb] using hα
+  have hN : 0 < (n:ℝ) := by exact_mod_cast h
+  have a := betMean n p f μ r hp sp hm hf hr
+  have b := betMean n p (fun i => -f i) (-μ) r hp sp
+    (by simpa [mean,mul_neg,sum_neg_distrib] using congrArg Neg.neg hm)
+    (by simp [hf]) hr
+  refine le_trans ?_ (show mean (iid n p) (bet f μ r) +
+    mean (iid n p) (bet (fun i => -f i) (-μ) r) ≤ α by linarith)
+  unfold mean
+  rw [← sum_add_distrib]
+  apply sum_le_sum
+  intro x _
+  rw [← mul_add]
+  apply mul_le_mul_of_nonneg_left _ (prod_nonneg fun i _ => hp _)
+  unfold miss bet
+  rw [sum_neg_distrib]
+  split
+  · positivity
+  rename_i he
+  rw [abs_le,avg] at he
+  by_cases k : (∑ i, f (x i))/(n:ℝ) - μ ≤ r
+  · have l : (∑ i, f (x i))/(n:ℝ) < μ-r := by
+      by_contra! e
+      exact he ⟨by linarith,k⟩
+    have d := (div_lt_iff₀ hN).mp l
+    apply le_add_of_nonneg_of_le (exp_pos _).le
+    rw [Real.one_le_exp_iff]
+    linarith [mul_lt_mul_of_pos_left d hr]
+  · have d := (lt_div_iff₀ hN).mp (show μ+r < (∑ i, f (x i))/(n:ℝ) by linarith)
+    apply le_add_of_le_of_nonneg _ (exp_pos _).le
+    rw [Real.one_le_exp_iff]
+    linarith [mul_lt_mul_of_pos_left d hr]
+
+theorem control (x : ℝ) (hx : 0 ≤ x) (n : ℕ) :
+    (1+x)^n * (1-n*x) ≤ 1 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ, Nat.cast_succ,mul_assoc]
+    apply le_trans _ ih
+    exact mul_le_mul_of_nonneg_left (by nlinarith [mul_nonneg (by positivity : 0 ≤ (n:ℝ)+1) (sq_nonneg x)]) (by positivity)
+
+theorem jointOverlap (p g : S → ℝ) (hp : ∀ s, 0 ≤ p s)
+    (sp : ∑ s, p s = 1) (sg : ∑ s, p s * g s = 1)
+    (sq : ∑ s, p s * g s ^ 2 ≤ 5/4) :
+    3/4 ≤ ∑ s, min (p s) (p s * g s) := by
+  have h (s : S) :
+      3/2 * (p s*g s) - p s / 8 - (p s*g s^2)/2 ≤ min (p s) (p s*g s) := by
+    exact le_min (by linarith [mul_nonneg (hp s) (sq_nonneg (g s - 3/2))])
+      (by linarith [mul_nonneg (hp s) (sq_nonneg (g s - 1/2))])
+  refine le_trans ?_ (sum_le_sum fun i _ => h i)
+  rw [sum_sub_distrib,sum_sub_distrib,← mul_sum,sg]
+  simp only [div_eq_mul_inv, ← sum_mul, sp]
+  linarith
+
+theorem productOverlap (n : ℕ) (p g : S → ℝ) (hp : ∀ s, 0 ≤ p s)
+    (sp : ∑ s, p s = 1) (sg : ∑ s, p s * g s = 1)
+    (sq : (n:ℝ)*((∑ s, p s*g s^2)-1) ≤ 1/16) :
+    3/4 ≤ ∑ x, min (iid n p x) (iid n (fun s => p s*g s) x) := by
+  have mul (x : Fin n → S) : iid n (fun s => p s*g s) x = iid n p x * iid n g x :=
+    prod_mul_distrib
+  simp only [mul]
+  refine jointOverlap _ _ (fun x => prod_nonneg fun i _ => hp _) (by rw [total,sp,one_pow]) ?_ ?_
+  · simp only [← mul]
+    rw [total,sg,one_pow]
+  have e (x : Fin n → S) : iid n p x * iid n g x ^ 2 =
+      iid n (fun s => p s*g s^2) x := by simp only [iid,prod_mul_distrib,prod_pow]
+  simp only [e]
+  rw [total]
+  let a := ∑ s, p s*g s^2
+  have ha : 0 ≤ a := sum_nonneg fun i _ => mul_nonneg (hp i) (sq_nonneg _)
+  change a^n ≤ 5/4
+  rcases le_total a 1 with h|h
+  · linarith [show a^n ≤ 1 from pow_le_one₀ ha h]
+  have z := control (a-1) (sub_nonneg.mpr h) n
+  rw [show 1+(a-1)=a by ring] at z
+  change (n:ℝ)*(a-1) ≤ 1/16 at sq
+  linarith [mul_le_mul_of_nonneg_left sq (pow_nonneg ha n)]
+
+def close (n : ℕ) (p q : S → ℝ) :=
+  3/4 ≤ ∑ x, min (iid n p x) (iid n q x)
+
+theorem near (n : ℕ) (p q : S → ℝ) (r : ℝ)
+    (hp : ∀ i, 1/16 ≤ p i) (sp : ∑ i, p i = 1) (sq : ∑ i, q i = 1)
+    (hd : ∀ i, |q i-p i| ≤ r/64)
+    (hk : Fintype.card S ≤ 8) (hn : (n:ℝ)*r^2 ≤ 1) : close n p q := by
+  let g := fun i => q i/p i
+  have e (i : S) : p i*g i = q i := mul_div_cancel₀ _ (by linarith [hp i])
+  have b (i : S) : p i*g i^2 ≤ 2*q i-p i+r^2/256 := by
+    have h := pow_le_pow_left₀ (abs_nonneg _) (hd i) 2
+    rw [sq_abs,← e i] at h
+    have u : p i*(g i-1)^2 ≤ r^2/256 := by
+      apply le_of_mul_le_mul_left _ (show 0 < p i by linarith [hp i])
+      linarith [mul_le_mul_of_nonneg_right (hp i) (sq_nonneg r)]
+    linarith [e i]
+  have a := sum_le_sum (s:=univ) (fun i _ => b i)
+  rw [sum_add_distrib,sum_sub_distrib,← mul_sum,sp,sq,sum_const,card_univ,nsmul_eq_mul] at a
+  have hk' : (Fintype.card S : ℝ) ≤ 8 := by exact_mod_cast hk
+  have c : (∑ i, p i*g i^2)-1 ≤ r^2/32 := by
+    linarith [mul_le_mul_of_nonneg_right hk' (sq_nonneg r)]
+  have v := productOverlap n p g (fun i => by linarith [hp i]) sp (by simp only [e,sq])
+    (by linarith [mul_le_mul_of_nonneg_left c (Nat.cast_nonneg n : (0:ℝ) ≤ n)])
+  unfold close
+  simpa only [e] using v
+
+variable {U : Type} [Fintype U]
+def joint (p : S → ℝ) (q : U → ℝ) (o : S × U) := p o.1*q o.2
+def loss (p : S → ℝ) (H : S → ℝ) (t w : ℝ) :=
+  ∑ i, if t ≤ H i ∧ H i ≤ t+w then (0:ℝ) else p i
+
+theorem separate (n m : ℕ) (p q : S → ℝ) (a b : U → ℝ)
+    (hp : ∀ i, 0 ≤ p i) (hq : ∀ i, 0 ≤ q i) (ha : ∀ i, 0 ≤ a i) (hb : ∀ i, 0 ≤ b i)
+    (hr : close n p q) (hu : close m a b) (t s w : ℝ)
+    (H : ((Fin n → S) × (Fin m → U)) → ℝ)
+    (h0 : loss (joint (iid n p) (iid m a)) H t w ≤ 1/10)
+    (h1 : loss (joint (iid n q) (iid m b)) H s w ≤ 1/10) :
+    s-t ≤ w := by
+  by_contra! bad
+  unfold close at hr hu
+  have k := mul_le_mul hr hu (by norm_num) (by linarith)
+  apply (show ¬ ((3:ℝ)/4*(3/4) ≤ 1/10+1/10) by norm_num)
+  refine k.trans (le_trans ?_ (add_le_add h0 h1))
+  unfold loss
+  rw [← sum_add_distrib,Fintype.sum_prod_type,sum_mul]
+  apply sum_le_sum
+  intro x _
+  rw [mul_sum]
+  apply sum_le_sum
+  intro y _
+  have u := le_min (show 0 ≤ iid n p x from prod_nonneg fun i _ => hp _)
+    (show 0 ≤ iid n q x from prod_nonneg fun i _ => hq _)
+  have v := le_min (show 0 ≤ iid m a y from prod_nonneg fun i _ => ha _)
+    (show 0 ≤ iid m b y from prod_nonneg fun i _ => hb _)
+  have f := mul_le_mul (min_le_left (iid n p x) (iid n q x)) (min_le_left _ _) v (u.trans (min_le_left _ _))
+  have g := mul_le_mul (min_le_right (iid n p x) (iid n q x)) (min_le_right _ _) v (u.trans (min_le_right _ _))
+  dsimp only [joint]
+  split_ifs with i j
+  · linarith [i.2,j.1]
+  · simpa using g
+  · simpa using f
+  · linarith [mul_nonneg u v]
+
+abbrev Triple := Bool × Bool × Bool
+abbrev Pair := Bool × Bool
+def bit (i : Bool) : ℝ := if i then 1 else -1
+def routine (t a b z : ℝ) (o : Triple) :=
+  (1+bit o.1*bit o.2.1*(t*a)+bit o.1*bit o.2.2*(t*b)+bit o.2.1*bit o.2.2*z)/8
+def audit (t : ℝ) (o : Pair) := (1+bit o.1*bit o.2*t)/4
+def model (l τ ρ t a b z : ℝ) :=
+  0 ≤ t ∧ t ≤ τ ∧ l ≤ a ∧ a ≤ 1/2 ∧ l ≤ b ∧ b ≤ 1/2 ∧ |z-a*b| ≤ ρ ∧
+  ∀ i j, 0 ≤ (1+bit i*a+bit j*b+bit i*bit j*z)/4
+abbrev Sample (n m : ℕ) := (Fin n → Triple) × (Fin m → Pair)
+def honest {n m : ℕ} (l τ ρ w : ℝ) (H : Sample n m → ℝ) :=
+  ∀ t a b z, model l τ ρ t a b z →
+    loss (joint (iid n (routine t a b z)) (iid m (audit t))) H t w ≤ 1/10
+theorem routineTotal (t a b z : ℝ) : ∑ i, routine t a b z i = 1 := by
+  simp [routine,bit,Fintype.sum_prod_type]
+  ring
+theorem auditTotal (t : ℝ) : ∑ i, audit t i = 1 := by
+  simp [audit,bit,Fintype.sum_prod_type]
+  ring
+theorem baseline {t a z : ℝ} (ht : 0 ≤ t) (hu : t ≤ 1/2)
+    (ha : 0 ≤ a) (hb : a ≤ 1/4) (hz : 0 ≤ z) (hv : z ≤ 1/16) :
+    ∀ o, 1/16 ≤ routine t a a z o := by
+  have h : 0 ≤ t*a := by positivity
+  have k : t*a ≤ 1/8 := by nlinarith [mul_le_mul hu hb ha (by norm_num)]
+  rintro ⟨i,j,u⟩
+  cases i <;> cases j <;> cases u <;> simp [routine,bit] <;> linarith
+
+theorem auditBase {t : ℝ} (ht : 0 ≤ t) (hu : t ≤ 1/2) :
+    ∀ o, 1/16 ≤ audit t o := by
+  rintro ⟨i,j⟩
+  cases i <;> cases j <;> simp [audit,bit] <;> linarith
+
+theorem submodel {l τ ρ t a z : ℝ} (hl : 0 < l) (ht : 0 ≤ t) (hu : t ≤ τ)
+    (ha : l ≤ a) (hb : a ≤ 1/4) (hz : 0 ≤ z) (hv : z ≤ 1/16)
+    (hc : |z-a^2| ≤ ρ) : model l τ ρ t a a z := by
+  refine ⟨ht,hu,ha,by linarith,ha,by linarith,by simpa [sq] using hc,?_⟩
+  intro i j
+  cases i <;> cases j <;> simp [bit] <;> linarith
+
+theorem comparison {n m : ℕ} {H : Sample n m → ℝ} {l τ ρ w r v t s a b z y : ℝ}
+    (hl : 0 < l) (hu : τ ≤ 1/2) (hw : honest l τ ρ w H)
+    (hn : (n:ℝ)*r^2 ≤ 1) (hm : (m:ℝ)*v^2 ≤ 1)
+    (ht : 0 ≤ t) (hs : t ≤ s) (hc : s ≤ τ) (hd : s-t ≤ v/16)
+    (ha : l ≤ a) (ha' : a ≤ 1/4) (hb : l ≤ b) (hb' : b ≤ 1/4)
+    (hy : 0 ≤ y) (hzy : y ≤ z) (hz : z ≤ 1/16)
+    (hp : |z-a^2| ≤ ρ) (hq : |y-b^2| ≤ ρ)
+    (hxy : 0 ≤ s*b-t*a) (hr : 2*(s*b-t*a)+(z-y) ≤ r/8) :
+    s-t ≤ w := by
+  have A := baseline ht (hs.trans (hc.trans hu)) (hl.le.trans ha) ha' (hy.trans hzy) hz
+  have B := baseline (ht.trans hs) (hc.trans hu) (hl.le.trans hb) hb' hy (hzy.trans hz)
+  have C := auditBase ht (hs.trans (hc.trans hu))
+  have D := auditBase (ht.trans hs) (hc.trans hu)
+  refine separate n m _ _ _ _ (fun i => (by norm_num : (0:ℝ) ≤ 1/16).trans (A i))
+    (fun i => (by norm_num : (0:ℝ) ≤ 1/16).trans (B i))
+    (fun i => (by norm_num : (0:ℝ) ≤ 1/16).trans (C i))
+    (fun i => (by norm_num : (0:ℝ) ≤ 1/16).trans (D i)) ?_ ?_ t s w H
+    (hw _ _ _ _ (submodel hl ht (hs.trans hc) ha ha' (hy.trans hzy) hz hp))
+    (hw _ _ _ _ (submodel hl (ht.trans hs) hc hb hb' hy (hzy.trans hz) hq))
+  · apply near n _ _ r A (routineTotal _ _ _ _) (routineTotal _ _ _ _) _ (by decide) hn
+    rintro ⟨i,j,k⟩
+    cases i <;> cases j <;> cases k <;> simp [routine,bit,abs_le] <;> constructor <;> linarith
+  · apply near m _ _ v C (auditTotal _) (auditTotal _) _ (by decide) hm
+    rintro ⟨i,j⟩
+    cases i <;> cases j <;> simp [audit,bit,abs_le] <;> constructor <;> linarith
+
+theorem firstPair {n m : ℕ} {H : Sample n m → ℝ} {l τ ρ w r v : ℝ}
+    (hl : 0 < l) (hl' : l ≤ 1/8) (ht : 0 < τ) (hu : τ ≤ 1/2) (hc : 0 ≤ ρ)
+    (hw : honest l τ ρ w H) (hr : 0 < r) (hv : 0 < v)
+    (hn : (n:ℝ)*r^2 ≤ 1) (hm : (m:ℝ)*v^2 ≤ 1) :
+    min (min τ v) (r/l) / 128 ≤ w := by
+  let h := min (min τ v) (r/l) / 128
+  have hp : 0 < h := by unfold h; positivity
+  have e : 128*h ≤ min (min τ v) (r/l) := by unfold h; linarith
+  obtain ⟨⟨h1,h2⟩,h3⟩ := (show (128*h ≤ τ ∧ 128*h ≤ v) ∧ 128*h ≤ r/l by
+    simpa only [le_min_iff] using e)
+  have hz : l^2 ≤ 1/16 := by nlinarith
+  have ha : l ≤ 1/4 := by linarith
+  have he : |l^2-l^2| ≤ ρ := by simpa using hc
+  have k := comparison hl hu hw hn hm (le_refl (0:ℝ)) hp.le (by linarith) (by linarith)
+    le_rfl ha le_rfl ha (sq_nonneg l) le_rfl hz he he (by nlinarith)
+    (by linarith [(le_div_iff₀ hl).mp h3])
+  simpa using k
+
+theorem secondPair {n m : ℕ} {H : Sample n m → ℝ} {l τ ρ w r v : ℝ}
+    (hl : 0 < l) (hl' : l ≤ 1/8) (ht : 0 < τ) (hu : τ ≤ 1/2) (hc : 0 ≤ ρ)
+    (hw : honest l τ ρ w H) (hr : 0 < r) (hv : 0 < v)
+    (hn : (n:ℝ)*r^2 ≤ 1) (hm : (m:ℝ)*v^2 ≤ 1) :
+    min (min τ v) (τ*(ρ+r)/l^2) / 128 ≤ w := by
+  let h := min (min τ v) (τ*(ρ+r)/l^2) / 128
+  let t := τ/2
+  let b := 2*l*t/(t+h)
+  have hp : 0 < h := by unfold h; positivity
+  have et : t = τ/2 := rfl
+  have pt : 0 < t := by linarith
+  have e : 128*h ≤ min (min τ v) (τ*(ρ+r)/l^2) := by unfold h; linarith
+  obtain ⟨⟨h1,h2⟩,h3⟩ := (show (128*h ≤ τ ∧ 128*h ≤ v) ∧ 128*h ≤ τ*(ρ+r)/l^2 by
+    simpa only [le_min_iff] using e)
+  have ht' : h ≤ t := by linarith
+  have f : (t+h)*b = t*(2*l) := by
+    unfold b
+    rw [mul_div_cancel₀ _ (by positivity)]
+    ring
+  have lo : l ≤ b := (le_div_iff₀ (by positivity : 0 < t+h)).mpr (by nlinarith)
+  have hi : b < 2*l := (div_lt_iff₀ (by positivity : 0 < t+h)).mpr (by nlinarith)
+  let z := (2*l)^2
+  have hz : z ≤ 1/16 := by unfold z; nlinarith
+  have hzb : b^2 ≤ z := pow_le_pow_left₀ (hl.le.trans lo) hi.le 2
+  have d : z-b^2 ≤ (ρ+r)/8 := by
+    apply le_of_mul_le_mul_left _ pt
+    have k : t*(2*l-b) = h*b := by linarith
+    calc
+      t*(z-b^2) = t*(2*l-b)*(2*l+b) := by unfold z; ring
+      _ = h*b*(2*l+b) := by rw [k]
+      _ ≤ h*(2*l)*(4*l) := mul_le_mul (by nlinarith) (by linarith) (by linarith) (by positivity)
+      _ ≤ t*((ρ+r)/8) := by
+        rw [et]
+        linarith [(le_div_iff₀ (pow_pos hl 2)).mp h3]
+  let y := min z (b^2+ρ)
+  have hy : b^2 ≤ y := le_min hzb (by linarith)
+  have hyz : y ≤ z := min_le_left _ _
+  have hcy : |y-b^2| ≤ ρ := by
+    rw [abs_of_nonneg (sub_nonneg.mpr hy)]
+    linarith [show y ≤ b^2+ρ from min_le_right _ _]
+  have hd : z-y ≤ r/8 := by
+    unfold y
+    rcases le_total z (b^2+ρ) with h|h
+    · rw [min_eq_left h]; linarith
+    · rw [min_eq_right h]; linarith
+  have k := comparison hl hu hw hn hm pt.le (show t ≤ t+h by linarith) (by linarith)
+    (by linarith) (show l ≤ 2*l by linarith) (by linarith) lo (by linarith)
+    ((sq_nonneg b).trans hy) hyz hz (by simpa [z] using hc) hcy (by linarith) (by linarith)
+  change h ≤ w
+  linarith
+
+/-- At zero audit size the audit cap is omitted by setting v = τ. -/
+def radius (m : ℕ) (τ : ℝ) := if m = 0 then τ else 1/Real.sqrt (m:ℝ)
+def rate (n m : ℕ) (l τ ρ : ℝ) :=
+  min (min τ (radius m τ)) (1/(l*Real.sqrt (n:ℝ))+τ/l^2*(ρ+1/Real.sqrt (n:ℝ)))
+def minimax (n m : ℕ) (l τ ρ : ℝ) :=
+  sInf {w : ℝ | ∃ H : Sample n m → ℝ, honest l τ ρ w H}
+
+theorem resolution (n : ℕ) (τ : ℝ) (ht : 0 < τ) :
+    0 < radius n τ ∧ (n:ℝ)*(radius n τ)^2 ≤ 1 := by
+  unfold radius
+  split
+  · rename_i e
+    subst n
+    simpa using ht
+  rename_i h
+  have hn : 0 < (n:ℝ) := by exact_mod_cast Nat.pos_of_ne_zero h
+  refine ⟨by positivity,?_⟩
+  rw [div_pow,Real.sq_sqrt hn.le,one_pow,mul_div_cancel₀ _ hn.ne']
+
+/-- The lower half of Theorem 3 for the full routine triples and audit
+pairs, with an arbitrary statistic of both samples and 90% coverage. -/
+theorem minimaxLower (n m : ℕ) (l τ ρ : ℝ) (hn : 0 < n) (hl : 0 < l)
+    (hl' : l ≤ 1/8) (ht : 0 < τ) (hu : τ ≤ 1/2) (hc : 0 ≤ ρ) :
+    rate n m l τ ρ / 256 ≤ minimax n m l τ ρ := by
+  apply le_csInf
+  · refine ⟨τ,fun _ => τ,?_⟩
+    intro t a b z h
+    have e := h.2.1
+    have f : τ ≤ t+τ := by linarith [h.1]
+    norm_num [loss,e,f]
+  rintro w ⟨H,hw⟩
+  obtain ⟨pr,hr⟩ := resolution n τ ht
+  obtain ⟨pv,hv⟩ := resolution m τ ht
+  have h1 := firstPair hl hl' ht hu hc hw pr pv hr hv
+  have h2 := secondPair hl hl' ht hu hc hw pr pv hr hv
+  let L := min τ (radius m τ)
+  let x := radius n τ / l
+  let y := τ*(ρ+radius n τ)/l^2
+  have h3 : min L (x+y) ≤ min L x + min L y := by
+    have pa : 0 ≤ min L x := by unfold L x; positivity
+    have pb : 0 ≤ min L y := by unfold L y; positivity
+    rcases le_total L x with u|u
+    · rw [min_eq_left u]
+      linarith [min_le_left L (x+y)]
+    rw [min_eq_right u]
+    rcases le_total L y with v|v
+    · rw [min_eq_left v]
+      linarith [min_le_left L (x+y),show 0 ≤ x by unfold x; positivity]
+    rw [min_eq_right v]
+    exact min_le_right _ _
+  have e : rate n m l τ ρ = min L (x+y) := by
+    unfold rate L x y
+    rw [show radius n τ = 1/Real.sqrt (n:ℝ) by simp [radius,hn.ne']]
+    congr 1
+    ring
+  rw [e]
+  change min L x / 128 ≤ w at h1
+  change min L y / 128 ≤ w at h2
+  linarith
+theorem diameter {l a b A B t s δ η : ℝ}
+    (hl : 0 < l) (hA : l ≤ A) (hB : l ≤ B)
+    (ht : 0 ≤ t) (hd : 0 ≤ δ) (he : 0 ≤ η)
+    (hx : s*A ≤ t*a+δ) (hy : s*B ≤ t*b+δ) (hz : a*b ≤ A*B+η) :
+    s ≤ t + δ/l + t*η/l^2 := by
+  have pa := hl.trans_le hA
+  have pb := hl.trans_le hB
+  have pr : 0 ≤ η/l^2 := by positivity
+  have aux (c C : ℝ) (hc : l ≤ C) (h : s*C ≤ t*c+δ) (hu : c ≤ C*(1+η/l^2)) :
+      s ≤ t + δ/l + t*η/l^2 := by
+    apply le_of_mul_le_mul_right _ (hl.trans_le hc)
+    have hh := mul_le_mul_of_nonneg_left hc (div_nonneg hd hl.le)
+    rw [div_mul_cancel₀ _ hl.ne'] at hh
+    linarith [mul_le_mul_of_nonneg_left hu ht,show t*η/l^2=t*(η/l^2) by ring,
+      show t*η/l^2*C=t*(C*(η/l^2)) by ring]
+  by_cases h : a ≤ A*(1+η/l^2)
+  · exact aux a A hA hx h
+  apply aux b B hB hy
+  by_contra! hb
+  have p := mul_lt_mul_of_pos_right (lt_of_not_ge h) (show 0 < b by
+    exact lt_trans (by positivity) hb)
+  have q := mul_le_mul_of_nonneg_left (show B ≤ b by nlinarith) (show 0 ≤ A*(1+η/l^2) by positivity)
+  have k := mul_le_mul_of_nonneg_right (show l^2 ≤ A*B by nlinarith [mul_le_mul hA hB hl.le pa.le]) pr
+  rw [mul_div_cancel₀ _ (pow_ne_zero 2 hl.ne')] at k
+  linarith
+
+def upper (l τ ρ r q x y z w : ℝ) :=
+  let X := max 0 (x+r)
+  let Y := max 0 (y+r)
+  let L := max (l^2) (z-r-ρ)
+  min (min τ (max 0 (w+q))) (min (min (X/l) (Y/l)) (Real.sqrt (X*Y/L)))
+def width (l τ ρ r q t : ℝ) := min (min τ (2*q)) (2*r/l+t*(2*(r+ρ))/l^2)
+
+theorem closedForm {l τ ρ r q x y z w t a b c : ℝ}
+    (hl : 0 < l) (ha : l ≤ a) (hb : l ≤ b) (ht : 0 ≤ t) (hu : t ≤ τ)
+    (hc : |c-a*b| ≤ ρ) (hx : |x-t*a| ≤ r) (hy : |y-t*b| ≤ r)
+    (hz : |z-c| ≤ r) (hw : |w-t| ≤ q) :
+    t ≤ upper l τ ρ r q x y z w ∧ upper l τ ρ r q x y z w ≤ t+width l τ ρ r q t := by
+  have hr := (abs_nonneg _).trans hx
+  have hρ := (abs_nonneg _).trans hc
+  rw [abs_le] at hx hy hz hw hc
+  let X := max 0 (x+r)
+  let Y := max 0 (y+r)
+  let L := max (l^2) (z-r-ρ)
+  let s := upper l τ ρ r q x y z w
+  have hx' : t*a ≤ X := le_max_of_le_right (by linarith)
+  have hy' : t*b ≤ Y := le_max_of_le_right (by linarith)
+  have px := mul_nonneg ht (hl.le.trans ha)
+  have py := mul_nonneg ht (hl.le.trans hb)
+  have hL : 0 < L := lt_of_lt_of_le (pow_pos hl 2) (le_max_left _ _)
+  have hL' : L ≤ a*b := max_le (by nlinarith [mul_le_mul ha hb hl.le (hl.le.trans ha)]) (by linarith)
+  have hts : t ≤ s := by
+    refine le_min (le_min hu (le_max_of_le_right (by linarith))) (le_min (le_min ?_ ?_) ?_)
+    · exact (le_div_iff₀ hl).mpr ((mul_le_mul_of_nonneg_left ha ht).trans hx')
+    · exact (le_div_iff₀ hl).mpr ((mul_le_mul_of_nonneg_left hb ht).trans hy')
+    apply Real.le_sqrt_of_sq_le
+    apply (le_div_iff₀ hL).mpr
+    calc
+      t^2*L ≤ t^2*(a*b) := mul_le_mul_of_nonneg_left hL' (sq_nonneg _)
+      _ = t*a*(t*b) := by ring
+      _ ≤ X*Y := mul_le_mul hx' hy' py (px.trans hx')
+  refine ⟨hts,?_⟩
+  have hs : s ≤ min τ (max 0 (w+q)) := min_le_left _ _
+  have hv : s ≤ min (min (X/l) (Y/l)) (Real.sqrt (X*Y/L)) := min_le_right _ _
+  change s ≤ t + _
+  unfold width
+  rw [← sub_le_iff_le_add' ]
+  apply le_min
+  · have h := le_min_iff.mp hs
+    have hw' : s ≤ w+q := h.2.trans (max_le (by linarith) le_rfl)
+    exact le_min (by linarith) (by linarith)
+  have hpos : 0 ≤ 2*r/l+t*(2*(r+ρ))/l^2 := by positivity
+  rcases eq_or_lt_of_le (ht.trans hts) with e|sp
+  · linarith
+  have h1 := le_min_iff.mp hv
+  have h2 := le_min_iff.mp h1.1
+  rw [sub_le_iff_le_add',← add_assoc]
+  apply diameter (A:=X/s) (B:=Y/s) (a:=a) (b:=b) hl _ _ ht (by positivity) (by positivity)
+  · rw [mul_div_cancel₀ _ sp.ne']
+    exact max_le (by linarith) (by linarith)
+  · rw [mul_div_cancel₀ _ sp.ne']
+    exact max_le (by linarith) (by linarith)
+  · have h3 := pow_le_pow_left₀ sp.le h1.2 2
+    rw [Real.sq_sqrt (div_nonneg (mul_nonneg (px.trans hx') (py.trans hy')) hL.le)] at h3
+    have h4 := (le_div_iff₀ hL).mp h3
+    have h5 : L ≤ X/s*(Y/s) := by
+      rw [div_mul_div_comm]
+      exact (le_div_iff₀ (by positivity : 0 < s*s)).mpr (by linarith)
+    linarith [show z-r-ρ ≤ L from le_max_right _ _]
+  · rw [le_div_iff₀ sp,mul_comm]
+    exact (le_div_iff₀ hl).mp h2.1
+  · rw [le_div_iff₀ sp,mul_comm]
+    exact (le_div_iff₀ hl).mp h2.2
+
+theorem combine (p : S → ℝ) (q : U → ℝ) (f : S → ℝ) (g : U → ℝ)
+    (hp : ∑ i, p i = 1) (hq : ∑ i, q i = 1) :
+    mean (joint p q) (fun x => f x.1+g x.2) = mean p f + mean q g := by
+  unfold mean joint
+  rw [Fintype.sum_prod_type]
+  have e (i : S) (j : U) : p i * q j * (f i + g j) =
+      (p i*f i)*q j + p i*(q j*g j) := by ring
+  simp only [e,sum_add_distrib,← mul_sum,hq,mul_one,← sum_mul,hp,one_mul]
+
+def fail (t H R : ℝ) : ℝ := if t ≤ H ∧ H ≤ t+R then 0 else 1
+def risk {n m : ℕ} (p : S → ℝ) (q : U → ℝ) (X Y Z : S → ℝ) (W : U → ℝ)
+    (l τ ρ r u t : ℝ) :=
+  mean (joint (iid n p) (iid m q)) (fun s =>
+    fail t (upper l τ ρ r u (avg X s.1) (avg Y s.1) (avg Z s.1) (avg W s.2))
+      (width l τ ρ r u t))
+
+/-- Finite-sample simultaneous bound for three routine moments and
+one independent audit moment. No audits are needed when u ≥ τ. -/
+theorem coverage (n m : ℕ) (p : S → ℝ) (q : U → ℝ) (X Y Z : S → ℝ) (W : U → ℝ)
+    (l τ ρ r u t a b c α : ℝ)
+    (hp : ∀ i, 0 ≤ p i) (sp : ∑ i, p i = 1)
+    (hq : ∀ i, 0 ≤ q i) (sq : ∑ i, q i = 1)
+    (hx : mean p X = t*a) (hy : mean p Y = t*b)
+    (hz : mean p Z = c) (hw : mean q W = t)
+    (sx : ∀ i, X i ^ 2 = 1) (sy : ∀ i, Y i ^ 2 = 1)
+    (sz : ∀ i, Z i ^ 2 = 1) (sw : ∀ i, W i ^ 2 = 1)
+    (hl : 0 < l) (ha : l ≤ a) (hb : l ≤ b) (ht : 0 ≤ t) (hu : t ≤ τ)
+    (hc : |c-a*b| ≤ ρ) (hr : 0 < r) (hu' : 0 < u) (hα : 0 < α)
+    (hn : (0 < n ∧ exp (-(n*r^2/2)) ≤ α/8)) (hm : (m=0 ∧ τ ≤ u) ∨ (0 < m ∧ exp (-(m*u^2/2)) ≤ α/8)) :
+    risk (n:=n) (m:=m) p q X Y Z W l τ ρ r u t ≤ α := by
+
+  have kn : 0 < n ∧ exp (-(n*r^2/2)) ≤ α/4/2 := ⟨hn.1,by linarith [hn.2]⟩
+  have km : (m=0 ∧ |t| ≤ u) ∨ (0 < m ∧ exp (-(m*u^2/2)) ≤ α/4/2) := by
+    rw [abs_of_nonneg ht]
+    exact hm.imp (fun h => ⟨h.1,hu.trans h.2⟩) (fun h => ⟨h.1,by linarith [h.2]⟩)
+  let F := fun x : Fin n → S => miss X (t*a) r x + miss Y (t*b) r x + miss Z c r x
+  let G := fun y : Fin m → U => miss W t u y
+  have few : mean (iid n p) F + mean (iid m q) G ≤ α := by
+    have m1 := tailBound n p X _ r (α/4) hp sp hx sx hr (by positivity) (Or.inr kn)
+    have m2 := tailBound n p Y _ r (α/4) hp sp hy sy hr (by positivity) (Or.inr kn)
+    have m3 := tailBound n p Z _ r (α/4) hp sp hz sz hr (by positivity) (Or.inr kn)
+    have m4 := tailBound m q W _ u (α/4) hq sq hw sw hu' (by positivity) km
+    simp only [mean,F,G,mul_add,sum_add_distrib] at *
+    linarith
+  rw [← combine _ _ F G (by rw [total,sp,one_pow]) (by rw [total,sq,one_pow])] at few
+  refine le_trans ?_ few
+  unfold risk mean
+  apply sum_le_sum
+  rintro ⟨x,y⟩ _
+  apply mul_le_mul_of_nonneg_left _ (mul_nonneg
+    (prod_nonneg fun i _ => hp (x i)) (prod_nonneg fun i _ => hq (y i)))
+  dsimp only [fail,F,G,miss]
+  split_ifs with h <;> norm_num
+  exact (h (closedForm hl ha hb ht hu hc (by assumption) (by assumption) (by assumption) (by assumption))).elim
+
+def X (o : Triple) := bit o.1*bit o.2.1
+def Y (o : Triple) := bit o.1*bit o.2.2
+def Z (o : Triple) := bit o.2.1*bit o.2.2
+def W (o : Pair) := bit o.1*bit o.2
+
+theorem routinePos {l τ ρ t a b z : ℝ} (h : model l τ ρ t a b z) (hu : τ ≤ 1/2) :
+    ∀ i, 0 ≤ routine t a b z i := by
+  obtain ⟨ht,hτ,_,_,_,_,_,hc⟩ := h
+  intro o
+  have e : routine t a b z o =
+      (1+t)/4*((1+X o*a+Y o*b+Z o*z)/4) +
+      (1-t)/4*((1-X o*a-Y o*b+Z o*z)/4) := by
+    unfold routine X Y Z
+    ring
+  rw [e]
+  apply add_nonneg
+  · apply mul_nonneg (by positivity)
+    obtain ⟨i,j,k⟩ := o
+    cases i <;> cases j <;> cases k <;>
+      simp [X,Y,Z,bit] <;> first
+      | simpa [bit] using hc true true
+      | simpa [bit] using hc true false
+      | simpa [bit] using hc false true
+      | simpa [bit] using hc false false
+  · apply mul_nonneg (by linarith)
+    obtain ⟨i,j,k⟩ := o
+    cases i <;> cases j <;> cases k <;>
+      simp [X,Y,Z,bit,sub_eq_add_neg] <;> first
+      | simpa [bit] using hc true true
+      | simpa [bit] using hc true false
+      | simpa [bit] using hc false true
+      | simpa [bit] using hc false false
+
+def estimator {n m : ℕ} (l τ ρ r u : ℝ) (s : Sample n m) :=
+  upper l τ ρ r u (avg X s.1) (avg Y s.1) (avg Z s.1) (avg W s.2)
+
+theorem achieves {n m : ℕ} {l τ ρ r u w : ℝ} (hl : 0 < l) (hu : τ ≤ 1/2)
+    (hr : 0 < r) (hv : 0 < u)
+    (hn : (0 < n ∧ exp (-(n*r^2/2)) ≤ 1/10/8)) (hm : (m=0 ∧ τ ≤ u) ∨ (0 < m ∧ exp (-(m*u^2/2)) ≤ 1/10/8))
+    (hw : ∀ t, 0 ≤ t → t ≤ τ → width l τ ρ r u t ≤ w) :
+    honest (n:=n) (m:=m) l τ ρ w (estimator l τ ρ r u) := by
+  intro t a b z h
+  have hp := routinePos h hu
+  obtain ⟨ht,ht',ha,_,hb,_,hc,_⟩ := h
+  have hq (i : Pair) : 0 ≤ audit t i := by linarith [auditBase ht (ht'.trans hu) i]
+  have k : risk (n:=n) (m:=m) (routine t a b z) (audit t) X Y Z W l τ ρ r u t ≤ 1/10 := by
+    refine coverage n m _ _ _ _ _ _ _ _ _ _ _ _ a b z _ hp (routineTotal _ _ _ _) hq (auditTotal _)
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl ha hb ht ht' hc hr hv (by norm_num) hn hm
+    · simp [mean,routine,X,bit,Fintype.sum_prod_type]
+      ring
+    · simp [mean,routine,Y,bit,Fintype.sum_prod_type]
+      ring
+    · simp [mean,routine,Z,bit,Fintype.sum_prod_type]
+      ring
+    · simp [mean,audit,W,bit,Fintype.sum_prod_type]
+      ring
+    all_goals intro o; simp [X,Y,Z,W,bit]
+  refine le_trans ?_ k
+  unfold loss risk mean
+  apply sum_le_sum
+  intro s _
+  have hj : 0 ≤ joint (iid n (routine t a b z)) (iid m (audit t)) s :=
+    mul_nonneg (prod_nonneg fun i _ => hp _) (prod_nonneg fun i _ => hq _)
+  have aux (x d : ℝ) (hd : 0 ≤ d) :
+      (if t ≤ x ∧ x ≤ t+w then 0 else d) ≤ d * fail t x (width l τ ρ r u t) := by
+    unfold fail
+    split
+    · apply mul_nonneg hd
+      split <;> norm_num
+    rename_i h1
+    split
+    · rename_i h2
+      exfalso
+      apply h1
+      exact ⟨h2.1,by linarith [h2.2,hw t ht ht']⟩
+    simp
+  exact aux (estimator l τ ρ r u s) _ hj
+
+def pad (k : ℕ) (τ : ℝ) := 3 * radius k τ
+theorem padSize (k : ℕ) (τ : ℝ) (hk : 0 < k) :
+    0 < k ∧ exp (-(k*(pad k τ)^2/2)) ≤ 1/10/8 := by
+  refine ⟨hk,?_⟩
+  have p : 0 < (k:ℝ) := by exact_mod_cast hk
+  have h : (k:ℝ)*(radius k τ)^2 = 1 := by
+    simp only [radius,ite_eq_right hk.ne',div_pow,one_pow,Real.sq_sqrt p.le]
+    exact mul_div_cancel₀ _ p.ne'
+  rw [show -((k:ℝ)*(pad k τ)^2/2) = -(9/2) by unfold pad; linarith, exp_neg, ← one_div]
+  exact (one_div_le_one_div_of_le (by norm_num : (0:ℝ) < 80) expLower).trans (by norm_num)
+theorem uniformWidth (n m : ℕ) (l τ ρ t : ℝ) (hn : 0 < n) (_hl : 0 < l)
+    (ht : 0 ≤ t) (hu : t ≤ τ) (hc : 0 ≤ ρ) (hp : 0 < τ) :
+    width l τ ρ (pad n τ) (pad m τ) t ≤ 6*rate n m l τ ρ := by
+  have pr := (resolution n τ hp).1
+  have pn : 1/(l*Real.sqrt (n:ℝ)) = radius n τ/l := by
+    simp only [radius,ite_eq_right hn.ne']
+    ring
+  unfold rate width pad
+  rw [pn,← show radius n τ = 1/Real.sqrt (n:ℝ) by simp [radius,hn.ne']]
+  rw [mul_min_of_nonneg _ _ (by norm_num : (0:ℝ) ≤ 6),mul_min_of_nonneg _ _ (by norm_num : (0:ℝ) ≤ 6)]
+  apply min_le_min (min_le_min (by linarith) (by linarith))
+  have b : t*(2*(3*radius n τ+ρ)) ≤ 6*τ*(ρ+radius n τ) := by
+    nlinarith [mul_nonneg ht hc,mul_le_mul_of_nonneg_right hu (add_nonneg hc pr.le)]
+  have h := div_le_div_of_nonneg_right b (sq_nonneg l)
+  convert add_le_add (le_refl (6*radius n τ/l)) h using 1 <;> ring
+
+/-- Theorem 3. Matching constants for 90% coverage at arbitrary
+routine and audit sample sizes n > 0 and m ≥ 0. -/
+theorem twoSided (n m : ℕ) (l τ ρ : ℝ) (hn : 0 < n) (hl : 0 < l)
+    (hl' : l ≤ 1/8) (ht : 0 < τ) (hu : τ ≤ 1/2) (hc : 0 ≤ ρ) :
+    rate n m l τ ρ / 256 ≤ minimax n m l τ ρ ∧
+    minimax n m l τ ρ ≤ 6*rate n m l τ ρ := by
+  refine ⟨minimaxLower n m l τ ρ hn hl hl' ht hu hc,?_⟩
+  apply csInf_le
+  · refine ⟨0,?_⟩
+    rintro w ⟨H,hw⟩
+    obtain ⟨pr,hr⟩ := resolution n τ ht
+    obtain ⟨pv,hv⟩ := resolution m τ ht
+    exact le_trans (by positivity) (firstPair hl hl' ht hu hc hw pr pv hr hv)
+  have p (k : ℕ) : 0 < pad k τ := mul_pos (by norm_num) (resolution k τ ht).1
+  refine ⟨_,achieves hl hu (p n) (p m) (padSize n τ hn) ?_
+    (fun t a b => uniformWidth n m l τ ρ t hn hl a b hc ht)⟩
+  rcases Nat.eq_zero_or_pos m with e|e
+  · subst m
+    left
+    simp [pad,radius]
+    linarith
+  exact Or.inr (padSize m τ e)
+
+def cutoff (k : ℕ) (α : ℝ) :=
+  if k = 0 then 1 else sqrt (2*log (8/α)/(k:ℝ))
+
+theorem cutoffSpec (α : ℝ) (ha : 0 < α) (hb : α < 1) (k : ℕ) (hk : 0 < k) :
+    0 < cutoff k α ∧ exp (-(k*(cutoff k α)^2/2)) ≤ α/8 := by
+  have hp : 0 < (k:ℝ) := by exact_mod_cast hk
+  have h : 1 < 8/α := (lt_div_iff₀ ha).mpr (by linarith)
+  have hlog := log_pos h
+  simp only [cutoff,ite_eq_right hk.ne']
+  refine ⟨by positivity,?_⟩
+  rw [sq_sqrt (by positivity),mul_div_cancel₀ _ hp.ne',
+    show 2*log (8/α)/2 = log (8/α) by ring,exp_neg,exp_log (by linarith : 0 < 8/α)]
+  simp
+
+/-- The paper's closed-form alternative in Theorem 2. A zero audit
+count yields an inactive audit cap since the alignment is at most 1/2. -/
+theorem logCoverage (n m : ℕ) (p : S → ℝ) (q : U → ℝ) (X Y Z : S → ℝ) (W : U → ℝ)
+    (l τ ρ t a b c α : ℝ)
+    (hp : ∀ i, 0 ≤ p i) (sp : ∑ i, p i = 1)
+    (hq : ∀ i, 0 ≤ q i) (sq : ∑ i, q i = 1)
+    (hx : mean p X = t*a) (hy : mean p Y = t*b)
+    (hz : mean p Z = c) (hw : mean q W = t)
+    (sx : ∀ i, X i ^ 2 = 1) (sy : ∀ i, Y i ^ 2 = 1)
+    (sz : ∀ i, Z i ^ 2 = 1) (sw : ∀ i, W i ^ 2 = 1)
+    (hl : 0 < l) (ha : l ≤ a) (hb : l ≤ b) (ht : 0 ≤ t) (hu : t ≤ τ)
+    (hc : |c-a*b| ≤ ρ) (hτ : τ ≤ 1/2) (hα : 0 < α) (hα' : α < 1) (hn : 0 < n) :
+    risk (n:=n) (m:=m) p q X Y Z W l τ ρ (cutoff n α) (cutoff m α) t ≤ α := by
+  obtain ⟨hr,er⟩ := cutoffSpec α hα hα' n hn
+  refine coverage n m p q X Y Z W l τ ρ _ _ t a b c α hp sp hq sq hx hy hz hw
+    sx sy sz sw hl ha hb ht hu hc hr ?_ hα ⟨hn,er⟩ ?_
+  · rcases Nat.eq_zero_or_pos m with e|e
+    · simp [e,cutoff]
+    exact (cutoffSpec α hα hα' m e).1
+  rcases Nat.eq_zero_or_pos m with e|e
+  · left
+    exact ⟨e,by simp [e,cutoff]; linarith⟩
+  exact Or.inr ⟨e,(cutoffSpec α hα hα' m e).2⟩
+end Boundless.Curated.CS_H_CI_0051.Exact
+end
+noncomputable section
+namespace Boundless.Curated.CS_H_CI_0051.Exact
+open Finset Real
+abbrev Candidate := ℝ × ℝ × ℝ × ℝ
+
+def feasible (l τ ρ r u x y z w : ℝ) : Set Candidate :=
+  {v | model l τ ρ v.1 v.2.1 v.2.2.1 v.2.2.2 ∧
+    |x-v.1*v.2.1| ≤ r ∧ |y-v.1*v.2.2.1| ≤ r ∧
+    |z-v.2.2.2| ≤ r ∧ |w-v.1| ≤ u}
+
+theorem compactCandidates (l τ ρ r u x y z w : ℝ) :
+    IsCompact (feasible l τ ρ r u x y z w) := by
+  have hc : IsClosed (feasible l τ ρ r u x y z w) := by
+    simp only [feasible,model,Set.ofPred_and,Set.ofPred_forall]
+    repeat' apply IsClosed.inter
+    all_goals try (apply isClosed_iInter; intro i; apply isClosed_iInter; intro j)
+    all_goals apply isClosed_le <;> fun_prop
+  apply (isCompact_Icc (a:=((0,l,l,z-r) : Candidate)) (b:=(τ,1/2,1/2,z+r))).of_isClosed_subset hc
+  rintro ⟨s,a,b,c⟩ ⟨⟨hs,hs',ha,ha',hb,hb',_,_⟩,_,_,hz,_⟩
+  change |z-c| ≤ r at hz
+  rw [abs_le] at hz
+  exact ⟨⟨hs,ha,hb,show z-r ≤ c by linarith⟩,⟨hs',ha',hb',show c ≤ z+r by linarith⟩⟩
+
+open Classical in
+def optimal (l τ ρ r u x y z w : ℝ) : ℝ :=
+  let C := feasible l τ ρ r u x y z w
+  if C.Nonempty then sSup (Prod.fst '' C) else τ
+
+theorem attained {l τ ρ r u x y z w : ℝ}
+    (h : (feasible l τ ρ r u x y z w).Nonempty) :
+    IsGreatest (Prod.fst '' feasible l τ ρ r u x y z w) (optimal l τ ρ r u x y z w) := by
+  have k := (compactCandidates l τ ρ r u x y z w).image continuous_fst
+  simp only [optimal,ite_eq_left h]
+  exact ⟨k.sSup_mem (h.image _),fun _ he => le_csSup k.bddAbove he⟩
+
+theorem emptyFallback {l τ ρ r u x y z w : ℝ}
+    (h : ¬ (feasible l τ ρ r u x y z w).Nonempty) :
+    optimal l τ ρ r u x y z w = τ := by simp [optimal,h]
+
+theorem dominated {l τ ρ r u x y z w : ℝ} (hl : 0 < l)
+    (h : (feasible l τ ρ r u x y z w).Nonempty) :
+    optimal l τ ρ r u x y z w ≤ upper l τ ρ r u x y z w := by
+  obtain ⟨⟨s,a,b,c⟩,⟨⟨ht,hu,ha,_,hb,_,hc,_⟩,hx,hy,hz,hw⟩,e⟩ := (attained h).1
+  rw [← e]
+  exact (closedForm hl ha hb ht hu hc hx hy hz hw).1
+
+theorem sandwich {l τ ρ r q x y z w t a b c : ℝ}
+    (hl : 0 < l) (hm : model l τ ρ t a b c)
+    (hx : |x-t*a| ≤ r) (hy : |y-t*b| ≤ r)
+    (hz : |z-c| ≤ r) (hw : |w-t| ≤ q) :
+    t ≤ optimal l τ ρ r q x y z w ∧ optimal l τ ρ r q x y z w ≤ t+width l τ ρ r q t := by
+  have h : (t,a,b,c) ∈ feasible l τ ρ r q x y z w := ⟨hm,hx,hy,hz,hw⟩
+  have he : (feasible l τ ρ r q x y z w).Nonempty := ⟨_,h⟩
+  obtain ⟨ht,hu,ha,_,hb,_,hc,_⟩ := hm
+  exact ⟨(attained he).2 ⟨_,h,rfl⟩,(dominated hl he).trans (closedForm hl ha hb ht hu hc hx hy hz hw).2⟩
+
+def tightened (l τ ρ r u x y z w : ℝ) :=
+  min (upper l τ ρ r u x y z w)
+    (min (max 0 (x+r)) (max 0 (y+r)) / (2*max (l^2) (z-r-ρ)))
+
+theorem refined {l τ ρ r u x y z w : ℝ} (hl : 0 < l)
+    (h : (feasible l τ ρ r u x y z w).Nonempty) :
+    optimal l τ ρ r u x y z w ≤ tightened l τ ρ r u x y z w ∧
+    tightened l τ ρ r u x y z w ≤ upper l τ ρ r u x y z w := by
+  refine ⟨le_min (dominated hl h) ?_,min_le_left _ _⟩
+  obtain ⟨v,hv,e⟩ := (attained h).1
+  obtain ⟨s,a,b,c⟩ := v
+  change model l τ ρ s a b c ∧ |x-s*a| ≤ r ∧ |y-s*b| ≤ r ∧ |z-c| ≤ r ∧ _ at hv
+  obtain ⟨⟨hs,_,ha,hA,hb,hB,hc,_⟩,hx,hy,hz,_⟩ := hv
+  rw [abs_le] at hc hx hy hz
+  have p : 0 < max (l^2) (z-r-ρ) := lt_of_lt_of_le (pow_pos hl 2) (le_max_left _ _)
+  have k : max (l^2) (z-r-ρ) ≤ a*b :=
+    max_le (by nlinarith [mul_le_mul ha hb hl.le (hl.le.trans ha)]) (by linarith)
+  rw [← e,le_div_iff₀ (by positivity)]
+  apply le_min
+  · apply le_max_of_le_right
+    have h1 : 2*max (l^2) (z-r-ρ) ≤ a := by nlinarith [mul_le_mul_of_nonneg_left hB (hl.le.trans ha)]
+    exact (mul_le_mul_of_nonneg_left h1 hs).trans (by linarith)
+  · apply le_max_of_le_right
+    have h1 : 2*max (l^2) (z-r-ρ) ≤ b := by nlinarith [mul_le_mul_of_nonneg_left hA (hl.le.trans hb)]
+    exact (mul_le_mul_of_nonneg_left h1 hs).trans (by linarith)
+
+theorem strictGain :
+    let l : ℝ := 1/10
+    let τ : ℝ := 1/2
+    let r : ℝ := 1/100
+    let x : ℝ := 21/100
+    let y : ℝ := 7/100
+    let z : ℝ := 11/100
+    optimal l τ 0 r 1 x y z 0 = 2/5 ∧
+    tightened l τ 0 r 1 x y z 0 = 2/5 ∧ 2/5 < upper l τ 0 r 1 x y z 0 := by
+  intro l τ r x y z
+  have hv : ((2/5,1/2,1/5,1/10) : Candidate) ∈ feasible l τ 0 r 1 x y z 0 := by
+    norm_num [feasible,model,l,τ,r,x,y,z,abs_le,bit]
+  have h : (feasible l τ 0 r 1 x y z 0).Nonempty := ⟨_,hv⟩
+  have e : 2/5 ≤ optimal l τ 0 r 1 x y z 0 := (attained h).2 ⟨_,hv,rfl⟩
+  have k := (refined (by norm_num [l]) h).1
+  have a : tightened l τ 0 r 1 x y z 0 ≤ 2/5 := by
+    apply le_trans (min_le_right _ _)
+    norm_num [l,τ,r,x,y,z,max_def,min_def]
+  refine ⟨le_antisymm (k.trans a) e,le_antisymm a (e.trans k),?_⟩
+  norm_num [upper,l,τ,r,x,y,z,lt_min_iff,max_def]
+  rw [← Real.sqrt_div (by norm_num : (0:ℝ) ≤ 22)]; apply Real.lt_sqrt_of_sq_lt; norm_num
+
+def ordered (l τ ρ r u t x y z w : ℝ) :=
+  t ≤ optimal l τ ρ r u x y z w ∧
+  optimal l τ ρ r u x y z w ≤ tightened l τ ρ r u x y z w ∧
+  tightened l τ ρ r u x y z w ≤ upper l τ ρ r u x y z w ∧
+  upper l τ ρ r u x y z w ≤ t+width l τ ρ r u t
+
+theorem onEvent {l τ ρ r u t a b c x y z w : ℝ} (hl : 0 < l) (h : model l τ ρ t a b c)
+    (hx : |x-t*a| ≤ r) (hy : |y-t*b| ≤ r)
+    (hz : |z-c| ≤ r) (hw : |w-t| ≤ u) : ordered l τ ρ r u t x y z w := by
+  have e : (feasible l τ ρ r u x y z w).Nonempty := ⟨(t,a,b,c),h,hx,hy,hz,hw⟩
+  have k := refined hl e
+  have a1 := (sandwich hl h hx hy hz hw).1
+  obtain ⟨ht,hu,ha,_,hb,_,hc,_⟩ := h
+  exact ⟨a1,k.1,k.2,(closedForm hl ha hb ht hu hc hx hy hz hw).2⟩
+
+open Classical in
+def jointRisk {n m : ℕ} (p : Triple → ℝ) (q : Pair → ℝ) (l τ ρ r u t : ℝ) :=
+  mean (joint (iid n p) (iid m q)) (fun s =>
+    if ordered l τ ρ r u t (avg X s.1) (avg Y s.1) (avg Z s.1) (avg W s.2)
+    then (0:ℝ) else 1)
+
+theorem simultaneous (n m : ℕ) (p : Triple → ℝ) (q : Pair → ℝ)
+    (l τ ρ r u t a b c α : ℝ)
+    (hp : ∀ i, 0 ≤ p i) (sp : ∑ i, p i = 1)
+    (hq : ∀ i, 0 ≤ q i) (sq : ∑ i, q i = 1)
+    (hx : mean p X = t*a) (hy : mean p Y = t*b)
+    (hz : mean p Z = c) (hw : mean q W = t)
+    (sx : ∀ i, X i ^ 2 = 1) (sy : ∀ i, Y i ^ 2 = 1)
+    (sz : ∀ i, Z i ^ 2 = 1) (sw : ∀ i, W i ^ 2 = 1)
+    (hl : 0 < l) (hmodel : model l τ ρ t a b c) (hr : 0 < r) (hu' : 0 < u) (hα : 0 < α)
+    (hn : (0 < n ∧ exp (-(n*r^2/2)) ≤ α/8)) (hm : (m=0 ∧ τ ≤ u) ∨ (0 < m ∧ exp (-(m*u^2/2)) ≤ α/8)) :
+    jointRisk (n:=n) (m:=m) p q l τ ρ r u t ≤ α := by
+  have ht := hmodel.1
+  have hu := hmodel.2.1
+  have kn : 0 < n ∧ exp (-(n*r^2/2)) ≤ α/4/2 := ⟨hn.1,by linarith [hn.2]⟩
+  have km : (m=0 ∧ |t| ≤ u) ∨ (0 < m ∧ exp (-(m*u^2/2)) ≤ α/4/2) := by
+    rw [abs_of_nonneg ht]
+    exact hm.imp (fun h => ⟨h.1,hu.trans h.2⟩) (fun h => ⟨h.1,by linarith [h.2]⟩)
+  let F := fun x : Fin n → Triple => miss X (t*a) r x + miss Y (t*b) r x + miss Z c r x
+  let G := fun y : Fin m → Pair => miss W t u y
+  have few : mean (iid n p) F + mean (iid m q) G ≤ α := by
+    have m1 := tailBound n p X _ r (α/4) hp sp hx sx hr (by positivity) (Or.inr kn)
+    have m2 := tailBound n p Y _ r (α/4) hp sp hy sy hr (by positivity) (Or.inr kn)
+    have m3 := tailBound n p Z _ r (α/4) hp sp hz sz hr (by positivity) (Or.inr kn)
+    have m4 := tailBound m q W _ u (α/4) hq sq hw sw hu' (by positivity) km
+    simp only [mean,F,G,mul_add,sum_add_distrib] at *
+    linarith
+  rw [← combine _ _ F G (by rw [total,sp,one_pow]) (by rw [total,sq,one_pow])] at few
+  refine le_trans ?_ few
+  unfold jointRisk mean
+  apply sum_le_sum
+  rintro ⟨x,y⟩ _
+  apply mul_le_mul_of_nonneg_left _ (mul_nonneg
+    (prod_nonneg fun i _ => hp (x i)) (prod_nonneg fun i _ => hq (y i)))
+  dsimp only [F,G,miss]
+  split_ifs with h <;> norm_num
+  exact (h (onEvent hl hmodel (by assumption) (by assumption) (by assumption) (by assumption))).elim
+
+theorem optimizedCoverage (n m : ℕ) (l τ ρ t a b z α : ℝ)
+    (hl : 0 < l) (h : model l τ ρ t a b z) (hu : τ ≤ 1/2)
+    (hα : 0 < α) (hα' : α < 1) (hn : 0 < n) :
+    jointRisk (n:=n) (m:=m) (routine t a b z) (audit t)
+      l τ ρ (cutoff n α) (cutoff m α) t ≤ α := by
+  have hp := routinePos h hu
+  have hq (i : Pair) : 0 ≤ audit t i := by linarith [auditBase h.1 (h.2.1.trans hu) i]
+  obtain ⟨hr,er⟩ := cutoffSpec α hα hα' n hn
+  refine simultaneous n m _ _ l τ ρ _ _ t a b z α hp (routineTotal _ _ _ _) hq (auditTotal _)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl h hr ?_ hα ⟨hn,er⟩ ?_
+  · simp [mean,routine,X,bit,Fintype.sum_prod_type]
+    ring
+  · simp [mean,routine,Y,bit,Fintype.sum_prod_type]
+    ring
+  · simp [mean,routine,Z,bit,Fintype.sum_prod_type]
+    ring
+  · simp [mean,audit,W,bit,Fintype.sum_prod_type]
+    ring
+  · intro o; simp [X,bit]
+  · intro o; simp [Y,bit]
+  · intro o; simp [Z,bit]
+  · intro o; simp [W,bit]
+  · rcases Nat.eq_zero_or_pos m with e|e
+    · simp [e,cutoff]
+    exact (cutoffSpec α hα hα' m e).1
+  rcases Nat.eq_zero_or_pos m with e|e
+  · left
+    exact ⟨e,by simp [e,cutoff]; linarith⟩
+  exact Or.inr ⟨e,(cutoffSpec α hα hα' m e).2⟩
+#print axioms optimizedCoverage
+#print axioms attained
+#print axioms emptyFallback
+#print axioms strictGain
+end Boundless.Curated.CS_H_CI_0051.Exact
