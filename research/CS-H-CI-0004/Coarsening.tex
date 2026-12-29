@@ -1,0 +1,103 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Minimax Risk after Finite Coarsening},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Finite coarsening}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Minimax Risk after Finite Coarsening}
+\begin{abstract}
+We compare minimax squared error before and after a known observation channel on a one-dimensional family of finite distributions. A conditional mean gives the retained information. The same finite-sample risk bounds apply to both experiments, including channels that vary with sample size. Complete information loss has a finite test for rational inputs. Selective nonresponse illustrates why the missingness indicator itself can be informative.
+\end{abstract}
+
+\section{A family closed under observation channels}
+Let $p$ be a probability vector on a finite set $S$ and let $|g_i|\le1$ with $\sum_i p_i g_i=0$. The law of one full observation is
+\[
+ P_t(i)=p_i(1+tg_i),\qquad -1\le t\le1.
+\]
+All quantities except $t$ are known. The target is $b+ct$. This includes the mean of any fixed score $v$ on $S$, with $b=\sum_i p_i v_i$ and $c=\sum_i p_i g_i v_i$. A channel $K$ reports $j$ with probability $K_{ij}$ given $i$. Write
+\[
+ q_j=\sum_i p_i K_{ij},\qquad h_j=\sum_i p_i K_{ij}g_i,\qquad
+ f_j=\begin{cases}h_j/q_j & q_j>0,\\0 & q_j=0.\end{cases}
+\]
+The observed law is $Q_t(j)=q_j(1+tf_j)$, since $|h_j|\le q_j$. Also $|f_j|\le1$ and $\sum_j q_j f_j=0$. Define
+\[
+ I=\sum_i p_i g_i^2,\qquad J=\sum_j q_j f_j^2.
+\]
+These are the Fisher informations at zero. The observed score is the conditional expectation of the full score, as in the score projection argument of [1]. Expanding squares gives
+\[
+ I-J=\sum_{i,j}p_i K_{ij}(g_i-f_j)^2\ge0.
+\]
+The exact affine form matters here. It allows information at zero to control risk uniformly over the entire parameter interval.
+
+\newpage
+\section{Matching bounds at every sample size}
+Let $R_n(I)$ denote minimax squared error for $b+ct$ from $n$ independent full records, and use $R_n(J)$ for the corresponding channel experiment. Set $r_n(x)=1/\max\{1,nx\}$.
+
+\begin{theorem}
+For either experiment, with its respective information $x$,
+\[
+ \frac{3}{256}c^2 r_n(x)\le R_n(x)\le2c^2 r_n(x).
+\]
+If $x=0$, then $R_n(x)=c^2$ exactly. For finite $n$ a zero-risk rule exists precisely when $c=0$.
+\end{theorem}
+\begin{proof}
+It suffices to work with $P_t$ because $Q_t$ has the same form. For $nI\le1$ report $b$. Otherwise report $b+c\widehat t$, where
+\[
+ \widehat t=\frac{1}{nI}\sum_{k=1}^n g(X_k).
+\]
+The identities $\E_t g(X)=tI$ and $\E_t g(X)^2\le2I$ give unbiasedness and variance at most $2/(nI)$ for $\widehat t$.
+
+For the lower bound compare $t=0$ with $u=\sqrt{r_n(I)}/4$. The product likelihood ratio $L$ under the baseline satisfies
+\[
+ \E_0 L^2=(1+u^2 I)^n\le(1-nu^2 I)^{-1}\le 5/4.
+\]
+Indeed $nu^2 I\le1/16$, and $(1+y)^n(1-ny)\le1$ for $y\ge0$ by induction. Thus $\E_0|L-1|\le1/2$ by Cauchy--Schwarz. The sum of the smaller of the two masses at each sample is at least $3/4$.
+
+The two target values differ by $cu$. At any sample the two squared errors sum to at least $c^2u^2/2$. Weighting by the smaller mass and summing shows that the larger risk is at least $3c^2u^2/16$, as required.
+
+When $I=0$, the laws at $t=-1$ and $t=1$ coincide. The average of their two losses at a report $z$ is $(z-b)^2+c^2$. The constant report $b$ achieves the lower bound. Finally $r_n(I)>0$, so the only way to have zero risk is a constant target.
+\end{proof}
+
+\newpage
+\section{Transfer, nonresponse and a finite diagnostic}
+For $I>0$ the retained fraction is $\rho=J/I$. The coarse risk scale is $c^2/\max\{1,n\rho I\}$. In the regime $nJ\ge1$ the ratio of coarse to full risk scales is $1/\rho$. A uniform positive lower bound on $\rho$ suffices for rate inheritance. For fixed $I>0$ and $c\ne0$, a sequence of channels permits consistent estimation exactly when $nJ$ diverges.
+
+\paragraph{Selective nonresponse.}
+Suppose the channel reveals $i$ with known probability $a_i$ and otherwise reports a common missing symbol. Splitting the information sum into revealed cells and that symbol yields
+\[
+ J=\sum_i p_i a_i g_i^2+
+ \frac{\left(\sum_i p_i(1-a_i)g_i\right)^2}{\sum_i p_i(1-a_i)}.
+\]
+The fraction is zero if its denominator vanishes. For constant $a_i=a$ the second term vanishes and $J=aI$.
+
+For a binary evaluation score take $p=(1/2,1/2)$ and $g=(-1,1)$. The success probability is $(1+t)/2$. Revealing a uniformly random half of the scores gives $J=1/2$. Revealing every success and no failure also reveals half the records at baseline, but gives $J=1$ because the missing symbol identifies a failure.
+
+\paragraph{Exact diagnostics.}
+For rational $p,g,K$, the Lean function \texttt{disappears} tests whether every $h_j$ is zero by exact arithmetic. This is equivalent to $J=0$. A separate test checks $c=0$. Losing information about $t$ leaves a positive minimax lower bound for a nonconstant target. A constant target has no positive lower bound even with no data.
+
+\paragraph{Scope.}
+Finite channels also appear in population recovery [2]. This analysis assumes a specified affine family and independent channel draws. It does not settle general nonparametric missingness, interval censoring or diffusion experiments. The formal theorem proves the two risk certificates and the nonresponse identity. The rate comparisons above are consequences of those inequalities.
+
+\small
+\paragraph{References}
+[1] D. Pollard. \href{https://arxiv.org/abs/1107.3797}{A note on insufficiency and the preservation of Fisher information}.\\
+{}[2] Y. Polyanskiy, A. T. Suresh and Y. Wu. \href{https://arxiv.org/abs/1702.05574}{Sample complexity of population recovery}.\\
+{}[3] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0004.json}{Boundless Research, CS-H-CI-0004} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
