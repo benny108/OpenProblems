@@ -1,0 +1,174 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Joint Power of Anytime Fairness Audits with Paired Scores},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Joint power of anytime fairness audits}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Joint Power of Anytime Fairness Audits\\[3pt] with Paired Scores}
+\begin{abstract}
+An audit may need to detect a group disparity quickly while retaining power at a later deadline. We characterize the power guarantees that one randomized audit can attain simultaneously at every deadline for a directional gap between paired scores. The scores can be dependent within a pair and across time, subject to upper or lower conditional mean bounds. The exact benchmark is an independent binary experiment with the same mean profiles. A pooling operation repairs coordinatewise inversions in a binary rule without changing its size at any deadline. This repair preserves nesting over time and improves power weakly for every alternative. Interpolation then gives an audit for general scores. The result yields an exact minimum sample criterion and a two-look example in which the two individually optimal powers are incompatible.
+\end{abstract}
+\noindent\textbf{Keywords}\quad sequential testing, group fairness, minimax power, paired observations
+
+\section{Introduction}
+Consider two versions of a prompt that differ in a group reference. An evaluator assigns each response a score in $[0,1]$. An audit team can stop as soon as it finds evidence of a systematic advantage for the first version. How much power at the final review must it give up to detect an advantage at an earlier review?
+
+Sequential fairness audits by betting allow continuous monitoring \cite{chugg}. Sample size planning for group disparities is discussed by Singh et al.\ \cite{singh}. For bounded means, Schlag \cite{schlag} develops a reduction to binary experiments and studies matched pairs. We use this last idea and address an additional constraint. Rejection at an early review is irrevocable. Optimizing the individual reviews separately may violate that requirement, even when each test has the correct size.
+
+We study Fair OP-D3 of the Boundless Research catalogue \cite{op}. We specify a directional metric and a paired sampling protocol. Our main result transfers the \emph{entire set of simultaneous power guarantees} to an independent binary model. It allows the null threshold and the alternative to vary deterministically over time. The transfer uses a single transformation for all alternatives. In the two-look case, we compute the exact cost of an early power requirement.
+
+\newpage
+\section{Paired observations and the power region}
+At time $i=1,2,\ldots$, observe $X_i=(A_i,B_i)\in[0,1]^2$. Let $\mathcal F_i$ be the history of the pairs through time $i$. Set $Z_i=(1+A_i-B_i)/2$. Fix deterministic sequences $p,q$ with $0\le p_i\le q_i\le1$. We consider all Borel laws of the pairs satisfying the indicated inequalities almost surely,
+\begin{align*}
+ \mathcal H_0(p)&\qquad \E[Z_i\mid\mathcal F_{i-1}]\le p_i\quad\text{for every }i,\\
+ \mathcal H_1(q)&\qquad \E[Z_i\mid\mathcal F_{i-1}]\ge q_i\quad\text{for every }i.
+\end{align*}
+Thus $p_i=1/2$ limits the conditional mean advantage of the first score to zero. These assumptions allow serial dependence. They constrain the mean after each possible past up to null events. Unconditional means alone would leave more laws admissible.
+
+A rule consists of Borel functions $R_n(X_{1:n})\in[0,1]$, including a constant $R_0$. They satisfy $R_{n+1}(x,a)\ge R_n(x)$ for every history and extension. For one uniform random variable $U$ independent of the data, reject the first time $U\le R_n$. Thus $\E R_n$ is the probability of rejection by $n$. Conversely, averaging an externally randomized stopping rule over its private seed gives such nested probabilities.
+
+For a level $\alpha\in[0,1]$, a power target $b(n,q)$ is feasible if the \emph{same} rule satisfies
+\begin{equation}\label{eq:region}
+ \sup_{P\in\mathcal H_0(p)}\E_P R_n\le\alpha,\qquad
+ \inf_{P\in\mathcal H_1(q)}\E_P R_n\ge b(n,q)
+ \quad(n\ge0,\ q\ge p).
+\end{equation}
+The first bound controls the probability of ever rejecting by continuity from below. Each finite admissible law extends to later times by adjoining independent endpoint pairs at the specified rates.
+
+\begin{theorem}\label{thm:region}
+Let $E_s$ denote expectation under independent bits with success probabilities $s_i$. A target is feasible in \eqref{eq:region} if and only if some nested binary tables $F_n:\{0,1\}^n\to[0,1]$ satisfy, at every $n$,
+\[
+ E_p F_n\le\alpha,\qquad E_q F_n\ge b(n,q)\quad\text{for all }q\ge p.
+\]
+The tables need only be nested along time. No order in the individual bits is required.
+\end{theorem}
+
+\paragraph{Necessity.}
+For a bit $D_i$, take $X_i=(D_i,1-D_i)$. Then $Z_i=D_i$. Restrict $R_n$ to these pairs. Independent bits at the null and alternative rates give admissible laws and yield the two inequalities. This restriction applies even if the original audit used both raw scores.
+
+\paragraph{What is optimized.}
+For one preselected deadline, the audit can spend its entire error budget at that time. Requiring positive power at several deadlines poses a different problem. It fixes lower bounds for several entries of one power curve. In particular, the coordinatewise supremum of the feasible curves need not be feasible. Section 4 gives a sharp example.
+
+\newpage
+\section{A joint construction for all deadlines}
+\subsection{Pooling without losing power}
+Fix a coordinate $i$ and all other bits of a table. Write $a,c$ for the entries with bit $i$ equal to zero and one, respectively. With $m=(1-p_i)a+p_i c$, apply the map
+\[
+ T_i(a,c)=\bigl(\min\{a,m\},\ \max\{c,m\}\bigr).
+\]
+It keeps an ordered pair and replaces an inversion by $(m,m)$. Both outputs are nondecreasing in each input, and constants are fixed.
+
+\begin{lemma}\label{lem:pool}
+Applying these maps from the newest coordinate to the oldest in each $F_n$ produces coordinatewise nondecreasing tables $G_n$. The tables remain nested, $E_pG_n=E_pF_n$, and $E_qG_n\ge E_qF_n$ for every $q\ge p$.
+\end{lemma}
+\begin{proof}
+In the inverted case the conditional change under the alternative, holding the other bits fixed, is
+\[
+ m-\bigl((1-q_i)a+q_i c\bigr)=(q_i-p_i)(a-c)\ge0 .
+\]
+At the null the change is zero. Independence permits averaging over the other bits. Once ordered, a coordinate stays ordered because the next map preserves inequalities between pairs of inputs. To compare adjacent deadlines, extend $F_n$ by ignoring the next bit. Pooling on this bit fixes the extension. Every remaining operation preserves its pointwise order below $F_{n+1}$ as the two tables are transformed together.
+\end{proof}
+
+\subsection{Interpolation on actual score histories}
+For a fixed history, let $R_n$ be the average of $G_n$ under independent bits with probabilities $Z_1,\ldots,Z_n$. This is a multilinear polynomial in the transformed scores. Marginalizing the last bit and using nesting gives $R_{n+1}\ge R_n$.
+
+For the final bit of $G_n$, let $L,H$ be the interpolations of its zero and one slices on the preceding scores. Coordinatewise order gives $0\le L\le H\le1$. Under a null law,
+\[
+ \E[R_n\mid\mathcal F_{n-1}]=L+(H-L)\E[Z_n\mid\mathcal F_{n-1}]
+ \le (1-p_n)L+p_nH .
+\]
+The slices are still ordered in every earlier bit. Repeating the argument bounds $\E R_n$ by $E_pG_n$ from above. Under the alternative the reversed inequalities give $\E R_n\ge E_qG_n$. Lemma~\ref{lem:pool} proves sufficiency in Theorem~\ref{thm:region}.
+
+\paragraph{Why interpolation alone is insufficient.}
+If a binary rule rewards a zero more than a one, reducing a success probability can increase its rejection probability. A null law allowed to move below $p_i$ can exploit this direction. Pooling removes every such inversion while retaining the budget already assigned to the corresponding history.
+
+\newpage
+\section{Sample size and the price of early power}
+For $d\in\{0,1\}^n$ let $w_s(d)$ be the product of $s_i$ over its ones and $1-s_i$ over its zeros. For a single deadline $n$, the highest guaranteed power at $q$ is
+\begin{equation}\label{eq:lp}
+ V_n=\max_{0\le f(d)\le1}\left\{\sum_d w_q(d)f(d)\ \middle|\
+ \sum_d w_p(d)f(d)\le\alpha\right\}.
+\end{equation}
+Necessity follows by restriction. Conversely, wait until $n$, use the terminal table and retain that decision forever. The construction in Section 3 implements this rule. The feasible set is compact, so the maximum exists. At required power $\beta$ the minimum sample size is the first $n$ with $V_n\ge\beta$, or infinity if none exists. A sample here is a pair.
+
+For constant $0<p<q<1$, the likelihood ratio increases with the success count. Transferring null mass from a lower ratio to an available higher one increases power. Hence reject above a count cutoff $k$ and randomize with probability $\rho$ at $k$. If $S$ is the count, choose $k,\rho$ so $P_p(S>k)+\rho P_p(S=k)=\alpha$. Then $V_n=P_q(S>k)+\rho P_q(S=k)$, with ordinary binomial probabilities.
+
+\subsection{An exact two-look frontier}
+Let $p=1/2$, $q=3/4$ and $\alpha=1/4$. For required powers $u,v\ge0$ by times one and two, respectively, the exact conditions are
+\[
+ \boxed{\quad u\le 3/8,\qquad 8u+16v\le9 .\quad}
+\]
+Write $x,y$ for rejection probabilities after a one and a zero. The final entries $g_{11},g_{10},g_{01},g_{00}$ dominate $x,x,y,y$ and sum to at most one. Thus $x+y\le1/2$ and $4u\le3x+y\le3/2$. Also
+\[
+ 16v\le9g_{11}+3g_{10}+3g_{01}+g_{00}\le9-6x-14y\le9-8u .
+\]
+Conversely, take $x=4u/3$, $y=0$ and final entries $(1-x,x,0,0)$ in the same order. They are nested since $x\le1/2$. They attain $(u,9/16-u/2)$.
+
+The best final power is $9/16$ if the audit can wait. Requiring the highest first-look power $3/8$ lowers the best final power to $3/8$. The individually optimal tests cannot share one stopping rule.
+
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+First-look target $u$ & $x$ & Best power by look two & Gain after look one\\
+\midrule
+$0$   & $0$   & $9/16$ & $9/16$\\
+$1/4$ & $1/3$ & $7/16$ & $3/16$\\
+$3/8$ & $1/2$ & $3/8$  & $0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For continuous text scores the rule is equally explicit. Interpolation gives $R_1=xZ_1$ and $R_2=Z_1[x+(1-2x)Z_2]$. Comparing both with the same uniform seed implements the audit. The extra probability of rejection at the second look, conditional on the recorded score history and averaged over the seed, is $(1-2x)Z_1Z_2$.
+
+\newpage
+\section{Formal verification and scope}
+The Lean 4.36.0 development uses Borel probability measures on finite histories of paired real scores. The newest observation occupies coordinate zero. The code writes the conditional bound in integral form. With $f,g$ measurable functions of the preceding history and $0\le f\le g\le1$, the null requires
+\[
+ \E\big[(1-Z_i)f+Z_i g\big]\le(1-p_i)\E_{\rm past} f+p_i\E_{\rm past}g.
+\]
+Taking $f=g$ to be an event indicator fixes the history marginal. Setting $f=0$ and taking $g$ to be an indicator gives the conditional mean inequality on every past event. Conversely, multiplying the conditional bound by $g-f$ and integrating recovers the displayed test. The alternative has the reverse inequality at $q_i$.
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Lean declaration & Mathematical content\\
+\midrule
+\texttt{Proof.ironValid}, \texttt{Proof.ironPower} & Nesting and power under pooling\\
+\texttt{Proof.extBound} & Conditional comparison for interpolated rules\\
+\texttt{Proof.hard} & Endpoint laws for both hypotheses\\
+\texttt{Proof.single} & Equivalence at each sample size and power\\
+\texttt{Proof.twoFrontier} & Exact two-look binary feasibility region\\
+\texttt{BR.solution} & Joint and single-deadline equivalences\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For a finite list of alternatives and deadlines, the joint constraints form a linear program on a binary tree up to the last deadline. Its size can grow exponentially. The binomial shortcut in Section 4 treats a single deadline. The equivalences do not address unknown sampling bias, independent group allocation, or an absolute gap with an unspecified direction. A text audit also needs a defensible pairing protocol and a score that measures the intended disparity.
+
+\paragraph{Acknowledgments.}
+We acknowledge the problem catalogue maintained by Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivations, Lean formalization, checks and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\setlength{\itemsep}{3pt}
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0028.json}{Optimal power of distribution-free fairness auditing}. Fair OP-D3, CS-J-FAIR-0028.
+\bibitem{chugg} B. Chugg, S. Cortes-Gomez, B. Wilder and A. Ramdas. \href{https://papers.neurips.cc/paper_files/paper/2023/hash/1338c277525011f20166cf740952bb47-Abstract-Conference.html}{Auditing fairness by betting}. \emph{Advances in Neural Information Processing Systems} 36, 2023.
+\bibitem{schlag} K. H. Schlag. \href{https://homepage.univie.ac.at/karl.schlag/research/statistics/MinimaxRisk.pdf}{How to attain minimax risk with applications to distribution-free nonparametric estimation and testing}. Working paper, March 2007.
+\bibitem{singh} H. Singh, F. Xia, M.-O. Kim, R. Pirracchio, R. Chunara and J. Feng. \href{https://arxiv.org/abs/2312.04745}{A brief tutorial on sample size calculations for fairness audits}. arXiv:2312.04745, 2023.
+\end{thebibliography}}
+\end{document}
