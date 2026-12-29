@@ -1,0 +1,183 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp Certificates for Multi-Task Fairness and Accuracy},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Sharp certificates for multi-task fairness}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp Certificates for Multi-Task\\[3pt] Fairness and Accuracy}
+\begin{abstract}
+A learner that selects one model for several tasks must satisfy all error and group disparity limits with the same decision. We characterize the entire reachable region for finite training experiments, finite model menus and arbitrary sets of population laws. A target fails exactly when a prior over tests makes even the best model choice at each training record exceed its weighted budget. With $N$ possible records and $H$ joint models, $N(H-1)+1$ tests always suffice. This bound is necessary already for two tasks and two groups. The result allows a disparity to be measured before or after averaging over the selected model. Lean~4 verifies both directions and the lower bound.
+\end{abstract}
+
+\noindent\textbf{Keywords}\quad multi-task learning, group fairness, minimax risk, Helly's theorem
+
+\section{Introduction}
+A text evaluator might predict both whether an answer is relevant and whether its tone is acceptable. A deployment team can choose one shared encoder with two heads. The best encoder for relevance need not be the one that gives the smallest tone classification gap between language varieties. Optimizing each task separately can yield a list of guarantees that no shared selection rule can deliver.
+
+Wang et al.\ \cite{wang} study the multiple fairness and accuracy objectives in joint learning. Agarwal et al.\ \cite{agarwal} use randomized decisions and cost-sensitive classification to enforce fairness constraints. Martinez et al.\ \cite{martinez} consider the risks of different groups as separate objectives. Our question concerns the joint feasibility of error and rate-gap targets on \emph{each task}, uniformly over the populations that could have generated a training record.
+
+We address Fair OP-D5 \cite{op} in a finite statistical experiment. We apply classical separation and Helly's theorem to the probabilities of selecting a joint model. A failed target admits a short explanation in terms of incompatible tests, even when infinitely many populations are possible. The number of tests in the worst case depends on the dimension of the learner's decision space. We show that the full dimension is needed even with two tasks.
+
+\newpage
+\section{A shared decision and its audit}
+Let $\mathcal S$ contain $N$ possible training records and let $\mathcal H$ contain $H=m+1$ candidate joint models. A record can encode an entire labeled sample. Thus $N$ counts possible records, not individual examples. A world $w$ specifies record probabilities $p_w(s)$, task errors $e_{wt}(h)$ and group rates $r_{wtyg}(h)$ in $[0,1]$. There may be infinitely many worlds. Tasks, groups, event indices $y$ and reports are finite.
+
+The learner selects $h$ given $s$ using $K_{sh}\ge0$ with $\sum_hK_{sh}=1$. One draw determines all task heads. Write $\E_w$ for averaging over $(s,h)$ with mass $p_w(s)K_{sh}$. A contrast $c=(y,g,g')$ gives the signed gap
+\[
+ d_{wtc}(h)=r_{wtyg}(h)-r_{wtyg'}(h).
+\]
+Include both orders of each group pair. A rate can describe positive predictions, or positive predictions within a specified true-label stratum. The latter choice with both labels gives a maximum equalized-odds gap. The rates must be defined in the strata being compared.
+
+\paragraph{What the auditor observes.}
+A report $R(s,h)$ identifies which decisions are evaluated together. Define the error and disparity of task $t$ by
+\begin{align}
+ E_{wt}(K)&=\E_w e_{wt}(h),\nonumber\\
+ D_{wt}(K)&=\sum_o\max_c \E_w\big[\ind\{R(s,h)=o\}\,d_{wtc}(h)\big].\label{eq:report}
+\end{align}
+Each term is the probability of the report times the largest conditional gap. An impossible report contributes zero. A constant report gives the gap of averaged rates. Reporting the selected model gives the average of the model-specific gaps.
+
+\paragraph{A difference that affects feasibility.}
+Suppose two equally likely models have positive rates $(1,0)$ and $(0,1)$ for two groups. A constant report gives disparity zero. Reporting the selected model gives disparity one. More generally, refining the report can only increase the disparity for a fixed learner. Each contrast available on a coarser cell can be used on all its subcells.
+
+\paragraph{Budgets.}
+A target $b=(b_{t,E},b_{t,D})_t$ is reachable if one $K$ satisfies $E_{wt}(K)\le b_{t,E}$ and $D_{wt}(K)\le b_{t,D}$ for every $w,t$. An error cap corresponds to an accuracy floor of one minus the cap. Efficient targets are the minimal reachable vectors under coordinatewise order.
+
+\newpage
+\section{Matching upper and lower bounds}
+A test $u$ selects a world $w$ and a task $t$. It either checks error or specifies a function $f$ assigning a contrast to each report. Define the excess at record $s$ and joint model $h$ by
+\[
+ A_u(s,h)=p_w(s)
+ \begin{cases}
+  e_{wt}(h)-b_{t,E},&\text{error test},\\
+  d_{wt,f(R(s,h))}(h)-b_{t,D},&\text{disparity test}.
+ \end{cases}
+\]
+For a finite list $u_1,\ldots,u_k$ and prior weights $\lambda_i\ge0$ summing to one, form
+\begin{equation}\label{eq:response}
+ B_b(\lambda,u)=\sum_{s\in\mathcal S}\min_{h\in\mathcal H}
+                  \sum_{i=1}^k \lambda_i A_{u_i}(s,h).
+\end{equation}
+The learner may react to $s$ but cannot see which test was drawn. Moving the minimum inside the sum over tests would give it that extra information.
+
+\begin{theorem}\label{thm:main}
+The vector $b$ is reachable if and only if $B_b(\lambda,u)\le0$ for every prior on at most $N(H-1)+1$ tests. It is efficient exactly when it passes these comparisons and every strictly improved vector admits a strictly positive certificate of this size.
+\end{theorem}
+
+\begin{proof}
+Write $L_u(K)=\sum_{s,h}K_{sh}A_u(s,h)$. The constraints are exactly $L_u(K)\le0$ for all tests. In \eqref{eq:report}, each finite maximum is attained. Choosing a maximizer for each report gives a single function $f$ realizing the sum, and every other such function yields a lower value or a tie.
+
+For each prior, minimizing $\sum_i\lambda_i L_{u_i}(K)$ over $K$ gives \eqref{eq:response}. At each $s$ the minimum of a linear form on the probability simplex occurs at a least-cost model. In particular a positive certificate excludes every learner.
+
+Conversely, suppose the constraints are infeasible. Omit one probability per record and recover it by subtraction from one. This is an injective affine representation of the policy space in $\R^{N(H-1)}$. For each test the set of policies passing it is compact and convex in these coordinates. By the compact version of Helly's theorem, some list of at most $N(H-1)+1$ of these sets already has empty intersection.
+
+For this list the set $\{(L_{u_i}(K))_{i=1}^k:K\text{ valid}\}+\R_+^k$ is closed and convex and excludes zero. Strict separation gives a nonzero linear functional positive on the set. Its coefficients must be nonnegative by upward closure. Normalize their sum to one to get a prior with strictly positive minimum. The efficiency claim follows by applying the same test to each improved target.
+\end{proof}
+
+\newpage
+\section{Why the number of tests is sharp}
+We construct a family for which dropping any one world restores feasibility. The number of groups and tasks stays fixed as the number of candidate models and records grows.
+
+\begin{theorem}\label{thm:sharp}
+For every $N\ge1$ and $m\ge0$, two tasks and two groups suffice for a target that needs $Nm+1$ tests in every positive certificate with $H=m+1$ models.
+\end{theorem}
+
+\begin{proof}
+Number the records from $1$ to $N$. Model $0$ is the default, with alternatives $1,\ldots,m$. Use a constant report. On the first task require zero disparity, and on the second allow error at most $1-1/N$. Set the first task's error and the second task's disparity identically to zero.
+
+\paragraph{Local worlds.}
+For each $(i,j)$ with $1\le i\le N$ and $1\le j\le m$, the record is always $i$. On the first task only model $j$ has different rates for the two groups, with rates one and zero. Other rates and the second task's errors vanish. The disparity constraint is exactly $K_{ij}=0$.
+
+\paragraph{One additional world.}
+The record is uniform. On the second task model $0$ incurs error one and every other model incurs zero. Both groups have identical rates. The resulting requirement is
+\[
+ \frac1N\sum_{i=1}^N K_{i0}\le 1-\frac1N .
+\]
+All local constraints together force $K_{i0}=1$ at every record. Hence the additional world makes the target impossible.
+
+If the additional world is absent, always choose the default. If local world $(i,j)$ is absent, choose $j$ on record $i$ and the default elsewhere. This rule obeys all remaining local constraints, and its error in the additional world is exactly $1-1/N$. Any list of fewer than $Nm+1$ tests omits a world, so its minimum weighted excess cannot be positive.
+\end{proof}
+
+\paragraph{An explicit prior.}
+Put weight $1/(NH)$ on the positive contrast in each local world and $1/H$ on the additional error test. These weights sum to one. At any record, each nondefault model contributes $1/(NH)$ in local cost and the default contributes the same amount in error cost. The total weighted excess after subtracting the error budget is $1/(NH)>0$. For ten possible records and three joint models, the prior uses twenty-one tests and has value $1/30$.
+
+\newpage
+\section{A two-task sample size calculation}
+Consider choosing between two joint text classifiers based on evidence about which population supplied the labels. In world zero, choosing model one costs a unit of group disparity on the first task. In world one, choosing model zero costs a unit of error on the second. Take all other costs to be zero. These disparity costs are realized by a unit signed gap for the offending model and no gap for the other one.
+
+Let $p_0,p_1$ be the record laws. Write $x_s$ for the chance of selecting model one. A disparity cap $a$ and an error cap $b$ require
+\[
+ \sum_s p_0(s)x_s\le a,\qquad \sum_s p_1(s)(1-x_s)\le b .
+\]
+For $a,b\ge0$ the only potentially violated tests are the two displayed ones. Giving weight $\lambda$ to the first yields the exact criterion
+\begin{equation}\label{eq:slice}
+ \sum_s\min\{\lambda p_0(s),(1-\lambda)p_1(s)\}
+     \le \lambda a+(1-\lambda)b
+     \qquad(0\le\lambda\le1).
+\end{equation}
+Indeed, any additional tests have nonpositive excess everywhere and can be removed from a positive certificate before renormalizing. The remaining minimum is computed separately at each record.
+
+\paragraph{An informative label.}
+Suppose each of $n$ independent examples reveals the world with probability $q\in(0,1)$ and gives a common uninformative symbol otherwise. The only record possible in both worlds is the all-uninformative record. Its probability is $r=(1-q)^n$ in either world. The left side of \eqref{eq:slice} is $r\min(\lambda,1-\lambda)$. Evaluating at $\lambda=1/2$ gives $a+b\ge r$.
+
+Conversely, choose correctly whenever a revealing example appears. On the common record select model one with probability $\min(1,a/r)$. This achieves disparity at most $a$ and error $\max(0,r-a)\le b$. Thus the efficient segment is $a+b=r$ for nonnegative caps. For $0<a+b<1$ the smallest sample size is
+\[
+ n_*=\left\lceil\frac{\log(a+b)}{\log(1-q)}\right\rceil .
+\]
+For example, with $q=1/2$ and caps $a=1/16$, $b=1/8$, two samples leave common mass $1/4$ and three leave $1/8$. Three samples are necessary and sufficient.
+
+The calculation illustrates how the same training evidence limits fairness on one task and accuracy on another. The rates and signals are specified analytically.
+
+\newpage
+\section{Verification and limitations}
+The Lean 4.36 proof represents the learner directly by its probabilities on the candidate models conditional on each record. It uses the compact form of Helly's theorem from Mathlib and a finite-dimensional separating functional. The type of worlds need not have a finite enumeration.
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Declaration in the proof & Mathematical role\\
+\midrule
+\texttt{allReports}, \texttt{connection} & Exact reduction of maximum gaps to tests\\
+\texttt{recover}, \texttt{small} & Omitted probabilities and the dimension bound\\
+\texttt{separate} & Positive prior from a finite incompatible family\\
+\texttt{response} & Optimal model at each record\\
+\texttt{reach}, \texttt{frontier} & Matching bounds and the efficient set\\
+\texttt{Tight.sharp} & Necessity of all $Nm+1$ worlds\\
+\texttt{BR.solution} & Combined statement\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Theorems~\ref{thm:main} and~\ref{thm:sharp} are formalized. The displayed prior at the end of Section 4 and the sample size calculation in Section 5 are worked derivations. Neither example uses measured performance of a language model.
+
+\paragraph{Scope of the minimax guarantee.}
+The frontier describes expected error and the chosen report-dependent disparity uniformly over worlds. A guarantee on these expectations does not control the chance that a particular fitted system violates a threshold. Group rates used in the comparisons must refer to meaningful events, and a sufficiently rich candidate menu is an application-specific assumption.
+
+For finite worlds the primal is a linear program. One can avoid enumerating all report functions by introducing a separate upper bound for each report's signed contrasts, then summing those bounds. When the world set is infinite the certificate limits the number of witnesses needed, but finding the witnesses can still be difficult.
+
+\paragraph{Acknowledgments.}
+We thank the catalogue team at Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivation, Lean formalization, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{3pt}
+\bibitem{wang} Y. Wang, X. Wang, A. Beutel, F. Prost, J. Chen and E. H. Chi. \href{https://arxiv.org/abs/2106.02705}{Understanding and Improving Fairness-Accuracy Trade-offs in Multi-Task Learning}. arXiv:2106.02705, 2021.
+\bibitem{agarwal} A. Agarwal, A. Beygelzimer, M. Dudík, J. Langford and H. Wallach. \href{https://proceedings.mlr.press/v80/agarwal18a.html}{A Reductions Approach to Fair Classification}. ICML, PMLR 80, 60--69, 2018.
+\bibitem{martinez} N. Martinez, M. Bertran and G. Sapiro. \href{https://proceedings.mlr.press/v119/martinez20a.html}{Minimax Pareto Fairness: A Multi Objective Perspective}. ICML, PMLR 119, 6755--6764, 2020.
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0043.json}{Minimax characterization of the multi-task fairness frontier}. Fair OP-D5, CS-J-FAIR-0043.
+\end{thebibliography}}
+\end{document}
