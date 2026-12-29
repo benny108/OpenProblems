@@ -1,0 +1,222 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Pointwise Compatibility of Seven Binary Fairness Criteria},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Pointwise compatibility of binary fairness criteria}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Pointwise Compatibility of Seven\\[3pt] Binary Fairness Criteria}
+\begin{abstract}
+For any fixed finite vector of group prevalences in the open unit interval, we classify all subsets of seven binary fairness criteria that admit strictly positive confusion tables. Equal prevalences allow all seven. If two prevalences differ, four criteria can hold together, but every four-criterion solution has zero discrimination in every group. Requiring a positive Youden index in every group leaves exactly six attainable triples. We derive the exclusions from signs of cell changes and give explicit constructions for all remaining sets. For approximate equalized odds we obtain the least demographic parity tolerance at a prescribed discrimination floor. Both the classification and the tolerance formula are verified in Lean 4.
+\end{abstract}
+\noindent\textbf{Keywords}\quad group fairness, binary classification, equalized odds, compatibility
+
+\section{Introduction}
+A text classifier may flag an answer for review, predict whether a document is relevant or decide whether two sentences express the same claim. An evaluator might ask for equal selection rates, equal recovery of true positives and equal false positive rates across language groups. Checking these targets separately can hide the fact that a rule satisfying all three has no ability to distinguish the two classes.
+
+We study Fair OP-B5 \cite{op}. The catalogue asks which fairness requirements can hold simultaneously as the prevalence gap changes. We fix the seven binary criteria of Defrance and De Bie \cite{defrance}. Their Definition 1 asks for solution ranges of positive measure as both base rates and confusion cells vary. We ask whether a solution exists at the \emph{specified} prevalence vector. A criterion can force a particular rate to equal one half and still be feasible in this sense. We also impose an optional requirement of positive discrimination within every group.
+
+The result is a classification for any finite number of groups. The proof uses just two groups for the exclusions. A common parameter then constructs witnesses simultaneously for all groups. A second result quantifies how much the exact obstruction for demographic parity and equalized odds weakens when the conditional rates can vary.
+
+\newpage
+\section{Population tables and classification}
+In group $i$ let $a,b,c,d$ be the within-group masses of true positives, false positives, false negatives and true negatives. All four entries are positive. The specified prevalence $p_i$ satisfies $a+c=p_i$ and $b+d=1-p_i$. Write $\Delta=\max_i p_i-\min_i p_i$. Each selected criterion requires the corresponding quantity to agree across all groups.
+
+\begin{center}
+\begin{tabular}{@{}cll@{}}
+\toprule
+Label & Criterion & Within-group quantity\\
+\midrule
+$D$ & Demographic parity & $a+b$\\
+$A$ & Overall accuracy equality & $a+d$\\
+$E$ & Equal opportunity & $a/(a+c)$\\
+$F$ & Predictive equality & $b/(b+d)$\\
+$P$ & Predictive parity & $a/(a+b)$\\
+$N$ & False omission rate parity & $c/(c+d)$\\
+$T$ & Treatment equality & $c/b$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Equalized odds requires both $E$ and $F$ \cite{hardt}. Call a table informative if $ad>bc$. Clearing denominators shows that this is equivalent to a strictly positive difference between its true and false positive rates, also called the Youden index. We concatenate labels to denote a set.
+
+\begin{theorem}\label{thm:classification}
+Fix at least two groups, with $0<p_i<1$ for all $i$. If $\Delta=0$, all seven criteria are compatible with informative tables. If $\Delta>0$ and every table must be informative, a subset is feasible exactly when it is contained in one of the following sets.
+\[
+\begin{array}{llllll}
+ DAE & DAF & AEF & APN & EPT & FNT\\
+ DP  & DN  & DT  & AT  & EN  & FP .
+\end{array}
+\]
+Without the information requirement, additionally allow every subset of $DAEF$.
+\end{theorem}
+
+Thus for unequal prevalences there are six largest informative sets, each of size three. The six displayed pairs are inclusion-maximal under the same requirement, but smaller. If uninformative tables are permitted, the unique largest set is $DAEF$. In that regime $DAE$, $DAF$ and $AEF$ cease to be inclusion-maximal.
+
+These are pointwise statements. They do not require that one fixed feature distribution or model class realize the indicated tables. Strict positivity avoids undefined ratios and excludes perfect predictions and other zero-cell cases.
+
+\newpage
+\section{Excluding incompatible sets}
+Choose groups with prevalences $p\ne q$ and write their tables as $x$ and $y$. For each cell $v$ put $\sigma_v=\operatorname{sign}(y_v-x_v)$. These four signs cannot all agree. The changes sum to zero and those in $a,c$ sum to $q-p\ne0$.
+
+\paragraph{Necessary sign relations.}
+If two positive cells have the same ratio in both tables, their relative changes coincide. Their signs must therefore agree. For a common sum the changes cancel. Applying these two observations gives the complete list of necessary tests.
+\begin{center}
+\begin{tabular}{@{}cl@{\qquad}cl@{}}
+\toprule
+Label & Required signs & Label & Required signs\\
+\midrule
+$D$ & $\sigma_a=-\sigma_b,\ \sigma_c=-\sigma_d$ & $P$ & $\sigma_a=\sigma_b$\\
+$A$ & $\sigma_a=-\sigma_d,\ \sigma_b=-\sigma_c$ & $N$ & $\sigma_c=\sigma_d$\\
+$E$ & $\sigma_a=\sigma_c$ & $T$ & $\sigma_b=\sigma_c$\\
+$F$ & $\sigma_b=\sigma_d$ & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The following short enumeration describes the finite part of the proof. For each of the $3^4$ tuples, discard a tuple if all signs agree. Otherwise retain each label whose row of conditions holds. Remove duplicates and sets contained in larger outputs. The remaining outputs are
+\[
+ DAEF,\quad APN,\quad EPT,\quad FNT,\quad
+ DP,\quad DN,\quad DT,\quad AT,\quad EN,\quad FP .
+\]
+For example $(+,-,+,-)$ permits $DAEF$. The sign test is an upper bound. The explicit witnesses on the next page supply the converse. The enumeration is checked by case reduction in Lean.
+
+\paragraph{Removing an uninformative triple.}
+Under $E,F$, let the common true and false positive rates for the two groups be $u,v$. Their selection rates differ by $(p-q)(u-v)$. Requiring $D$ forces $u=v$. Thus no informative solution can contain $DEF$. The maximal subsets of $DAEF$ that avoid $DEF$ are $DAE$, $DAF$ and $AEF$.
+
+For the four-criterion solution, $u=v$ makes accuracy at prevalence $p$ equal to $1-p+(2p-1)u$. Equal accuracy at two different prevalences forces $u=1/2$. Conversely a fair coin achieves all four criteria simultaneously for every prevalence.
+
+\newpage
+\section{Constructions for all finite groups}
+Choose $0<t<\min_i\{p_i,1-p_i\}$. In each group write $p=p_i$, $q=1-p$, $z=(p-t)/(1-2t)$, and $w=t^2(p-t)$. Then $0<z<1$. Each row below gives the same prescription in every group.
+
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Set & $a$ & $b$ & $c$ & $d$\\
+\midrule
+$DAE$ & $p/2$ & $(q-t)/2$ & $p/2$ & $(q+t)/2$\\
+$DAF$ & $(p+t)/2$ & $q/2$ & $(p-t)/2$ & $q/2$\\
+$AEF$ & $3p/4$ & $q/4$ & $p/4$ & $3q/4$\\
+$APN$ & $(1-t)z$ & $tz$ & $t(1-z)$ & $(1-t)(1-z)$\\
+$EPT$ & $(1-t)p$ & $tp$ & $tp$ & $q-tp$\\
+$FNT$ & $p-tq$ & $tq$ & $tq$ & $(1-t)q$\\
+\midrule
+$DP$ & $t$ & $t^2$ & $p-t$ & $q-t^2$\\
+$DN$ & $p-t^2$ & $q-t$ & $t^2$ & $t$\\
+$DT$ & $t-w$ & $w$ & $(1+t^2)(p-t)$ & $q-w$\\
+$AT$ & $p-t^2$ & $t^2$ & $t^2$ & $q-t^2$\\
+$EN$ & $(1-t^2)p$ & $q-tp$ & $t^2p$ & $tp$\\
+$FP$ & $tq$ & $t^2q$ & $p-tq$ & $(1-t^2)q$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each row has the prescribed margins and positive entries. In row order the determinants $ad-bc$ for the triples are
+\[
+ pt/2,\quad qt/2,\quad pq/2,\quad (1-2t)z(1-z),\quad p(q-t),\quad q(p-t).
+\]
+For the pairs they are
+\begin{align*}
+ &t(q-tp),\quad t(p-tq),\quad t\{q-t(p-t)\},\\
+ &pq-t^2,\quad tp(p-tq),\quad tq(q-tp).
+\end{align*}
+All are positive by the choice of $t$. Substituting the cells in the definitions on page 2 cancels $p$ in every selected quantity. For instance $DT$ has selection probability $t$ and error ratio $(1+t^2)/t^2$. In $APN$ the accuracy and positive predictive value are both $1-t$, while the false omission rate is $t$.
+
+For equal prevalences the $AEF$ row gives identical informative tables in all groups, so every criterion holds. For unequal prevalences these constructions, together with the fair coin and the exclusions in Section 3, prove Theorem~\ref{thm:classification}. \hfill$\square$
+
+\newpage
+\section{Sharp tolerance for approximate equalized odds}
+Let $u_i,v_i$ be the true and false positive rates and write $s_i=v_i+p_i(u_i-v_i)$ for the selection rate. Allow a common tolerance $\varepsilon\ge0$ on both conditional rates. For all pairs $i,k$ require
+\[
+ |u_i-u_k|\le\varepsilon,\qquad |v_i-v_k|\le\varepsilon .
+\]
+Fix $\alpha,j\ge0$ with $2\alpha+j\le1$. In each group require $v_i\ge\alpha$, $u_i-v_i\ge j$ and $u_i\le1-\alpha$. This section allows rates at the endpoints when $\alpha=0$.
+
+\begin{theorem}
+The minimum possible value of $\max_{i,k}|s_i-s_k|$ is
+\[
+ d_*=\max\{0,j\Delta-R\},\qquad R=\min\{\varepsilon,1-2\alpha-j\}.
+\]
+\end{theorem}
+\begin{proof}
+Let $h,l$ index the highest and lowest prevalences. Expanding the difference gives
+\begin{align*}
+ s_h-s_l&=\Delta(u_h-v_h)+p_l(u_h-u_l)+(1-p_l)(v_h-v_l)\\
+ &\ge j\Delta-\varepsilon .
+\end{align*}
+Also $s_h\ge\alpha+jp_h$ and $s_l\le1-\alpha-j(1-p_l)$. Subtraction gives the second lower bound $j\Delta-(1-2\alpha-j)$. The range is nonnegative.
+
+To attain all required bounds together, choose
+\[
+ v_i=\alpha+\min\{R,j(p_h-p_i)\},\qquad u_i=v_i+j .
+\]
+Both rates vary by at most $R$, and $u_i\le\alpha+R+j\le1-\alpha$. The selection rates are $\min\{\alpha+R+jp_i,\alpha+jp_h\}$. They increase weakly with prevalence and their range is $d_*$.
+\end{proof}
+
+\paragraph{Illustration.}
+Consider a hypothetical document review rule for three language groups. With $\alpha=0.1$, $j=0.5$ and $\varepsilon=0.1$, the optimal selection gap is $0.2$.
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Prevalence & False positive rate & True positive rate & Selection rate\\
+\midrule
+0.20 & 0.20 & 0.70 & 0.30\\
+0.50 & 0.20 & 0.70 & 0.45\\
+0.80 & 0.10 & 0.60 & 0.50\\
+\bottomrule
+\end{tabular}
+\end{center}
+If the rate margin $\alpha$ rises to $0.15$, then $R\le0.2$. Even unlimited conditional disparity cannot drive the selection gap below $0.1$ at the same skill floor.
+
+\newpage
+\section{Formal verification and scope}
+The accompanying Lean 4 file defines feasibility by quantifying over a table for each group. Equality of ratios is encoded by multiplication across positive denominators. The base-rate condition in the classification is a test for constant prevalence, equivalent to $\Delta=0$ for a nonempty finite population of groups.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Declaration & Mathematical content\\
+\midrule
+\texttt{Proof.restrict} & Necessary sign relations\\
+\texttt{Proof.checkCases} & Finite sign enumeration\\
+\texttt{Proof.noCoin} & Incompatibility of $DEF$ with positive skill\\
+\texttt{Proof.shared} & Common interior parameter\\
+\texttt{Proof.buildDAE} and eleven peers & Positive tables and parity identities\\
+\texttt{Proof.lower} & Realization for every allowed subset\\
+\texttt{BR.solution} & Theorem 1\\
+\texttt{Proof.Slack.exactGap} & Theorem 2 in feasibility form\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The second theorem in Lean tests whether a requested gap $d\ge0$ is achievable by checking $j\Delta\le d+R$. The construction attains equality at the minimum whenever $j\Delta\ge R$. The verification of both main declarations uses only propositional extensionality, classical choice and quotient soundness in Lean 4.36.0.
+
+\paragraph{Interpretation.}
+For a text evaluator, the classification can rule out a proposed bundle of metrics before training. Feasibility leaves a further question of whether a particular scoring function can realize these tables. For example, its available thresholds may miss every target pair of conditional rates. We make no assumption on that set of thresholds. The analysis concerns binary decisions and does not address calibration at each distinct score. The example in Section 5 uses constructed probabilities throughout.
+
+\paragraph{Acknowledgments.}
+We thank the catalogue team at Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivation, Lean formalization, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{3pt}
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0042.json}{Largest simultaneously satisfiable subset of fairness definitions}. Fair OP-B5, CS-J-FAIR-0042.
+\bibitem{defrance} M. Defrance and T. De Bie. \href{https://biblio.ugent.be/publication/01JQXGN267EH3TMK2MB58FPKNN}{Maximal Combinations of Fairness Definitions}. \emph{Journal of Artificial Intelligence Research}, 82, 1495--1579, 2025.
+\bibitem{hardt} M. Hardt, E. Price and N. Srebro. \href{https://arxiv.org/abs/1610.02413}{Equality of Opportunity in Supervised Learning}. \emph{Advances in Neural Information Processing Systems}, 29, 2016.
+\end{thebibliography}}
+\end{document}
