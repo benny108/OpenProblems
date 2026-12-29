@@ -1,0 +1,96 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Generalization under Path-Specific Fairness},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Path-specific fairness}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Generalization under Path-Specific Fairness}
+\begin{abstract}
+A classifier can be exactly fair under one population and violate an average path constraint under a nearby population. We study learners that observe paired interventions and compare their accuracy with the best exactly fair classifier. For a fixed finite row alphabet, the worst expected maximum of accuracy regret and absolute path effect has minimax order $\sqrt{\log n/n}$. Two rows suffice for the lower bound. The logarithm arises because retaining high accuracy at a fair population forces the learner to accept an unfair classifier under nearby alternatives.
+\end{abstract}
+\section{Statistical experiment}
+A row $s$ drawn from an unknown law $p$ on a finite alphabet $S$ supplies a reference input $x_0(s)$, a path intervention $x_\pi(s)$ and a binary reference label $y(s)$. The inputs share background variables. The second changes a protected attribute along designated paths while keeping the other paths at reference. For example, a controlled text generator could change an attribute marker while keeping the content fixed. We assume access to the pair. Identifying counterfactuals from observational records is a separate task [1,2].
+
+A classifier $b:X\to[0,1]$ gives the probability of predicting one. Let $K$ be any compact class in the topology of pointwise convergence containing the zero rule. Define
+\[
+ u_b(s)=y(s)b(x_0(s))+(1-y(s))(1-b(x_0(s))),\quad
+ v_b(s)=b(x_\pi(s))-b(x_0(s)).
+\]
+Write $U_p(b)=\E_p u_b$ and $V_p(b)=\E_p v_b$. Fairness here means $V_p(b)=0$. Signed effects may cancel across individuals. Let $a_p$ maximize $U_p$ among fair rules in $K$. Compactness gives existence since the two functionals are continuous and zero is feasible.
+
+For $n$ independent rows a learner $L$ selects $b=L(s_1,\ldots,s_n)\in K$. Its population loss is
+\[
+ C_p(b)=\max\{U_p(a_p)-U_p(b),\, |V_p(b)|\}.
+\]
+We seek the smallest worst-case expectation over $p$. Taking the maximum inside the expectation penalizes violations on individual training samples. In particular, fairness errors with opposite signs on different samples cannot cancel.
+\newpage
+\section{A rate for simultaneous generalization}
+Let $r=r_n$ solve $r\exp(nr^2)=1$. The left side increases strictly from zero to at least one on $[0,1]$. Writing $w=nr^2$ gives $2w+\log w=\log n$. For $n\ge e^2$ we have $w\ge1$ and $\log w\le w$, hence
+\[
+ \sqrt{\log n/(3n)}\le r_n\le\sqrt{\log n/(2n)}.
+\]
+\begin{theorem}
+For every paired experiment with $m=|S|$ and every admissible $K$,
+\[
+ \inf_L\sup_p\E_{p^n} C_p(L)\le 8m r_n.
+\]
+For a single two-row experiment and all probabilistic classifiers on two inputs, the same minimax value is at least $r_n/8$.
+\end{theorem}
+Thus for any fixed alphabet budget $m\ge2$ the worst experiment with at most $m$ rows has matching order in $n$. This assertion leaves the optimal dependence on $m$ open.
+\subsection{Upper bound}
+Let $\widehat p$ be the empirical law. Fix a row $i$ and center its indicator to get $Z=\ind_{\{s=i\}}-p_i$. For either $H=Z$ or $H=-Z$ we have $|H|\le1$ and $\E H=0$. Using $e^x\le1+x+x^2$ on $[-1,1]$ and independence,
+\[
+ \E\exp\left(r\sum_{j=1}^n H_j-2nr^2\right)
+ \le e^{-2nr^2}(1+r^2)^n\le e^{-nr^2}=r .
+\]
+The exponential is at least one when $\sum H_j\ge 2nr$. Summing both signs over all rows gives a nonnegative random variable $W$ with $\E W\le\epsilon=2mr$. Whenever $W<1$, every coordinate error is at most $2r$. Thus $|(\widehat p-p)z|\le\epsilon$ simultaneously for every score vector $z$ bounded by one in absolute value.
+
+Choose a maximizer of $U_{\widehat p}(b)$ subject to $|V_{\widehat p}(b)|\le\epsilon$. The feasible set is compact and contains zero. On $W<1$ the comparator $a_p$ is feasible. Two applications of the uniform bound give regret at most $2\epsilon$. The path effect is bounded by the empirical tolerance plus $\epsilon$. On $W\ge1$ the loss is at most one. In particular $C_p(L)\le2\epsilon+2W$ everywhere, yielding the stated constant.
+\newpage
+\subsection{Lower bound from a change in the fair set}
+Consider a background bit $s$ with $\Pr_\delta(s=1)=(1+\delta)/2$. Use reference input $s$, intervened input $1-s$ and reference label $s$. A structural realization uses a protected attribute $A$ with reference zero, mediator $M=A\mathbin{\mathrm{xor}}s$, prediction based only on $M$, and label $s$. Switching the edge from $A$ to $M$ gives the designated path effect. Each row reveals both mediator values.
+
+Write $q=b(1)-b(0)$. Under the balanced law, all classifiers are fair and the identity classifier has accuracy one. Under the alternative $\delta=r$, only constant scores are fair. In fact
+\[
+ U_0(b)=(1+q)/2,\qquad V_\delta(b)=-\delta q.
+\]
+Let $B=\max(0,q)$ for the learned classifier. At zero the regret is at least $(1-B)/2$. At $r$ the absolute effect is at least $rB$. These bounds also hold in expectation for randomized learners by conditioning on the training rows and averaging $B$ over the learner's random seed.
+
+The sample likelihood ratio $D=dP_r^n/dP_0^n$ is the product of factors $1+r(2s_j-1)$. Its null second moment is
+\[
+ \E_0 D^2=(1+r^2)^n\le\exp(nr^2)=1/r.
+\]
+Split $rD$ into $rD(1-B)+rDB$. Since $rD\le1+r^2D^2/4$ and $0\le B\le1$, taking expectations yields
+\[
+ r\le \E_0(1-B)+r/4+r\E_r B.
+\]
+At least one of $\E_0(1-B)$ and $r\E_r B$ is at least $r/4$. Hence the larger expected loss is at least $r/8$. \hfill$\square$
+
+\paragraph{Interpretation.}
+The observations identify the effect of each fixed classifier by a sample average. The harder step is selecting a classifier against an exactly constrained benchmark. The lower bound uses a population where the set of fair rules changes abruptly. It does not imply this rate for every fixed causal model.
+
+\paragraph{Verification.}
+Lean proves the finite-sample bounds, existence of the scale and validity of the hard class. The logarithmic comparison, structural realization and random-seed extension are derived here.
+\par\small
+\noindent[1] R. Nabi and I. Shpitser. \href{https://arxiv.org/abs/1705.10378}{Fair Inference On Outcomes}. 2018.\\
+{[2]} D. Plecko and E. Bareinboim. \href{https://arxiv.org/abs/2207.11385}{Causal Fairness Analysis}. 2022.
+\par\noindent\footnotesize
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0031.json}{Boundless Research, CS-J-FAIR-0031} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
