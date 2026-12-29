@@ -387,11 +387,57 @@ Replacing the joint rule by a conventional two-sided audit interval changes the 
 For the parameters on page 9 and $\varepsilon=0.001$, the lower and upper counts are now $48{,}401{,}148$ and $298{,}095{,}400$. Their ratio is about $6.16$. Neither count is known to be optimal.
 
 \newpage
+\section{Choosing a confidence level}
+Let $0<\alpha<1/2$ and $0<\varepsilon<g(\tau)-1$. Keep $\delta$ from page 6 and $A$ from page 9. Define
+\[
+ b_\alpha=2\sqrt{\alpha(1-\alpha)},\qquad
+ K_\alpha=\frac{1+\sqrt{1-2\alpha(1-\alpha)}}{\alpha}.
+\]
+\begin{theorem}[Confidence-dependent audit counts]
+For uniform coverage and precision $\Pr(g(t)\le G\le g(t)+\varepsilon)\ge 1-\alpha$, the following bounds hold.
+Under the two strict hypotheses of Theorem 4, every statistic requires
+\[
+ m\ge\frac{\log b_\alpha}{\log A(\delta)} .
+\]
+Without those two restrictions, the audit rule of Theorem 5 suffices whenever
+\[
+ m\ge\frac{8\log K_\alpha}{\delta^2}.
+\]
+\end{theorem}
+\begin{proof}
+For the lower bound use the same two laws as in Theorem 4. Put $w=\sqrt{\alpha(1-\alpha)}$. On a failure under the first law, $2w\sqrt{PQ}\le(1-\alpha)P+\alpha Q$. On a failure under the second law interchange $P$ and $Q$. At least one failure occurs for each outcome, hence
+\[
+ 2w\sqrt{PQ}\le\alpha(P+Q)+(1-2\alpha)(PI_0+QI_1).
+\]
+Summing bounds $2w$ times the affinity by $4w^2$. The continuity argument of Theorem 4 now yields $A(\delta)^m\le b_\alpha$.
+
+For sufficiency the count implies $q\le1/K_\alpha<1/2$ in the proof of Theorem 5. The smaller root of $2q-2(1-\alpha)q^2=\alpha$ is $1/K_\alpha$. Thus $2q-2q^2\le\alpha(1-2q^2)$ and the failure probability is at most $\alpha$.
+\end{proof}
+
+\paragraph{Numerical comparison.}
+Keep the parameters on page 9 with $\varepsilon=0.001$. These counts use the exact root in Theorem 6. The simpler constant $19.1$ on page 10 rounds $K_{0.1}$ upward.
+\begin{center}
+\begin{tabular}{rrr}
+\toprule
+Confidence & Necessary pairs & Sufficient pairs\\
+\midrule
+90.0\% & 48,401,148 & 297,859,062\\
+95.0\% & 78,677,824 & 370,307,533\\
+99.0\% & 152,971,705 & 534,943,765\\
+99.9\% & 261,628,881 & 768,096,418\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{High confidence and small tolerances.}
+For fixed $\rho>0$, as $\varepsilon$ and $\alpha$ both decrease to zero, the ratio of the sufficient to necessary bounds tends to $2/(1-\tau^2)$. This follows from the expansion on page 9, $\log K_\alpha\sim\log(1/\alpha)$ and $-\log b_\alpha\sim\tfrac12\log(1/\alpha)$. This ratio compares the two bounds, leaving the exact minimum open.
+
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the audit lower bounds on pages 8 and 9, as well as Theorem 5. Table entries and the Taylor expansion are separate calculations. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the audit lower bounds on pages 8 and 9, as well as Theorems 5 and 6. Table entries and asymptotic expansions are separate calculations. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
