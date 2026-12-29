@@ -1,0 +1,107 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Transporting Treatment Effects across Strata},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Transporting treatment effects}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Transporting Treatment Effects across Strata}
+\begin{abstract}
+We study estimation of a target treatment effect from a balanced randomized trial when the source and target stratum probabilities are known. A single vector determines both a weighted estimator and a pair of hard response models. The resulting worst-case mean squared errors match up to universal constants. We give explicit factors for a further change of population. For a fixed subgroup of source mass $a$, the minimax risk has order $\min\{1,1/(na)\}$.
+\end{abstract}
+
+\section{A finite transport model}
+A sample consists of $n\ge1$ independent triples $(I,A,Y)$. The stratum $I$ has a known distribution $p$ on a finite set. Given $I$, treatment $A$ is a fair coin independent of potential outcomes. The observed binary response is the potential outcome for the assigned arm. Write $m_{ib}=\Pr(Y=1\mid I=i,A=b)$. Each entry can vary freely in $[0,1]$.
+
+The target stratum masses are $p_i r_i$, for known nonnegative ratios $r_i$ with $\sum_i p_i r_i=1$. Assume the conditional arm means transport. Then the target effect is
+\[
+ \theta_r(m)=\sum_i p_i r_i(m_{i1}-m_{i0}).
+\]
+For example, a trial can randomly assign one of two prompts within each task category. The target may emphasize rare categories, provided their response laws are stable and they have source support.
+
+\paragraph{A common scale for estimation and testing.}
+For $0\le d_i\le1$ define
+\[
+ E(d)=\sum_i p_i d_i^2,\quad M=\sum_i p_i r_i d_i,\quad
+ w_i=r_i(1-d_i).
+\]
+Call $d$ admissible if $nE(d)\le1$, and tuned if also $E(w)\le nM^2$.
+Let $R_r(T)=\sup_m \E_m[(T-\theta_r(m))^2]$.
+
+\begin{theorem}
+A tuned vector exists. For every tuned vector,
+\[
+ \frac{3}{256}M^2\ \le\ \inf_T R_r(T)\ \le\ 4M^2.
+\]
+\end{theorem}
+The lower bound holds for every admissible vector. We give the construction and both inequalities next.
+
+\newpage
+\section{Proof of the risk bounds}
+\paragraph{Choosing the vector.}
+Take $d_i(t)=\min\{1,tr_i\}$. The continuous function $nE(d(t))$ starts at zero. Increase $t$ until it equals one or all positive-ratio strata saturate. A finite saturation time exists because the stratum set is finite. In the latter case $w=0$ and $M=1$.
+
+At equality $t>0$. Since $d_i^2\le tr_i d_i$, we have $1\le ntM$. In either branch $tw_i\le d_i$. Hence $w_i\le nM d_i$, giving $E(w)\le n^2M^2 E(d)=nM^2$. This proves existence without requiring a uniform upper bound on the ratios.
+
+\paragraph{Upper bound.}
+Average the scores $Z=w_I(2A-1)(2Y-1)$. Conditional on stratum $i$, the mean is $w_i(m_{i1}-m_{i0})$ and the second moment is $w_i^2$. Thus the absolute bias is bounded by $M$ and the variance of the average is at most $E(w)/n\le M^2$. The inequality $(u+v)^2\le2u^2+2v^2$ gives the stated constant. Exact bias--variance decomposition would improve the upper constant to two.
+
+\paragraph{Lower bound.}
+Compare a baseline with both arm means $1/2$ to the alternative
+\[
+ m_{i1}=\tfrac12+d_i/8,\qquad m_{i0}=\tfrac12-d_i/8.
+\]
+The target gap is $\Delta=M/4$. On the baseline support the one-record likelihood ratio is $1+d_i/4$ when $A=Y$ and $1-d_i/4$ otherwise. Its second moment is $1+E(d)/16$. For the product laws $P,Q$ and likelihood ratio $L$, admissibility yields
+\[
+ \E_P L^2=(1+E(d)/16)^n\le (1-nE(d)/16)^{-1}\le5/4 .
+\]
+The first inequality follows by induction. Cauchy--Schwarz now bounds $\E_P|L-1|$ by $1/2$, so $\sum_x\min(P(x),Q(x))\ge3/4$.
+
+At any sample the two squared errors sum to at least $\Delta^2/2$. Weight by the smaller probability and sum to obtain $2R_r(T)\ge3\Delta^2/8$. This proves the lower bound, including when some source strata have zero mass.
+
+\newpage
+\section{Rate inheritance and small subgroups}
+\begin{theorem}
+For a second normalized target with ratios $s_i$ satisfying $\ell r_i\le s_i\le U r_i$ for $0\le\ell\le U$, reuse a vector tuned for $r$. Then
+\[
+ \frac{3}{256}\ell^2 M^2\le\inf_T R_s(T)\le4U^2 M^2.
+\]
+\end{theorem}
+\begin{proof}
+The same testing pair is admissible because its divergence depends only on $p,d$. Its target gap is at least $\ell M/4$. For estimation use $s_i(1-d_i)$ as the new weight. The bias bound increases to at most $UM$ and the second moment is bounded by $U^2 E(w)$. The preceding inequalities apply.
+\end{proof}
+Along a chain of such changes the comparison factors multiply. A positive lower product bounded away from zero and a bounded upper product preserve the rate. A subgroup that entirely excludes some strata requires a separate calculation.
+
+\paragraph{Prespecified subgroup.}
+For a set $S$ with source probability $a>0$, let $r_i=\ind\{i\in S\}/a$ and $u=\min\{1,1/\sqrt{na}\}$. Choose $d_i=u\ind\{i\in S\}$. Then $M=u$ and $nE(d)=nau^2\le1$. If $u=1$, the weights vanish. Otherwise $E(w)=(1-u)^2/a\le1/a=nM^2$. Thus
+\[
+ \frac{3}{256}\min\{1,(na)^{-1}\}\le\inf_T R_r(T)
+ \le 4\min\{1,(na)^{-1}\}.
+\]
+At $a=1$ this recovers the ordinary trial rate. With $na$ bounded, even a growing trial need not support consistent estimation of the subgroup effect.
+
+\paragraph{Scope.}
+Robertson et al. [1] study trial extension to subgroups. Ma et al. [2] establish minimax off-policy results for finite arms. The signed score connects these settings. This calculation assumes known stratum laws and stable conditional means. It does not handle adaptive subgroup selection, unknown ratios or general graphical transport.
+
+\small
+\paragraph{References}
+[1] S. E. Robertson et al. \href{https://arxiv.org/abs/2110.00107}{Regression-based estimation of heterogeneous treatment effects when extending inferences from a randomized trial to a target population}.\\
+{}[2] C. Ma, B. Zhu, J. Jiao and M. J. Wainwright. \href{https://arxiv.org/abs/2101.07781}{Minimax off-policy evaluation for multi-armed bandits}.\\
+{}[3] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0035.json}{Boundless Research, CS-H-CI-0035} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
