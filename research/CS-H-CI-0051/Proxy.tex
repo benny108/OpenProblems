@@ -144,6 +144,9 @@ Since $s\ge s_0$, both means weakly decrease and their difference in absolute va
 
 If $a_1b_1<L$, then $L=Z_- -\rho>\lambda^2$. Set $z_1=Z_->0$. Relabel so $X\ge Y$ and put $P=\min(1/2,X/s)$ and $Q=\min(1/2,Y/s)$. The pair $(\min(P,Q+D),Q)$ has product at least $L$. Indeed $PQ\ge L$ follows from $s\le\sqrt{XY/L}$, $s\le J/(2L)$ and $L\le1/4$. Also $Q\ge k$ since $s\le J/k$ and nonemptiness gives $k\le1/2$. This pair dominates $(a_1,b_1)$ coordinatewise because $|a_1-b_1|\le D$. Along the segment joining them all linear constraints hold, including the sum constraint since $z_1>0$. Continuity gives a point of product $L$, completing the construction.
 
+\paragraph{Direct computation.}
+One can report $\min\{B,J/k\}$ without testing feasibility. On the simultaneous concentration event the true tuple is feasible, so the formula equals $H$ and inherits Theorem 2. Off that event it may differ from the empty-set fallback. For $D\ge0$, evaluating $k=2L/(\sqrt{D^2+4L}+D)$ avoids subtracting nearly equal numbers.
+
 \newpage
 \section{Matching lower bounds}
 Fix confidence $90\%$. Let $W$ be the infimum over widths $w$ achievable by some statistic $H$ with $\Pr(t\le H\le t+w)\ge0.9$ for every model. Write $m^{-1/2}=+\infty$ at zero and define
@@ -193,7 +196,7 @@ Indeed model 1 requires $H\ge t_1$ with probability at least $0.9$, and the audi
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. The formula involving $J/k$ is proved on paper. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets and coverage of the direct formula. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
