@@ -1,0 +1,103 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Robust Group Guarantees over Time},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Dynamic fairness and group guarantees}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Robust Group Guarantees over Time}
+\begin{abstract}
+A decision can raise the lowest current group reward and still destroy every positive long-run guarantee. We maximize the common reward rate that all groups can sustain at every horizon with specified initial credits. For continuous dynamics with compact actions and bounded rewards, the optimum equals the infimum of finite-horizon optima. A single feedback rule on the augmented state attains all feasible rates. A two-group example separates this rule from immediate maximin choice.
+\end{abstract}
+
+\section{A guarantee for every prefix}
+Decisions can change future group outcomes [1] and participation [2]. For example, a language service may lose speakers of a dialect after repeated recognition errors. A controller interested in participation might require a minimum cumulative level of service for each group, with limited tolerance for early shortfalls.
+
+At state $x\in X$ the controller selects $a\in A$. A disturbance $w\in W$ then determines the next state $F(x,a,w)$ and group rewards $u_g(x,a,w)$ for $g\in G$. The controller observes past disturbances and the state. All sets are nonempty. Take $X$ and $A$ topological, $A$ compact, and $F,u_g$ continuous in $(x,a)$ for each fixed $w,g$. No bound on the state or stability assumption is imposed.
+
+For given credits $b_g\ge0$, a policy guarantees rate $r$ if, for every disturbance history, every group and every $t\ge1$,
+\[
+ b_g+\sum_{i=0}^{t-1}u_g(x_i,a_i,w_i)\ \ge\ tr .
+\]
+Thus each realized average exceeds or equals $r-b_g/t$. Every limiting inferior average is at least $r$. A low reward followed by recovery can satisfy the asymptotic condition alone yet violate the first deadline.
+
+Write $y=(x,c,r)$, initially $(x,b,r)$, and use the update
+\[
+ T_w(y,a)=\big(F(x,a,w),\ (c_g+u_g(x,a,w)-r)_{g\in G},\ r\big).
+\]
+Summing the credit increments gives the displayed guarantee exactly when all credits stay nonnegative. The rate is a parameter carried in the state. A policy may depend on the entire observed history.
+\newpage
+\section{Which actions can be sustained?}
+We apply robust invariant-set recursion [3] to the group credits. Put
+\[
+ K_0=\{(x,c,r): c\ge0\},\qquad
+ K_{n+1}=\{y\in K_0:\exists a\ \forall w,\ T_w(y,a)\in K_n\},
+ \qquad K=\bigcap_{n\ge0}K_n .
+\]
+The action precedes the disturbance. Choosing it separately for each possible next state would grant the controller future information.
+
+\begin{theorem}
+$K_n$ is exactly the set from which a policy keeps credits nonnegative through $n$ steps. A policy succeeds forever if and only if every state it reaches, including its initial state, belongs to $K$. There exists one stationary feedback on the augmented state that succeeds from every point of $K$.
+\end{theorem}
+\begin{proof}
+For finite time, a successful policy leaves a successful continuation after each possible disturbance. Induction on the remaining steps gives membership in the recursion. Conversely, at each history choose a witnessing action for the remaining horizon. Its successors have one fewer step to cover. This constructs a single policy for the whole finite tree.
+
+The sets decrease by induction. They are closed, since $K_0$ is an intersection of closed coordinate conditions and the set of pairs $(y,a)$ satisfying all successor conditions is closed by continuity. Projection along compact $A$ is closed. Intersecting that projection with $K_0$ gives the next closed set.
+
+At $y\in K$ consider the acceptable actions
+\[
+ D_n(y)=\{a\in A:\forall w,\ T_w(y,a)\in K_n\}.
+\]
+Membership in $K_{n+1}$ makes $D_n(y)$ nonempty. These closed sets are nested in a compact space. Choose an action from their intersection for each $y\in K$ and extend the rule arbitrarily elsewhere. Induction on histories keeps the state in $K$. Conversely, any successful policy has successful finite continuations of every length at every reachable state, hence all those states belong to $K$.
+\end{proof}
+
+This yields a test for the first action at a prescribed rate. At a feasible state, exactly the actions in $\bigcap_n D_n(y)$ admit a successful continuation. The selector uses ordinary choice. The theorem makes no measurable selection or computational efficiency claim.
+\newpage
+\section{The optimal common rate}
+Fix $x,b$. For $n\ge1$ let $R_n=\{r:(x,b,r)\in K_n\}$. Let $R$ be the set of rates guaranteed forever. Assume $L\le u_g\le U$ uniformly.
+\begin{theorem}
+Each $R_n$ has a maximum $v_n$, and $\max R=\inf_{n\ge1}v_n$.
+At this optimal rate, a policy is optimal exactly when its entire reachable augmented state set stays in $K$.
+\end{theorem}
+\begin{proof}
+Rate $L$ preserves nonnegative credits. The first step bounds every feasible rate by $b_g+U$ for any fixed group $g$. Closedness of $K_n$ implies closedness of $R_n$, so its supremum is attained. Increasing credits and lowering the rate preserve feasibility by induction in the recursion. Consequently $R_n=(-\infty,v_n]$. Theorem 1 gives $R=\bigcap_{n\ge1} R_n$, with a common feedback at the endpoint. The policy characterization follows at that endpoint.
+\end{proof}
+
+\section{A trap for immediate fairness}
+Start with two groups, zero credits and no uncertainty. Only the first action matters. It selects an absorbing regime.
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+First action & Initial rewards & Each later round & Best rate\\
+\midrule
+Equal & $(2,2)$ & $(0,0)$ & $0$\\
+Unequal & $(2,1)$ & $(1,1)$ & $1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The unique immediate maximin action also equalizes rewards. It leaves both groups with total reward $2$ forever, so any $r>0$ fails once $t>2/r$. The second action sustains $1$, and the second group's initial reward bounds its rate by $1$. This comparison concerns a particular dynamic mechanism. Equal treatment alone does not imply future harm.
+
+\noindent\textbf{Verification.} Lean checks the finite and infinite policy criteria, attainment and the trap. The prefix sum interpretation follows by telescoping. The objective is pathwise and allows arbitrary disturbances.
+\par\small
+\noindent[1] L. T. Liu et al. \href{https://proceedings.mlr.press/v80/liu18c.html}{Delayed Impact of Fair Machine Learning}. ICML, 2018.\\
+{[2]} T. Hashimoto et al. \href{https://proceedings.mlr.press/v80/hashimoto18a.html}{Fairness Without Demographics in Repeated Loss Minimization}. ICML, 2018.\\
+{[3]} D. P. Bertsekas. \href{https://web.mit.edu/dimitrib/www/Bertsekas1987DP.pdf}{Dynamic Programming: Deterministic and Stochastic Models}. 1987, Ch. 6.
+\par\noindent\footnotesize
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0033.json}{Boundless Research, CS-J-FAIR-0033} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
