@@ -148,6 +148,41 @@ If $a_1b_1<L$, then $L=Z_- -\rho>\lambda^2$. Set $z_1=Z_->0$. Relabel so $X\ge Y
 One can report $\min\{B,J/k\}$ without testing feasibility. On the simultaneous concentration event the true tuple is feasible, so the formula equals $H$ and inherits Theorem 2. Off that event it may differ from the empty-set fallback. For $D\ge0$, evaluating $k=2L/(\sqrt{D^2+4L}+D)$ avoids subtracting nearly equal numbers.
 
 \newpage
+\section*{Testing feasibility without optimization}
+The direct formula always gives a number. A separate question is whether the observations admit any model within the specified radii. We give a test using only arithmetic, square roots and comparisons. It also recovers the original fallback rule for incompatible data.
+
+\paragraph{A test for any proposed value.}
+Reject $s$ if $s\notin[0,\tau]$ or if $m>0$ and $|\hat w-s|>r_m$. For $s>0$, define
+\[
+ a=\max\{\lambda,(\hat x-r_n)/s\},\qquad P=\min\{1/2,(\hat x+r_n)/s\},
+\]
+and define $b,Q$ by replacing $\hat x$ with $\hat y$. For $s=0$, require $|\hat x|,|\hat y|\le r_n$ and set $a=b=\lambda$, $P=Q=1/2$. Write $Z_+=\hat z+r_n$ and keep $D,L,k$ from the preceding page. Put
+\[
+ A=\max\{a,b-D\},\qquad B'=\max\{b,a-D\}.
+\]
+Accept exactly when all the following comparisons hold:
+\[
+ \begin{gathered}
+ D\ge0,\quad A\le P,\quad B'\le Q,\quad A+B'\le1+Z_+,\quad AB'\le Z_++\rho,\\
+ PQ\ge L,\qquad \min(P,Q)\ge k.
+ \end{gathered}
+\]
+
+\paragraph{Necessity.}
+Any admissible means $p,q$ lie in the indicated intervals and satisfy $|p-q|\le D$. Hence $p\ge A$ and $q\ge B'$. The sum and product upper bounds follow by monotonicity. The product lower bound and the bound on the smaller mean follow as on the preceding page.
+
+\paragraph{Sufficiency.}
+The pair $(A,B')$ lies in the box and satisfies $|A-B'|\le D$. Put $c=\min\{Z_+,1-|A-B'|\}$. Then $c\ge Z_-$, $A+B'\le1+c$ and $AB'\le c+\rho$. For the last two inequalities, when the second term defines $c$, use $c\ge1/2$, $A+B'\le1$ and $AB'\le1/4$. If $AB'\ge L$, replacing $c$ by $\min(c,AB'+\rho)$ gives a feasible triple.
+
+Otherwise $L=Z_- -\rho>\lambda^2$ and $Z_->0$. If $P\ge Q$, move from $(A,B')$ toward $(\min(P,Q+D),Q)$ until the product reaches $L$. The target dominates the starting pair and has product at least $L$ since $PQ\ge L$ and $Q(Q+D)\ge L$. The box and difference inequalities persist along the segment. Take the third moment to be $Z_-$, so the sum inequality holds as well. Interchange coordinates if $P<Q$.
+
+\paragraph{One evaluation suffices.}
+Test $s=\min\{B,J/k\}$. If any feasible tuple exists, this value is attained by the endpoint result. Conversely acceptance constructs a feasible tuple. Thus the original $H$ equals $s$ on acceptance and $\tau$ on rejection. Under the model, rejection has probability at most $\alpha$ by the simultaneous event in Theorem 2. Rejection alone does not identify which assumption failed.
+
+\paragraph{Example.}
+In the strict improvement example, change only $\hat x$ from $0.21$ to $0.25$. The direct formula still gives $0.4$ because $J=0.08$, $L=0.10$ and $k<0.2$. At $s=0.4$ the first mean must be at least $0.24/0.4=0.6$, exceeding its cap of $0.5$. The test rejects and the fallback gives $H=0.5$.
+
+\newpage
 \section{Matching lower bounds}
 Fix confidence $90\%$. Let $W$ be the infimum over widths $w$ achievable by some statistic $H$ with $\Pr(t\le H\le t+w)\ge0.9$ for every model. Write $m^{-1/2}=+\infty$ at zero and define
 \[
@@ -196,7 +231,7 @@ Indeed model 1 requires $H\ge t_1$ with probability at least $0.9$, and the audi
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets and coverage of the direct formula. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
