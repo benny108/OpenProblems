@@ -559,3 +559,118 @@ theorem BR.solution : Boundless.Curated.CS_J_FAIR_0041.OpenProblem := by
   exact ⟨finitePlans P,region P,efficient P⟩
 
 #print axioms BR.solution
+
+noncomputable section
+namespace Boundless.Curated.CS_J_FAIR_0041.Example
+
+def loss (u t s v : ℝ) :=
+  (u^2 + (t-1)^2 + (s-2/5)^2 + (v-3/5)^2) / 4
+
+-- Two equally weighted groups, each with two equiprobable scalar scores.
+def fits (L G H : ℝ) : Prop :=
+  ∃ u t s v : ℝ, u ∈ Set.Icc (0:ℝ) 1 ∧ t ∈ Set.Icc (0:ℝ) 1 ∧
+    s ∈ Set.Icc (0:ℝ) 1 ∧ v ∈ Set.Icc (0:ℝ) 1 ∧ loss u t s v ≤ L ∧
+    min ((u-s)^2+(t-v)^2) ((u-v)^2+(t-s)^2) ≤ 4*G ∧ (u-v)^2 ≤ H
+
+def tieLoss (a : ℝ) := 9/200 + (max (3/5-a) 0)^2 / 8
+
+theorem tie (L a : ℝ) (ha : 0 ≤ a) :
+    fits L (a^2/4) 0 ↔ tieLoss a ≤ L := by
+  constructor
+  · rintro ⟨u,t,s,v,_,_,_,_,l,h,e⟩
+    have eq : v = u := by nlinarith
+    subst v
+    unfold loss at l
+    unfold tieLoss
+    rw [min_le_iff] at h
+    have m : 0 ≤ (s-2/5)^2 := sq_nonneg _
+    rcases le_total (3/5-a) 0 with b|b
+    · rw [max_eq_right b]
+      nlinarith [sq_nonneg (u-3/10),sq_nonneg (t-1)]
+    rw [max_eq_left b]
+    rcases h with h|h
+    · have j : t-u ≤ a := by nlinarith [sq_nonneg (u-s)]
+      have d : (3/5-a)^2 ≤ ((1-t)+(u-3/10))^2 := by nlinarith
+      nlinarith [sq_nonneg ((1-t)-(u-3/10)),sq_nonneg (u-3/10)]
+    · have j : t-s ≤ a := by nlinarith
+      have d : (3/5-a)^2 ≤ ((1-t)+(s-2/5))^2 := by nlinarith
+      nlinarith [sq_nonneg ((1-t)-(s-2/5)),sq_nonneg (u-3/10)]
+  intro h
+  let w := max (3/5-a) 0
+  have l : 0 ≤ w := le_max_right _ _
+  have m : 3/5-a ≤ w := le_max_left _ _
+  have u : w ≤ 3/5 := max_le (by linarith) (by norm_num)
+  change 9/200 + w^2/8 ≤ L at h
+  refine ⟨3/10,1-w/2,2/5+w/2,3/10,by norm_num,⟨?_,?_⟩,⟨?_,?_⟩,by norm_num,?_,?_,by norm_num⟩
+  · linarith
+  · linarith
+  · linarith
+  · linarith
+  · unfold loss; linarith
+  exact le_trans (min_le_right _ _) (by nlinarith)
+
+end Boundless.Curated.CS_J_FAIR_0041.Example
+
+noncomputable section
+namespace Boundless.Curated.CS_J_FAIR_0041.Example
+
+def parityLoss (a : ℝ) := min (9/100) (1/25 + (max (3/5-a) 0)^2 / 4)
+
+theorem parity (L a : ℝ) (ha : 0 ≤ a) :
+    fits L 0 (a^2) ↔ parityLoss a ≤ L := by
+  unfold parityLoss
+  rw [min_le_iff]
+  constructor
+  · rintro ⟨u,t,s,v,_,_,_,_,l,h,e⟩
+    unfold loss at l
+    rw [min_le_iff] at h
+    rcases h with h|h
+    · right
+      have f : s = u := by nlinarith [sq_nonneg (t-v)]
+      have g : t = v := by nlinarith [sq_nonneg (u-s)]
+      subst s; subst t
+      rcases le_total (3/5-a) 0 with b|b
+      · rw [max_eq_right b]
+        nlinarith [sq_nonneg (u-1/5),sq_nonneg (v-4/5)]
+      rw [max_eq_left b]
+      have j : v-u ≤ a := by nlinarith
+      have d : (3/5-a)^2 ≤ ((4/5-v)+(u-1/5))^2 := by nlinarith
+      nlinarith [sq_nonneg ((4/5-v)-(u-1/5))]
+    left
+    have f : v = u := by nlinarith [sq_nonneg (t-s)]
+    have g : t = s := by nlinarith [sq_nonneg (u-v)]
+    subst v; subst t
+    nlinarith [sq_nonneg (u-3/10),sq_nonneg (s-7/10)]
+  rintro (h|h)
+  · refine ⟨3/10,7/10,7/10,3/10,by norm_num,by norm_num,by norm_num,by norm_num,
+      ?_,by norm_num,?_⟩
+    · unfold loss; linarith
+    nlinarith [sq_nonneg a]
+  let w := max (3/5-a) 0
+  have l : 0 ≤ w := le_max_right _ _
+  have m : 3/5-a ≤ w := le_max_left _ _
+  have u : w ≤ 3/5 := max_le (by linarith) (by norm_num)
+  change 1/25 + w^2/4 ≤ L at h
+  refine ⟨1/5+w/2,4/5-w/2,1/5+w/2,4/5-w/2,
+    ⟨?_,?_⟩,⟨?_,?_⟩,⟨?_,?_⟩,⟨?_,?_⟩,?_,?_,?_⟩
+  all_goals try linarith
+  · unfold loss; linarith
+  · exact le_trans (min_le_left _ _) (by ring_nf; exact le_rfl)
+  nlinarith
+
+theorem midpoint :
+    fits (9/100) 0 0 ∧ fits (2/25) 0 (1/25) ∧ ¬ fits (17/200) 0 (1/50) := by
+  constructor
+  · simpa using (parity (9/100) 0 le_rfl).mpr (by norm_num [parityLoss])
+  constructor
+  · rw [show (1:ℝ)/25 = (1/5)^2 by norm_num,parity _ _ (by norm_num)]
+    norm_num [parityLoss]
+  rintro ⟨u,t,s,v,hu,ht,hs,hv,l,h,e⟩
+  have bad := (parity (17/200) (3/20) (by norm_num)).mp
+    ⟨u,t,s,v,hu,ht,hs,hv,l,h,e.trans (by norm_num)⟩
+  norm_num [parityLoss] at bad
+
+#print axioms tie
+#print axioms parity
+#print axioms midpoint
+end Boundless.Curated.CS_J_FAIR_0041.Example

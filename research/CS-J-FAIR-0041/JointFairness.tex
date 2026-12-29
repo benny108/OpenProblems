@@ -23,7 +23,7 @@
 \begin{document}
 \paperstart{Joint Fairness of Empirical Scores\\[3pt] via Finite Transport Plans}
 \begin{abstract}
-A score adjustment can equalize group distributions while moving the scores of two similar inputs farther apart. We characterize exactly which bounds on distortion, group disparity and individual score differences can hold simultaneously on a finite population. The criterion first enumerates transport plans determined by their zero entries and marginal equations. For each plan, an explicit family of inequalities eliminates all adjusted scores. A strict violation for each plan certifies impossibility, even at zero tolerances. We obtain the entire Pareto frontier by testing decreases in one coordinate at a time. The argument allows vector scores, ties, overlapping supports and unequal weights. A four-input example gives a closed expression for the extra distortion imposed by one matched pair. We formalize the finite characterization in Lean 4.
+A score adjustment can equalize group distributions while moving the scores of two similar inputs farther apart. We characterize exactly which bounds on distortion, group disparity and individual score differences can hold simultaneously on a finite population. The criterion first enumerates transport plans determined by their zero entries and marginal equations. For each plan, an explicit family of inequalities eliminates all adjusted scores. A strict violation for each plan certifies impossibility, even at zero tolerances. We obtain the entire Pareto frontier by testing decreases in one coordinate at a time. The argument allows vector scores, ties, overlapping supports and unequal weights. A four-input example gives two exact loss curves and shows that the feasible budget region can be nonconvex. We formalize the finite characterization in Lean 4.
 \end{abstract}
 
 \noindent\textbf{Keywords}\quad individual fairness, statistical parity, optimal transport, post-processing
@@ -154,6 +154,41 @@ Indeed the first matching requires $|t-s|\le a$. Moving $t$ down and $s$ up equa
 At exact parity, matching the two raw lists in order and averaging costs $1/25$ without the individual tie. The tie raises the optimum to $9/100$. Its price is $1/20$ in squared distortion.
 
 \newpage
+\subsection{Two feasible budgets with an infeasible midpoint}
+Keep the same raw scores and impose exact group parity. Allow the formerly tied pair to differ by at most $\delta\ge0$. Write the adjusted scores as $(u,t)$ and $(s,v)$, so the individual bound is $|u-v|\le\delta$. The loss is
+\[
+ L=\frac{u^2+(t-1)^2+(s-2/5)^2+(v-3/5)^2}{4}.
+\]
+The two empirical distributions coincide exactly when the two score lists agree up to a permutation. We can therefore solve each matching separately.
+
+\paragraph{First matching.}
+For $u=s$ and $t=v$, completing the square gives
+\[
+ L=\frac1{25}+\frac{(u-1/5)^2+(v-4/5)^2}{2}.
+\]
+The unconstrained gap is $3/5$. If it exceeds $\delta$, the closest admissible point moves $u$ up and $v$ down by $(3/5-\delta)/2$ each. Indeed the two changes must sum to at least $3/5-\delta$, and equal changes minimize their squared sum.
+
+\paragraph{Second matching.}
+For $u=v$ and $t=s$, the pair is tied at every tolerance. Minimizing the two independent squares gives $u=v=3/10$, $t=s=7/10$ at cost $9/100$. Combining the two matchings gives the exact loss at squared individual budget $H$,
+\[
+ L_{\rm parity}(H)=
+ \min\left\{\frac9{100},\ \frac1{25}+\frac{(3/5-\sqrt H)_+^2}{4}\right\}.
+\]
+The preferred matching changes at $H=(3/5-\sqrt{1/5})^2$. Up to that point, allowing the pair to differ does not reduce the distortion.
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Budget & Squared gap cap $H$ & Loss cap & Least loss\\
+\midrule
+First endpoint & $0$ & $0.090$ & $0.090$\\
+Midpoint & $1/50$ & $0.085$ & $0.090$\\
+Second endpoint & $1/25$ & $0.080$ & $0.080$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Since $\sqrt{1/50}<3/20$, even the first matching at the midpoint costs more than $9/100$. Thus the two endpoint budgets are feasible and their midpoint is infeasible. The deterministic feasible region is nonconvex already on this two-dimensional slice. Any collection of linear budget inequalities valid for both endpoints also accepts the midpoint. This explains why Theorem~\ref{thm:joint} keeps a separate test for each transport family.
+\newpage
 \section{Formal verification and scope}
 The Lean 4.36 development uses real numbers and finite function types. The population size, number of score coordinates and number of groups are parameters. The certificate compares each weighted budget with a scalar expression independent of the adjusted scores.
 
@@ -170,11 +205,13 @@ Declaration & Content\\
 \texttt{Data.eliminate} & Necessary and sufficient fixed-plan test\\
 \texttt{region}, \texttt{efficient} & Compatibility and the full efficient set\\
 \texttt{BR.solution} & Joint statement for all finite dimensions\\
+\texttt{Example.tie}, \texttt{Example.parity} & Both loss curves for the two matchings\\
+\texttt{Example.midpoint} & Two feasible endpoints and an infeasible midpoint\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The formal theorem takes transport on indices as the definition of the dispersion constraint. The splitting argument in Section 2 identifies it with empirical Wasserstein disparity. That identification and the four-input illustration are mathematical arguments in this paper. The illustration is hypothetical.
+The formal theorem takes transport on indices as the definition of the dispersion constraint. The splitting argument in Section 2 identifies it with empirical Wasserstein disparity. The hypothetical example is formalized separately using the minimum over the two matchings. The identification with score transport is explained in the paper.
 
 \paragraph{Using the criterion.}
 To test whether the best distortion under a given group cap remains attainable, first compute that optimum with unrestricted pair caps. Use it as the loss budget and restore the desired pair caps. Theorem~\ref{thm:joint} answers the resulting compatibility question even if several assignments had the original optimum. For larger instances the number of support patterns may make exhaustive enumeration expensive. The characterization gives no polynomial running time guarantee and does not cover nonatomic score populations.
