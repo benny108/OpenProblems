@@ -54,14 +54,22 @@ Suppose the observed triple law is invariant under simultaneous sign reversal. P
  &x/s,\ y/s\in[\lambda,1/2],\qquad |z-xy/s^2|\le\rho,\\
  &(x+y)/s\le 1+z,\qquad |x-y|/s\le 1-z .
 \end{align*}
-Zero is compatible exactly when $x=y=0$ and some allowed pair of means satisfies the dependence and cell constraints at $z$.
+Zero is compatible exactly when $x=y=0$ and
+\[
+ z\le 1,\qquad 2\lambda\le 1+z,\qquad \lambda^2\le z+\rho,\qquad z-\rho\le 1/4 .
+\]
 \end{theorem}
 \begin{proof}
 The sign pair has masses $(1+ea+fb+efz)/4$ at $(e,f)$. Nonnegativity gives the last two inequalities after substituting $a=x/s,b=y/s$. Conversely these masses construct the required pair. Averaging over $U$ gives the triple probabilities
 \[
  p(i,j,k)=\{1+ijx+iky+jkz\}/8.
 \]
-Sign reversal eliminates all odd moments, so this matches the entire observed law. At zero the two cross moments vanish and impose no further restriction.
+Sign reversal eliminates all odd moments, so this matches the entire observed law. 
+At zero, $x=y=0$. The cell constraints imply $z\le1$ and $2\lambda\le a+b\le 1+z$. Since $\lambda^2\le ab\le 1/4$, the dependence tolerance implies the other two inequalities. Conversely, choose
+\[
+  a=b=\sqrt{\max\{\lambda^2,z-\rho\}}.
+\]
+Then both means are allowed and $|z-ab|\le\rho$. If $a=\lambda$, the sum constraint follows directly. Otherwise $z>0$ and $a+b\le1<1+z$. The difference constraint follows from $z\le1$.
 \end{proof}
 
 For $\rho=0$ and $t>0$, the formula reduces to $t=\sqrt{xy/z}$. For positive tolerance the feasible values can form an interval even with infinitely many routine records. The cell constraints prevent spurious solutions when one of the four sign pairs is rare.
@@ -149,7 +157,7 @@ Only $z$ changes, by at most $1/(8\sqrt n)$. Baseline triple masses exceed $1/16
 
 \section{When verification matters}
 \paragraph{An unavoidable cost of allowing dependence.}
-Repeat the second pair with $h=\min\{\tau,m^{-1/2},\tau\rho/\lambda^2\}/128$. Now $\Delta\le\rho$, so the routine laws agree exactly. Even at the independent baseline, any upper bound with $90\%$ coverage over the larger class satisfies
+Repeat the second pair with $h=\min\{\tau,m^{-1/2},\tau\rho/\lambda^2\}/16$. The bound $\Delta\le16\lambda^2h/\tau\le\rho$ makes the routine laws identical. The audit divergence bound satisfies $2mh^2\le1/128$. Even at the independent baseline, any upper bound with $90\%$ coverage over the larger class satisfies
 \[
  \Pr_0(H-t_0\ge h)\ge 0.9-1/4=0.65 .
 \]
@@ -159,7 +167,7 @@ Indeed model 1 requires $H\ge t_1$ with probability at least $0.9$, and the audi
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The accompanying Lean proof covers the single-proxy calibration and testing bounds, the odds mapping and the deterministic diameter inequality in Theorem 2. The remaining arguments are proved on paper. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, the closed-form alternative in Theorem 2, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. The optimization formulation in Theorem 2 is proved on paper. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
