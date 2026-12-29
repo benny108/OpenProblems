@@ -1,0 +1,108 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp Bounds with Misclassified Treatment},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Misclassification without validation}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp Bounds with Misclassified Treatment}
+\begin{abstract}
+In a binary randomized experiment with a misclassified treatment label, the observed treatment imbalance gives the smallest compatible error budget. We derive the full set of average treatment effects at every budget, including unrestricted misclassification. Even when the effect is only partially identified, both endpoints admit mean squared error of order $1/n$ uniformly over compatible tables. The argument allows reporting errors to depend jointly on treatment and outcome.
+\end{abstract}
+
+\section{A sensitivity analysis with no verified records}
+Let $X$ be a fair treatment bit randomized independently of the two binary potential outcomes $(Y_0,Y_1)$. We observe $Y=Y_X$ and the reported assignment $W$. There are no validated labels. The only restriction on reporting is $P(W\ne X)\le\delta$ for a specified $\delta\in[0,1]$. The target is the population risk difference $\theta=\E(Y_1-Y_0)$.
+
+Write $p_{yw}=P(Y=y,W=w)$ and define
+\[
+ h=P(Y=1),\quad a=p_{11},\quad b=p_{01},\quad
+ s=2(a-b)+1-2h,\quad C=2\min\{h,1-h\}.
+\]
+Here $s$ equals twice the reported probability of agreement with the outcome minus one. In a randomized prompt evaluation, for example, $W$ may be a recorded version identifier and $Y$ a binary success label.
+
+\begin{theorem}
+The observed law is compatible precisely when $|a+b-1/2|\le\delta$. Whenever compatible, the exact set of risk differences is
+\[
+ [L,U]=[\max\{-C,s-2\delta\},\ \min\{C,s+2\delta\}].
+\]
+\end{theorem}
+At $\delta=1$ the interval is $[-C,C]$. At $\delta=0$ compatibility requires a fair reported assignment and the effect equals $s$. Intermediate budgets permit reporting errors of either sign in each outcome row.
+
+This formulation of F12 [1] uses known fair randomization. Wei et al. [2] study a validation setting, and Ura [3] studies local effects with an instrument. We impose neither an instrument nor an independent reporting mechanism. The argument relies on randomization and does not identify observational effects under arbitrary confounding.
+\newpage
+\section{Constructing every compatible effect}
+\begin{proof}
+Let $x=P(Y=1,X=1)$. Since half the population receives treatment, the true treated mass in the other row is $1/2-x$. Randomization implies
+\[
+ \theta=P(Y=1\mid X=1)-P(Y=1\mid X=0)=4x-2h.
+\]
+Both rows can accommodate the required treated masses exactly when
+\[
+ \max\{0,h-1/2\}\le x\le\min\{h,1/2\},
+\]
+equivalently $|\theta|\le C$.
+
+In a row of mass $H$ with reported treated mass $A$, changing the treated mass to $T\in[0,H]$ requires at least $|T-A|$ misclassified records in population mass. This cost is attained by making $(A-T)_+$ of the reported treated records false positives and $(T-A)_+$ of the reported controls false negatives. Applying this construction separately to both rows gives the minimum total cost at $x$,
+\begin{align*}
+ |x-a|+|1/2-x-b|
+ &=\max\{|1/2-a-b|,\ |2x-a+b-1/2|\}\\
+ &=\max\{|1/2-a-b|,\ |\theta-s|/2\}.
+\end{align*}
+The first identity follows from $|u|+|v|=\max\{|u+v|,|u-v|\}$. Thus the budget enforces exactly the claimed inequalities.
+
+To see that the interval is nonempty at the first compatible budget, move $|a+b-1/2|$ mass from the more frequent reported arm to the other, dividing the move across rows according to availability. This makes the true assignment fair. Finally, each completed table can be realized by drawing independent potential responses with the two conditional outcome margins given true assignment, randomizing $X$ independently and drawing $W$ conditionally on $(X,Y)$ from the table. Conditional laws on null cells may be arbitrary.
+\end{proof}
+
+\paragraph{Example.}
+Take $h=0.4$, $a=0.32$ and $b=0.23$. The reported treated fraction is $0.55$, so the smallest compatible error budget is $0.05$. Here $C=0.8$ and $s=0.38$. At $\delta=0.10$ the interval is $[0.18,0.58]$. A zero effect first becomes feasible at $\delta=0.19$. This threshold describes sensitivity to reporting errors and requires no verified observations.
+\newpage
+\section{Estimating the two endpoints}
+For $n\ge1$ independent observations of $(Y,W)$, define $\mathcal R_n(\delta)$ as the infimum over estimator pairs of the supremum over compatible laws of the larger of the two endpoint mean squared errors.
+\begin{theorem}
+For every $\delta\in[0,1]$,
+\[
+ \frac{1}{512n}\le\mathcal R_n(\delta)\le\frac{24}{n}.
+\]
+\end{theorem}
+\begin{proof}
+Use the displayed formulas with empirical cell frequencies, even if sampling fluctuations violate the compatibility test. These are two real-valued estimates. Sorting them, if desired, preserves the sum-of-squares bound up to an absolute factor in the maximum risk.
+
+Write $e_{yw}=\hat p_{yw}-p_{yw}$. Each minimum or maximum of two numbers changes in square by at most the sum of their squared changes. Consequently, for either endpoint $T$,
+\begin{align*}
+ (\hat T-T)^2
+ &\le (\hat C-C)^2+(\hat s-s)^2\\
+ &\le 8(e_{11}+e_{10})^2+4(e_{01}+e_{10})^2
+ \le24\sum_{y,w}e_{yw}^2 .
+\end{align*}
+The sum of the cell variances is at most $1/n$, proving the upper bound.
+
+For the converse consider tables with $(p_{11},p_{10},p_{01},p_{00})$ equal to
+\[
+ (1/4+t,\ 0,\ 1/4-t,\ 1/2),\qquad 0\le t\le1/4.
+\]
+Reported assignment is fair. Both $C$ and $s$ equal $1/2+2t$, so $U$ changes by $2t$ from its value at zero regardless of $\delta$. Compare zero with $t=1/(16\sqrt n)$. The product likelihood ratio has second moment $(1+8t^2)^n\le e^{1/32}<5/4$ under the null. Thus total variation is at most $1/4$ by Cauchy--Schwarz. The two squared losses sum pointwise to at least $(2t)^2/2$. Integration against the common mass gives a worst risk of at least $3(2t)^2/16\ge1/(512n)$.
+\end{proof}
+
+\small
+\paragraph{References}
+[1] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0073.json}{Boundless Research, CS-H-CI-0073} (boundlessresearchteam@gmail.com).\\
+{}[2] S. Wei et al. \href{https://doi.org/10.1177/09622802251338364}{Multiply robust causal inference in the presence of an error-prone treatment}.\\
+{}[3] T. Ura. \href{https://arxiv.org/abs/1511.04162}{Heterogeneous treatment effects with mismeasured endogenous treatment}.\\
+OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
