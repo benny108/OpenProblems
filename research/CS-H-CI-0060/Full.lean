@@ -22,10 +22,32 @@ def honest (μ ν : S → ℝ) (F : Set (S → ℝ)) (n : ℕ) (α : ℝ)
 
 def dot (n : ℕ) (μ h f : S → ℝ) := (n:ℝ) * ∑ i, μ i * h i * f i
 
+
+def mass (μ : S → ℝ) (G : Finset S) := ∑ i ∈ G, μ i
+open scoped Classical in
+def weights (μ : S → ℝ) (G : Finset S) (i : S) :=
+  if i ∈ G then μ i / mass μ G else 0
+def smooth (d : S → S → ℝ) : Set (S → ℝ) :=
+  {f | (∀ i, |f i| ≤ 1) ∧ ∀ i j, |f i - f j| ≤ d i j}
+
+/-- G is the target, B is an averaging block, and D is a distance
+to G measured in units of response variation. -/
+def geometry (μ D : S → ℝ) (d : S → S → ℝ) (G B N : Finset S) (n : ℕ) (r : ℝ) :=
+  0 < mass μ G ∧ G ⊆ B ∧ 0 < r ∧ r ≤ 1 ∧ n * mass μ B * r^2 = 1 ∧
+  (B = G ∨ ∀ i ∈ G, ∀ j ∈ B, d i j ≤ 3*r) ∧
+  (∀ i, 0 ≤ D i) ∧ (∀ i ∈ G, D i = 0) ∧ (∀ i j, |D i - D j| ≤ d i j) ∧
+  (∀ i, D i < r/2 → i ∈ N) ∧ mass μ N ≤ 4 * mass μ B
+
+def regionRate (μ : S → ℝ) (d : S → S → ℝ) (G : Finset S) (n : ℕ) (r α t : ℝ) :=
+  (∀ l u, honest μ (weights μ G) (smooth d) n α l u →
+    r/16 ≤ width l u (iid n (row μ 0))) ∧
+  (∃ l u, honest μ (weights μ G) (smooth d) n α l u ∧
+    ∀ s, u s - l s ≤ 6*(1+t)*r)
+
 /-- For any linear average, all local directions bound the null expected
 length from below. One local direction suffices for an attainable fixed
 width. Set t = 4 / sqrt α for a fixed confidence level. -/
-def OpenProblem : Prop :=
+def modulusBounds : Prop :=
   ∀ (S : Type) [Fintype S] (μ ν : S → ℝ) (F : Set (S → ℝ)) (n : ℕ) (α t : ℝ),
     (∀ s, 0 ≤ μ s) → ∑ s, μ s = 1 → (0 : S → ℝ) ∈ F →
     IsCompact F → Convex ℝ F → (∀ f ∈ F, -f ∈ F) →
@@ -34,6 +56,16 @@ def OpenProblem : Prop :=
       |mean ν f|/8 ≤ width l u (iid n (row μ 0))) ∧
     (∃ h ∈ F, dot n μ h h ≤ 1 ∧ ∃ l u, honest μ ν F n α l u ∧
       ∀ s, u s - l s ≤ 2*(1+t)*|mean ν h|)
+
+/-- With smoothness measured by d, a region of effective mass μ(B)
+has optimal width of order r = 1 / sqrt (n μ(B)). B can coincide
+with G, or can be a larger local block in the smoothing regime. -/
+def OpenProblem : Prop :=
+  modulusBounds ∧
+  ∀ (S : Type) [Fintype S] (μ D : S → ℝ) (d : S → S → ℝ) (G B N : Finset S)
+    (n : ℕ) (r α t : ℝ), (∀ i, 0 ≤ μ i) → ∑ i, μ i = 1 →
+    geometry μ D d G B N n r → α ≤ 1/4 → 0 < t → 16 ≤ α*t^2 →
+    regionRate μ d G n r α t
 
 end Boundless.Curated.CS_H_CI_0060
 /- CS-H-CI-0060. Bin Huang (@benny108), assisted by OpenAI Codex. -/
@@ -315,11 +347,112 @@ theorem upper (μ ν : S → ℝ) (F : Set (S → ℝ)) (n : ℕ)
   rw [q]
   linarith only [mul_le_mul_of_nonneg_left en (show 0 ≤ 16*d^2 by positivity),
     mul_le_mul_of_nonneg_right ha (sq_nonneg d)]
+theorem avg (μ f : S → ℝ) (G : Finset S) :
+    mean (weights μ G) f = (∑ i ∈ G, μ i*f i)/mass μ G := by
+  classical
+  unfold mean weights
+  simp only [ite_mul,zero_mul,← sum_filter,filter_mem_eq_inter,univ_inter,div_eq_mul_inv,sum_mul]
+  exact sum_congr rfl fun i _ => by ring
+
+theorem avgBound (μ f : S → ℝ) (G : Finset S) (hp : ∀ i, 0 ≤ μ i)
+    (hg : 0 < mass μ G) (a b : ℝ) (h : ∀ i ∈ G, |a-f i| ≤ b) :
+    |a - mean (weights μ G) f| ≤ b := by
+  rw [avg,abs_le]
+  have e : ∑ i ∈ G, μ i*(a-f i) = mass μ G*a - ∑ i ∈ G, μ i*f i := by
+    simp only [mass,mul_sub,sum_sub_distrib,sum_mul]
+  have l : mass μ G*(-b) ≤ ∑ i ∈ G, μ i*(a-f i) := by
+    rw [mass,sum_mul]
+    exact sum_le_sum fun i hi => mul_le_mul_of_nonneg_left (abs_le.mp (h i hi)).1 (hp i)
+  have u : ∑ i ∈ G, μ i*(a-f i) ≤ mass μ G*b := by
+    rw [mass,sum_mul]
+    exact sum_le_sum fun i hi => mul_le_mul_of_nonneg_left (abs_le.mp (h i hi)).2 (hp i)
+  constructor
+  · rw [le_sub_comm,div_le_iff₀ hg]; linarith
+  · rw [sub_le_comm,le_div_iff₀ hg]; linarith
+
+theorem region (μ D : S → ℝ) (d : S → S → ℝ) (G B N : Finset S)
+    (n : ℕ) (r α t : ℝ) (hp : ∀ i, 0 ≤ μ i) (sp : ∑ i, μ i = 1)
+    (geo : geometry μ D d G B N n r) (ha : α ≤ 1/4) (ht : 0 < t)
+    (htα : 16 ≤ α*t^2) : regionRate μ d G n r α t := by
+  classical
+  obtain ⟨hg,sub,hr,hu,bal,near,nn,zero,lip,cover,vol⟩ := geo
+  have hb : 0 < mass μ B := hg.trans_le (sum_le_sum_of_subset_of_nonneg sub fun i _ _ => hp i)
+  have dp (i j) := (abs_nonneg _).trans (lip i j)
+  constructor
+  · intro l u hc
+    let f := fun i => max 0 (r/2 - D i)
+    have lim (i) : 0 ≤ f i ∧ f i ≤ r/2 :=
+      ⟨le_max_left _ _,max_le (by positivity) (sub_le_self _ (nn i))⟩
+    have df (i j) : |f i - f j| ≤ d i j := by
+      have e := abs_le.mp (lip i j)
+      have p := dp i j
+      unfold f
+      rcases le_total 0 (r/2-D i) with a|a <;> rcases le_total 0 (r/2-D j) with b|b <;>
+        simp only [max_eq_left,max_eq_right,a,b] <;> exact abs_le.mpr ⟨by linarith,by linarith⟩
+    have small : (fun i => f i/2) ∈ smooth d := by
+      constructor
+      · intro i; exact abs_le.mpr ⟨by linarith [(lim i).1],by linarith [(lim i).2]⟩
+      · intro i j
+        have e := abs_le.mp (df i j)
+        exact abs_le.mpr ⟨by linarith [dp i j],by linarith [dp i j]⟩
+    have energy : ∑ i, μ i * f i^2 ≤ mass μ N * (r/2)^2 := by
+      rw [mass,sum_mul]
+      have eq : ∑ i, μ i * f i^2 = ∑ i ∈ N, μ i * f i^2 := by
+        apply (sum_subset (subset_univ N) ?_).symm
+        intro i _ hi
+        have a := le_of_not_gt (mt (cover i) hi)
+        simp [f,max_eq_left (sub_nonpos.mpr a)]
+      rw [eq]
+      exact sum_le_sum fun i _ => mul_le_mul_of_nonneg_left
+        (pow_le_pow_left₀ (lim i).1 (lim i).2 2) (hp i)
+    have en : (n:ℝ)*(∑ i, μ i*f i^2) ≤ 1 := by
+      refine (mul_le_mul_of_nonneg_left (energy.trans
+        (mul_le_mul_of_nonneg_right vol (sq_nonneg _))) (Nat.cast_nonneg n)).trans ?_
+      linarith only [bal]
+    have target : mean (weights μ G) f = r/2 := by
+      rw [avg,div_eq_iff hg.ne',mass,mul_sum]
+      exact sum_congr rfl fun i hi => by simp [f,zero i hi,max_eq_right (by positivity : 0 ≤ r/2),mul_comm]
+    have hz : (0 : S → ℝ) ∈ smooth d := by simp [smooth,dp]
+    have h := lower μ (weights μ G) _ n ha hp sp f (fun i =>
+      (abs_of_nonneg (lim i).1).le.trans (by linarith [(lim i).2])) hz small en l u hc
+    rw [target,abs_of_pos (by positivity : 0 < r/2)] at h
+    linarith
+  · let h := fun i => if i ∈ B then r/6 else 0
+    have rep (f : S → ℝ) : dot n μ h f = (n:ℝ)*(r/6)*(∑ i ∈ B, μ i*f i) := by
+      unfold dot
+      rw [mul_assoc]
+      congr 1
+      rw [mul_sum,← sum_filter_of_ne (s := univ) (p := fun i => i ∈ B)
+        (f:=fun i => μ i*h i*f i) (by intro i _ hi; by_contra b; simp [h,b] at hi)]
+      rw [filter_mem_eq_inter,univ_inter]
+      exact sum_congr rfl fun i hi => by simp [h,hi]; ring
+    have en : dot n μ h h ≤ 1 := by
+      have e : ∑ i ∈ B, μ i*h i = mass μ B*(r/6) := by
+        rw [mass,sum_mul]
+        exact sum_congr rfl fun i hi => by simp [h,hi]
+      rw [rep,e]
+      linarith only [bal]
+    have bias (f) (hf : f ∈ smooth d) : |mean (weights μ G) f - 2*(3*r)*dot n μ h f| ≤ 3*r := by
+      have eq : 2*(3*r)*dot n μ h f = mean (weights μ B) f := by
+        rw [rep,avg,eq_div_iff hb.ne']
+        linarith only [congrArg (fun y => y * (∑ i ∈ B, μ i*f i)) bal]
+      rw [eq]
+      rcases near with e|e
+      · rw [e,sub_self,abs_zero]; positivity
+      rw [abs_sub_comm]
+      apply avgBound μ f G hp hg
+      intro i hi
+      rw [abs_sub_comm]
+      exact avgBound μ f B hp hb _ _ fun j hj => (hf.2 i j).trans (e i hi j hj)
+    obtain ⟨l,u,hu',w⟩ := upper μ (weights μ G) (smooth d) n hp sp
+      (fun _ hf => hf.1) h (3*r) t α (by positivity) ht htα en bias
+    exact ⟨l,u,hu',fun s => by rw [w]; exact le_of_eq (by ring)⟩
 
 end Boundless.Curated.CS_H_CI_0060
 
 open Boundless.Curated.CS_H_CI_0060 in
 theorem BR.solution : Boundless.Curated.CS_H_CI_0060.OpenProblem := by
+  refine ⟨?_,fun _ _ μ D d G B N n r α t => region μ D d G B N n r α t⟩
   intro S inst μ ν F n α t hp sp hz hc cv sym bd ha ht htα
   constructor
   · intro f hf he l u hu

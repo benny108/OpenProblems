@@ -71,6 +71,15 @@ Thus $[C-(1+t)d,C+(1+t)d]$ works simultaneously in the sense of uniform coverage
 \section{How the region changes the rate}
 With $n\ge1$ and $F=[-1,1]^S$, Cauchy--Schwarz gives $\Omega\le\min(1,(n\mu(G))^{-1/2})$. Equality follows by taking a function constant at this bound on $G$ and zero elsewhere. Smoothness can substantially change the answer for small regions.
 
+\begin{theorem}[Effective regional mass]
+Take $F=\{f: |f|\le1,\ |f(i)-f(j)|\le d(i,j)\}$ and $G\subseteq B$. Set $r=(n\mu(B))^{-1/2}\le1$. Require either $B=G$ or $d(i,j)\le3r$ on $G\times B$. Suppose $D\ge0$ vanishes on $G$, $|D(i)-D(j)|\le d(i,j)$ and $\mu\{D<r/2\}\le4\mu(B)$. Then
+\[
+ r/16\le L_\alpha \le 6(1+4/\sqrt{\alpha})r.
+\]
+\end{theorem}
+\begin{proof}
+The tent $(r/2-D)_+$ has energy at most $nr^2\mu(B)=1$ and target $r/2$. Apply the lower bound of Theorem 1. For the upper bound take $C=2\sum_i R_i\ind_B(X_i)/(n\mu(B))$. Its mean is the block average, within $3r$ of the target by averaging the pairwise differences. Its variance is at most $4r^2$. The radius $3r(1+4/\sqrt{\alpha})$ therefore suffices.
+\end{proof}
 \begin{corollary}
 Let $\mu$ be uniform on $\{j/M:1\le j\le M\}$, and let $G$ consist of $k\ge1$ consecutive sites. Take all functions bounded by one satisfying $|f(x)-f(y)|\le |x-y|^\beta$, $0<\beta\le1$. Set $b=n^{-1/(2\beta+1)}$ and $\ell=\max(k,\lceil Mb\rceil)$. Then
 \[
@@ -84,7 +93,7 @@ For the reverse inequality put $a=\sqrt{M/(3n\ell)}\le b^\beta$ and $f(x)=(a-\op
 \end{proof}
 Below the smoothing scale, if the grid resolves it, length is of order $n^{-\beta/(2\beta+1)}$. For larger regions it is of order $(nk/M)^{-1/2}$. Dispersed subgroups still obey Theorem 1, though a block of the same size may no longer enclose them.
 \paragraph{Scope and verification.}
-The modulus approach follows the linear-functional inference tradition [1]. Pointwise heterogeneous effect estimation [2] concerns a different loss. Here the design is known and the subgroup is fixed before sampling. Unknown confounding and adaptive subgroup choice are outside this result. The Lean file proves both bounds of Theorem 1 for the reduced experiment. The trial interpretation and grid corollary are given here.
+The modulus approach follows the linear-functional inference tradition [1]. Pointwise heterogeneous effect estimation [2] concerns a different loss. Here the design is known and the subgroup is fixed before sampling. Unknown confounding and adaptive subgroup choice are outside this result. Lean proves Theorems 1 and 2 for the reduced experiment. The grid specialization is on paper. For Theorem 2 use $D=\operatorname{dist}(\cdot,G)^\beta$ and $d(i,j)=|i-j|^\beta$ in site coordinates. Then $r\le b^\beta$, the tent meets at most $3\ell$ sites and the enlarged block has oscillation at most $2\sqrt{2}r$.
 \par\small
 \noindent[1] T. B. Armstrong and M. Kolesár. \href{https://arxiv.org/abs/1511.06028}{Optimal inference in a class of regression models}. 2017.\\
 {[2]} E. H. Kennedy, S. Balakrishnan, J. M. Robins and L. Wasserman. \href{https://arxiv.org/abs/2203.00837}{Minimax rates for heterogeneous causal effect estimation}. 2023.
