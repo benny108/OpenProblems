@@ -1,0 +1,107 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Adaptive Bounds for Robust Policy Values},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Robust policy values}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Adaptive Bounds for Robust Policy Values}
+\begin{abstract}
+We give a finite-sample lower confidence bound for the worst discounted return of a stationary policy in a finite decision process. A predictable collector may change which transition row it samples. One count inequality covers every row and every monitoring time up to a prescribed cap. A Bellman correction converts any candidate vector into a lower bound, even if the policy and vector were selected after seeing the data.
+\end{abstract}
+
+\section{Model and sampling}
+Let $S$ and $A$ be nonempty finite sets of states and actions. Each row $i=(s,a)$ has known reward $r_i$ and a fixed observational next-state law $P_i$. At each round, a design chooses a row from the past, then draws a state from that row conditionally on the entire history. An initial state and a history-based action rule give a trajectory example. The design may also select rows directly when this is feasible.
+
+Following the transition sensitivity approach in [1], allow any stochastic kernel $Q$ satisfying
+\[
+  P_{ij}/G\le Q_{ij}\le G P_{ij}\qquad (G\ge1).
+\]
+This models uncertainty about how transitions change under intervention. In particular, zero-probability transitions remain impossible. The guarantee requires that the relevant interventional kernel belongs to this set.
+
+For a stationary deterministic policy $\pi$, write $i_s=(s,\pi(s))$ and let $0\le\gamma<1$. Define the discounted value and its lower envelope by
+\[
+ V_Q(s)=r_{i_s}+\gamma\sum_j Q_{i_sj}V_Q(j),\qquad
+ V_*(s)=\inf_Q V_Q(s).
+\]
+The equation has a unique solution. The difference of any two solutions has maximum absolute entry bounded by $\gamma$ times that maximum. Thus the associated square linear map $I-\gamma Q_\pi$ is injective and hence invertible. Iterating the equation recovers the infinite discounted sum because the terminal term vanishes.
+
+\paragraph{Two horizons.}
+The discounted return has no terminal date. The first confidence guarantee covers a finite collection period of $N$ observations. Section 3 gives a separate extension to unbounded monitoring.
+
+\newpage
+\section{A simultaneous event for adaptive counts}
+Write $n_i$ for the number of visits to row $i$ and $C_{ij}$ for the number reporting state $j$. Both counts include all observations through the current time. Set $B=\sqrt{N/\alpha}$ for $N\ge1$ and $0<\alpha<1$.
+
+\begin{theorem}
+With probability at least $1-\alpha$, every time through $N$ and every pair $(i,j)$ satisfy $|C_{ij}-n_iP_{ij}|<B$.
+\end{theorem}
+\begin{proof}
+Let $E_k$ be the sum of all squared count residuals at time $k$. Initially $E_0=0$. Given the history, only the selected row $i$ changes. Its increment in coordinate $j$ is $\ind\{X=j\}-P_{ij}$, which has conditional mean zero. Hence
+\[
+ \E[E_{k+1}-E_k\mid\mathcal F_k]
+   =\sum_j P_{ij}(1-P_{ij})\le1 .
+\]
+The nonnegative process $E_k+N-k$ is a supermartingale through $N$. Stop when $E_k\ge B^2$ or at the cap. The expected stopped value is at most $N$, so the probability of any crossing is at most $N/B^2$. Each squared coordinate is at most $E_k$.
+\end{proof}
+
+\paragraph{From counts to a lower bound on continuation value.}
+Choose any vector $w$, a floor $m\le\min_j w_j$ and a threshold $t$. Define $\phi(y)=\min\{y/G,Gy\}$. For a visited row use
+\[
+ L_i(w,t,m)=\max\!\left\{m,\ t+
+ \frac{\sum_j[C_{ij}\phi(w_j-t)-B|\phi(w_j-t)|]}{n_i}\right\}.
+\]
+For an unvisited row set $L_i=m$. On the simultaneous event,
+\[
+ \sum_j Q_{ij}w_j
+ \ge t+\sum_j P_{ij}\phi(w_j-t)
+ \ge t+\frac{\sum_j[C_{ij}\phi(w_j-t)-B|\phi(w_j-t)|]}{n_i}
+\]
+for each visited row. The first step uses the lower likelihood ratio for positive differences and the upper ratio for negative ones. The second uses the count event. The floor is valid for every probability law. Thus $L_i$ is valid simultaneously for all candidate vectors and thresholds.
+
+\newpage
+\section{A computable policy bound}
+Choose one threshold $t_s$ per state, for example by maximizing the row expression over the entries of $w$. Compute
+\[
+ c=\frac{\max_s\{w_s-r_{i_s}-\gamma L_{i_s}(w,t_s,m)\}}{1-\gamma},
+ \qquad \underline V_s=w_s-c .
+\]
+\begin{theorem}
+The probability that $\underline V_s>V_*(s)$ for any state at any time through $N$ is at most $\alpha$. The guarantee holds simultaneously for all policies, thresholds, sensitivity factors and candidate vectors in the model.
+\end{theorem}
+\begin{proof}
+Subtracting $c$ from the vector, each threshold and the floor subtracts exactly $c$ from each row bound. By the definition of $c$, the shifted vector satisfies
+\[
+ \underline V_s\le r_{i_s}+\gamma L_{i_s}(\underline V,t_s-c,m-c)
+ \le r_{i_s}+\gamma\sum_j Q_{i_sj}\underline V_j
+\]
+on the event of Theorem 1. A positive maximum of $\underline V-V_Q$ would be at most $\gamma$ times itself. Hence $\underline V\le V_Q$ for every admissible $Q$, proving the assertion.
+\end{proof}
+
+\paragraph{What adaptive collection changes.}
+For bounded $w,t_s$ and fixed $G$, the row penalty scales as $B/n_i$. With a positive fraction of visits it decays as $N^{-1/2}$ for fixed confidence. Rarely sampled rows may retain only the floor. The penalty is conservative in both the number of states and the confidence level.
+
+\paragraph{Unbounded monitoring.}
+For $k=0,1,\ldots$, apply the finite theorem to the first $2^k$ draws with error $\alpha/[(k+1)(k+2)]$. At time $n\ge1$ use the smallest cap covering $n$, keeping all earlier counts. The errors sum to $\alpha$, so a countable union bound covers every time. Lean verifies the finite-cap result. This extension is a paper corollary.
+
+\small
+\paragraph{References}
+[1] A. Bennett, N. Kallus, M. Oprescu, W. Sun and K. Wang. \href{https://arxiv.org/abs/2404.00099}{Efficient and sharp off-policy evaluation in robust Markov decision processes}.\\
+{}[2] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0087.json}{Boundless Research, CS-H-CI-0087} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
