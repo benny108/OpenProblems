@@ -1,3 +1,5 @@
+import Mathlib.Analysis.Convex.Caratheodory
+import Mathlib.LinearAlgebra.AffineSpace.FiniteDimensional
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Positivity
@@ -589,3 +591,98 @@ theorem BR.solution : Boundless.Curated.CS_H_CI_0101.OpenProblem := by
   · intro W Q Y _ _ _ _ M α β ha _ n
     exact ⟨fun L => Proof.certificate M L α β n,Proof.strict M α β ha n⟩
 #print axioms BR.solution
+
+/- Finite support via signed transcript likelihoods. -/
+noncomputable section
+namespace Boundless.Curated.CS_H_CI_0101.Proof
+open Set
+variable {W Q Y T : Type}
+namespace Sparse
+abbrev Word (Q Y : Type) (n : ℕ) := Fin n → Q × Y
+variable [Fintype Y] (M : Model W Q Y) (L : W → Bool) (α β : ℝ)
+variable {I J : Type} [Fintype I] [Fintype J]
+def midpoint (α β : ℝ) := (1-α-β)/2
+def sign (d : Bool) : ℝ := if d then -1 else 1
+
+def feature (w : W) : (n : ℕ) → History Q Y → Word Q Y n → ℝ
+  | 0, _, _ => sign (L w)
+  | n+1, h, x => M.prob w h (x 0).1 (x 0).2 *
+      feature w n (x 0 :: h) (fun i => x i.succ)
+
+theorem push (w : W) (n : ℕ) (h : History Q Y) (q : Q) (y : Y) (x : Word Q Y n) :
+    feature M L w (n+1) h (Fin.cons (q,y) x) =
+      M.prob w h q y * feature M L w n ((q,y)::h) x := by
+  simp [feature]
+
+theorem split (v : I → W) (a : I → ℝ) (n : ℕ) (h : History Q Y) (q : Q)
+    (d : Y → Tree Q Y n) :
+    (∑ i, a i * (loss M L α β (v i) (n+1) h (q,d) - midpoint α β)) =
+      ∑ y, ∑ i, (a i * M.prob (v i) h q y) *
+        (loss M L α β (v i) n ((q,y)::h) (d y) - midpoint α β) := by
+  rw [Finset.sum_comm (s:=Finset.univ (α:=Y))]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp only [loss,mul_assoc,← Finset.mul_sum,mul_sub,Finset.sum_sub_distrib,← Finset.sum_mul,M.total,one_mul]
+
+theorem equalRisk (v : I → W) (a : I → ℝ) (u : J → W) (b : J → ℝ) (n : ℕ)
+    (h : History Q Y)
+    (e : ∀ x, ∑ i, a i * feature M L (v i) n h x = ∑ j, b j * feature M L (u j) n h x)
+    (t : Tree Q Y n) :
+    (∑ i, a i * (loss M L α β (v i) n h t - midpoint α β)) =
+    (∑ j, b j * (loss M L α β (u j) n h t - midpoint α β)) := by
+  induction n generalizing h a b with
+  | zero =>
+    change Bool at t
+    have zero (w : W) : loss M L α β w 0 h t - midpoint α β =
+        feature M L w 0 h Fin.elim0 * (excess α β false t - midpoint α β) := by
+      cases g : L w <;> cases t <;> simp [loss,feature,g,sign,excess,midpoint] <;> ring
+    simp only [zero,← mul_assoc,← Finset.sum_mul,e]
+  | succ n ih =>
+    obtain ⟨q,d⟩ := t
+    rw [split,split]
+    apply Finset.sum_congr rfl
+    intro y _
+    apply ih
+    intro x
+    simpa only [push,mul_assoc] using e (Fin.cons (q,y) x)
+
+variable [Fintype Q] [Nonempty Q]
+
+omit [Nonempty Q] in
+theorem compress (v : I → W) (a : I → ℝ) (ha : ∀ i, 0 ≤ a i) (sa : ∑ i, a i = 1) (n : ℕ) :
+    ∃ (K : Type) (_ : Fintype K) (u : K → W) (b : K → ℝ),
+      Fintype.card K ≤ (Fintype.card Q * Fintype.card Y)^n + 1 ∧
+      (∀ i, 0 < b i) ∧ (∑ i, b i) = 1 ∧
+      ∀ t, risk M L α β u n [] b t = risk M L α β v n [] a t := by
+  classical
+  let f := fun w => feature M L w n []
+  have mem : (∑ i, a i • f (v i)) ∈ convexHull ℝ (range (f ∘ v)) :=
+    mem_convexHull_of_exists_fintype a (f ∘ v) ha sa (fun i => mem_range_self i) rfl
+  obtain ⟨K,inst,z,b,hz,ind,hb,sb,eq⟩ := eq_pos_convex_span_of_mem_convexHull mem
+  choose j hj using (fun i => hz (mem_range_self i))
+  refine ⟨K,inst,v ∘ j,b,?_,hb,sb,?_⟩
+  · have bd := ind.card_le_finrank_succ.trans (Nat.add_le_add_right (Submodule.finrank_le _) 1)
+    simpa only [Word,Module.finrank_pi,Fintype.card_fun,Fintype.card_fin,Fintype.card_prod] using bd
+  intro t
+  have he (x : Word Q Y n) :
+      (∑ i, b i * feature M L (v (j i)) n [] x) = ∑ i, a i * feature M L (v i) n [] x := by
+    change (∑ i, b i * (f ∘ v) (j i) x) = ∑ i, a i * f (v i) x
+    simpa only [hj,Finset.sum_apply,Pi.smul_apply,smul_eq_mul] using congrFun eq x
+  have e := equalRisk M L α β (v ∘ j) b v a n [] he t
+  simp only [mul_sub,Finset.sum_sub_distrib,← Finset.sum_mul,sb,sa] at e
+  exact sub_left_inj.mp e
+
+theorem sparse (n : ℕ) (no : ¬ feasible M L α β n) :
+    ∃ (K : Type) (_ : Fintype K) (u : K → W) (b : K → ℝ),
+      Fintype.card K ≤ (Fintype.card Q * Fintype.card Y)^n + 1 ∧
+      (∀ i, 0 < b i) ∧ (∑ i, b i) = 1 ∧ 0 < bayes M L α β u n [] b := by
+  obtain ⟨F,fi,v,a,ha,sa,pos⟩ := (certificate M L α β n).mp no
+  obtain ⟨K,ki,u,b,size,hb,sb,e⟩ := compress M L α β v a ha sa n
+  obtain ⟨t,ht⟩ := (recursion M L α β u n [] b).2
+  refine ⟨K,ki,u,b,size,hb,sb,?_⟩
+  rw [ht,e]
+  exact lt_of_lt_of_le pos ((recursion M L α β v n [] a).1 _)
+
+#print axioms sparse
+end Sparse
+end Boundless.Curated.CS_H_CI_0101.Proof

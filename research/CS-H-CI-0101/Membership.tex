@@ -23,7 +23,7 @@
 \begin{document}
 \paperstart{Testing Membership and Width\\[3pt] under Partial Identification}
 \begin{abstract}
-An audit may identify an interval of plausible causal effects. Can more observations establish that the true effect lies in a smaller set? For any nonempty proper subset of a sharp interval, membership cannot be tested uniformly with false-positive and false-negative probabilities summing to less than one, even with adaptive queries. The width of the interval can nevertheless be testable. For finite query and response menus, we give an exact certificate of insufficient sample size for any binary target. A certificate consists of a finite prior and a positive value of a backward recursion, even when the latent world space is infinite. In a model of ambiguity in language-model evaluation, the same data that fail to identify a hidden attribution yield a sharp sample requirement for detecting positive width.
+An audit may identify an interval of plausible causal effects. Can more observations establish that the true effect lies in a smaller set? For any nonempty proper subset of a sharp interval, membership cannot be tested uniformly with false-positive and false-negative probabilities summing to less than one, even with adaptive queries. The width of the interval can nevertheless be testable. For finite query and response menus, we give an exact certificate of insufficient sample size for any binary target. A certificate consists of a finite prior and a positive value of a backward recursion, even when the latent world space is infinite. Signed transcript likelihoods bound the required support by one plus the number of query--response words. In a model of ambiguity in language-model evaluation, the same data that fail to identify a hidden attribution yield a sharp sample requirement for detecting positive width.
 \end{abstract}
 \noindent\textbf{Keywords}\quad partial identification, adaptive testing, causal attribution, minimax risk
 
@@ -129,6 +129,37 @@ For $0<\delta<1$ and $0<\beta<1-\alpha$, the exact minimum is
 If the alternative allows arbitrarily small positive widths, taking $\delta$ down to zero in the lower bound yields $\beta\ge1-\alpha$ at every fixed $n$. Separation from zero therefore matters even though width is identified by the law.
 
 \newpage
+\section{Bounding the number of worlds in a certificate}
+Theorem~\ref{th:finite} obtains a finite witness by separating vectors indexed by decision trees. The number of such trees can be much larger than the number of transcripts. We can compress the prior without changing the average risk of \emph{any} tree.
+
+\begin{theorem}\label{th:sparse}
+For an infeasible budget $n$, a certificate in Theorem~\ref{th:finite} exists with strictly positive weights on at most
+\[
+ (|Q|\,|Y|)^n+1
+\]
+worlds. The bound holds for history-dependent response laws.
+\end{theorem}
+
+\begin{proof}
+Put $C=(1-\alpha-\beta)/2$ and $\sigma_w=1-2L(w)$. For a decision $d$, write $c_0(d)$ for its excess loss when the true label is zero. The two possible losses at a fixed $d$ sum to $2C$. Hence
+\[
+ c_w(d)-C=\sigma_w(c_0(d)-C).
+\]
+For every word $z\in(Q\times Y)^n$ define a signed likelihood coordinate $s_w(z)=\sigma_w P_w(z)$. The query sequence in $z$ is fixed when computing this coordinate. These coordinates need not sum to one across query sequences.
+
+A deterministic tree $t$ selects the words consistent with its queries. Write $H_t$ for that collection and $d_t(z)$ for the leaf decision. Its path probabilities sum to one, so
+\[
+ A_w(t)-C=\sum_{z\in H_t}s_w(z)\big(c_0(d_t(z))-C\big).
+\]
+Thus the average of the signed likelihood vectors under a prior determines the average excess loss of every tree, even when the tree chooses queries adaptively.
+
+Apply Carath\'eodory's theorem to the signed likelihood average of a prior from Theorem~\ref{th:finite}. In dimension $D=(|Q|\,|Y|)^n$ it has a representation using at most $D+1$ vectors from the original support. Discard zero weights. The resulting prior preserves the minimum risk over trees, so the recursion still returns a strictly positive value.
+\end{proof}
+
+\paragraph{Scale of the bound.}
+For two queries and two replies the number of deterministic trees satisfies $T_0=2$ and $T_{n+1}=2T_n^2$. At five rounds this is $2^{63}$ trees. The signed likelihood bound requires at most $4^5+1=1{,}025$ worlds. This limits the size of a witness once found. Locating the supporting worlds may remain difficult.
+
+\newpage
 \section{Verification and interpretation}
 The Lean 4.36.0 development represents a depth-zero tree by a Boolean decision. Each additional level consists of a query and a continuation for each answer. The world space may be infinite. Separation takes place in the finite-dimensional space indexed by deterministic trees. This is why the certificate uses only finitely many worlds even when parameters vary continuously.
 
@@ -141,13 +172,14 @@ Lean declaration in \texttt{Proof} & Verified statement\\
 \texttt{pairSum}, \texttt{strict} & Equal path likelihoods and the strict-subset bound\\
 \texttt{alternative} & Finite-prior separation for a finite decision set\\
 \texttt{recursion}, \texttt{certificate} & Exact weighted cost and budget obstruction\\
+\texttt{Sparse.sparse} & Support bound via signed transcript likelihoods\\
 \texttt{Width.interval} & Sharp attribution interval in the flag model\\
 \texttt{Width.exactWidth} & Matching lower bound and achievable width test\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The formal proof multiplies the loss at a node by its path likelihood. This avoids division by a probability that could vanish. The main declaration \texttt{BR.solution} combines the oracle criterion, finite-prior characterization and strict-subset impossibility. The flag model is a separate formal application. The decimal example in Section 4 follows by substitution.
+The formal proof multiplies the loss at a node by its path likelihood. This avoids division by a probability that could vanish. The main declaration \texttt{BR.solution} combines the oracle criterion, finite-prior characterization and strict-subset impossibility. The flag model and support bound are separate formal results. The decimal example in Section 4 follows by substitution.
 
 \paragraph{Scope.}
 Controlled sensing provides a broader setting for adaptive hypothesis tests \cite{sensing}. The finite-prior criterion here concerns exact feasibility at a given budget. The number of deterministic trees can grow rapidly, and the criterion gives no general efficient search for the prior. In a practical language-model audit, genuinely new supervision that distinguishes mechanisms changes the observable law. The identified set then has to be recomputed. A conservative interval containing unattainable points also need not have the sharp-set property used by Theorem~\ref{th:oracle}.
