@@ -1,0 +1,107 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp Transfer Bounds for Group Fairness},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Fairness under distribution shift}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp Transfer Bounds for Group Fairness}
+\begin{abstract}
+How far can a fair classifier move from parity after a change of population? We compute the least variance of a covariate likelihood ratio needed to change a conditional selection rate. Three cells suffice for equality. For two groups with equal source rates of one half, the largest gap reaches one at variance $m/(2-m)$, where $m$ is the source mass of the evaluation stratum. We also give a sharp capped bound for changes in label prevalence. All results concern a fixed decision rule.
+\end{abstract}
+
+\section{A conditional selection rate}
+We use the groupwise variance budget in Chen et al.~[1, Theorems 4.1 and 4.3]. Within one group let $P$ be the source distribution on a finite input space, and $w\ge0$ the ratio of the target mass to the source mass. Thus $\E_P w=1$ and $\E_P(w-1)^2\le B$. The target cannot add mass on a source null set. All expectations below use $P$.
+
+Let $f$ be the probability of a positive decision and $y$ the conditional probability of belonging to the evaluation stratum. Both lie in $[0,1]$ and are fixed across domains. The classifier draws its decision independently of the stratum given the input. For demographic parity take $y=1$. For equal opportunity take $y(x)=\Pr(Y=1\mid X=x)$ within the group. In a text evaluation this stratum could consist of documents labeled relevant.
+Define
+\[
+ m=\E y,\qquad p=\frac{\E(yf)}{m},\qquad q=\frac{\E(wyf)}{\E(wy)} .
+\]
+Assume $m>0$, $\E(wy)>0$ and $0<p<1$. When $p$ is zero or one, absolute continuity fixes the conditional rate at that endpoint.
+
+\begin{theorem}
+For $\delta=q-p$ and $V=p(1-p)$ every shift satisfies
+\[
+ B\ \ge\ \frac{m\delta^2}{V+(1-m)\delta^2}. \tag{1}
+\]
+For any fixed source with binary $y$ and $f$, the right side is the minimum variance for every prescribed $q\in[0,1]$.
+\end{theorem}
+The equality statement allows reweighting the observed inputs only. It does not give the adversary access to an unobserved label.
+\newpage
+\section{Variance cost and its attainment}
+\begin{proof}[Proof of Theorem 1]
+Let $Z=y(f-q)+m\delta$. Then $\E Z=0$ and $\E[(w-1)Z]=m\delta$. Using $y^2\le y$ and $f^2\le f$ gives
+\begin{align*}
+ \E Z^2 &= \E[y^2(f-q)^2]-m^2\delta^2\\
+ &\le m(p-2pq+q^2)-m^2\delta^2
+ =m[V+(1-m)\delta^2].
+\end{align*}
+Cauchy--Schwarz gives (1). The Lean proof uses the nonnegative square of $D(w-1)-\delta Z$ with $D=V+(1-m)\delta^2$.
+
+For binary $y,f$, assign the following likelihood ratios to each input according to its cell. The prediction outside the stratum is unrestricted.
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Cell & Source probability & Likelihood ratio\\
+\midrule
+Outside the stratum & $1-m$ & $(V+\delta^2)/D$\\
+Selected inside & $mp$ & $(1-p)q/D$\\
+Rejected inside & $m(1-p)$ & $p(1-q)/D$\\
+\bottomrule
+\end{tabular}
+\end{center}
+All ratios are nonnegative. Multiplying the last two columns gives total mass one and stratum mass $mV/D>0$. The selected fraction inside is $q$. These ratios equal $1+\delta Z/D$ and have variance $m\delta^2/D$. They work unchanged when any cell is split into several input records.
+\end{proof}
+
+\paragraph{Unequal groups.}
+For each group set $H=m-B(1-m)$. When $H>0$, the feasible interval for binary data is
+\[
+ [\ell,u]=[0,1]\cap[p-\sqrt{BV/H},\,p+\sqrt{BV/H}].
+\]
+For $H\le0$ it is $[0,1]$. With independent budgets the largest two-group gap is $\max(u_1-\ell_2,u_2-\ell_1)$, since both endpoints can be attained together. At $m=1$ this recovers the standard-deviation bound $\sqrt{Bp(1-p)}$ with clipping at the probability boundaries. Thus the source-rate factor cannot be reduced in general.
+\newpage
+\section{From a fair source to a shifted target}
+We count a group pair once. Both groups now start at $p=1/2$ with common stratum mass $m$ and common variance budget $B$. A gap $0\le g\le1$ is attainable on the three-cell source precisely when
+\[
+ mg^2\le B\{1+(1-m)g^2\}. \tag{2}
+\]
+Indeed the interval in Section 2 is symmetric about $1/2$. Choose target rates $(1+g)/2$ and $(1-g)/2$. Equation (1) then gives the same required budget for both. Conversely no two points in the interval have a larger separation than its length. Hence the largest gap is
+\[
+ g_{\max}=\begin{cases}
+ \sqrt{B/(m-B(1-m))},& B<m/(2-m),\\
+ 1,& B\ge m/(2-m).
+ \end{cases}
+\]
+For demographic parity the result is $\min(1,\sqrt B)$. For equal opportunity with $m=1/10$, a variance budget of $1/19$ already permits a gap of one. The distinction comes from moving the stratum mass as well as the selection rate within it.
+
+\section{Label shift}
+Keep the class-conditional distributions fixed and let $a,b$ denote the true and false positive rates. Prevalence $x$ gives selection probability $A(x)=xa+(1-x)b$. For a second group use rates $c,d$ and selection function $C$. Suppose $x,y$ move to $s,t$ within radii $u,v\in[0,1]$. The triangle inequality gives the two-group version of [1, Theorem 5.2],
+\[
+ |A(s)-C(t)|\le |A(x)-C(y)|+u|a-b|+v|c-d|.
+\]
+With common rates and common source prevalence the sharp gap over sources and targets is $\min(1,u+v)|a-b|$. Choose source prevalence $v$ and targets $\min(1,u+v)$ and zero. At boundary prevalences we interpret the rates as fixed class kernels. For interior prevalences both conditional gaps remain $|a-c|$ and $|b-d|$, so equalized odds is invariant.
+
+\paragraph{Verification.}
+Lean verifies (1) in polynomial form, attainment on every binary source, (2), the label-shift inequalities, sharp example and conditional identities. The interval inversion and numerical example are given here.
+\par\small
+\noindent[1] Y. Chen, R. Raab, J. Wang and Y. Liu. \href{https://arxiv.org/abs/2206.00129}{Fairness Transferability Subject to Bounded Distribution Shift}. arXiv:2206.00129, 2022.
+\par\noindent\footnotesize
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0008.json}{Boundless Research, CS-J-FAIR-0008} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
