@@ -486,3 +486,233 @@ theorem BR.solution : Boundless.Curated.CS_J_FAIR_0028.OpenProblem := by
   exact ⟨fun _ => ⟨Proof.restrictAudit,Proof.implement⟩,
     fun q hq β n => Proof.single p q hq α β ha.1 n⟩
 #print axioms BR.solution
+
+/- Homogeneous-profile count compression, CS-J-FAIR-0028. -/
+namespace Boundless.Curated.CS_J_FAIR_0028
+open MeasureTheory
+variable {n : ℕ}
+namespace Counts
+open Proof
+
+def ones : {m : ℕ} → Hist Bool m → ℕ
+  | 0, _ => 0
+  | _+1, x => if x 0 then (ones (past x))+1 else ones (past x)
+theorem onesLe (x : Hist Bool n) : ones x ≤ n := by
+  induction n with
+  | zero => exact le_rfl
+  | succ n ih => rw [ones]; have := ih (past x); split <;> omega
+
+def mass (f : Tab n) (k : ℕ) : ℝ := ∑ x, if ones x = k then f x else 0
+def inheritRow (a : ℕ → ℝ) : ℕ → ℝ
+  | 0 => a 0
+  | k+1 => a k + a (k+1)
+
+theorem branches (f : Tab (n+1)) :
+    (∑ x, f x) = (∑ x, f (push true x)) + ∑ x, f (push false x) := by
+  rw [← (Fin.consEquiv (fun _ : Fin (n+1) => Bool)).sum_comp f,Fintype.sum_prod_type,Fintype.sum_bool]
+  rfl
+
+theorem propagate (f : Tab n) :
+    mass (n:=n+1) (fun x => f (past x)) = inheritRow (mass f) := by
+  funext k
+  cases k <;> unfold mass <;> rw [branches] <;>
+    simp only [ones,headPush,pastPush,↓reduceIte,Nat.succ_ne_zero,
+      Nat.succ.injEq,Bool.false_eq_true,Finset.sum_const_zero,zero_add,inheritRow]
+
+theorem capacity (n k : ℕ) : mass (n:=n) (fun _ => 1) k = (n.choose k : ℝ) := by
+  induction n generalizing k with
+  | zero =>
+    cases k <;> simp [mass,ones]
+  | succ n ih =>
+    rw [propagate (n:=n) (fun _ => 1)]
+    cases k <;> simp [inheritRow,ih,Nat.choose_succ_succ]
+
+theorem leMass {f g : Tab n} (h : f ≤ g) : mass f ≤ mass g := by
+  intro k
+  apply Finset.sum_le_sum
+  intro x _
+  split
+  · exact h x
+  · exact le_rfl
+
+def weight (p : ℝ) (m k : ℕ) := p^k * (1-p)^(m-k)
+def power (p : ℝ) (m : ℕ) (a : ℕ → ℝ) :=
+  ∑ k ∈ Finset.range (m+1), weight p m k * a k
+
+theorem wordPay (p : UnitScore) (f : Tab n) :
+    coin (fun _ => p) n f = ∑ x, weight p n (ones x) * f x := by
+  induction n with
+  | zero =>
+    rw [coin,Fintype.sum_unique]
+    simp only [weight,ones,pow_zero,mul_one,one_mul,Nat.sub_zero]
+    exact congrArg f (Subsingleton.elim _ _)
+  | succ n ih =>
+    rw [coin,ih,ih,branches]
+    unfold mix
+    rw [Finset.mul_sum,Finset.mul_sum,add_comm]
+    congr 1
+    · apply Finset.sum_congr rfl
+      intro x _
+      simp only [ones,headPush,pastPush,↓reduceIte,weight,Nat.add_sub_add_right,pow_succ]
+      ring
+    · apply Finset.sum_congr rfl
+      intro x _
+      have h := onesLe x
+      simp only [ones,headPush,pastPush,Bool.false_eq_true,↓reduceIte,weight,
+        show n+1-ones x=n-ones x+1 by omega,pow_succ]
+      ring
+
+theorem readPower (p : UnitScore) (f : Tab n) :
+    coin (fun _ => p) n f = power p n (mass f) := by
+  rw [wordPay]
+  unfold power mass
+  simp only [Finset.mul_sum,mul_ite,mul_zero]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro x _
+  rw [Finset.sum_ite_eq,ite_eq_left (Finset.mem_range.mpr (Nat.lt_succ_of_le (onesLe x)))]
+
+end Counts
+namespace Counts
+open Proof
+
+def triangle (a : ℕ → ℕ → ℝ) : Prop :=
+  (∀ n k, 0 ≤ a n k ∧ a n k ≤ (n.choose k : ℝ)) ∧
+  ∀ n, inheritRow (a n) ≤ a (n+1)
+
+def ratio (r a c : ℝ) : ℝ := if r < c then (a-r)/(c-r) else 0
+
+theorem ratioLaw (r a c : ℝ) (lo : r ≤ a) (hi : a ≤ c) :
+    ratio r a c ∈ Set.Icc (0 : ℝ) 1 ∧ r + ratio r a c * (c-r) = a := by
+  unfold ratio
+  split
+  next h =>
+    have pos := sub_pos.mpr h
+    refine ⟨⟨div_nonneg (by linarith) pos.le,(div_le_one pos).mpr (by linarith)⟩,?_⟩
+    rw [div_mul_cancel₀ _ pos.ne']
+    ring
+  next h =>
+    exact ⟨by simp,by linarith⟩
+
+def increase (f : Tab n) (t : ℕ → ℝ) : Tab n :=
+  fun x => f x + t (ones x) * (1-f x)
+
+theorem increased (f : Tab n) (t : ℕ → ℝ) (k : ℕ) :
+    mass (increase f t) k = mass f k + t k * ((n.choose k : ℝ) - mass f k) := by
+  rw [← capacity n k]
+  unfold mass
+  rw [← Finset.sum_sub_distrib,Finset.mul_sum,← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro x _
+  by_cases h : ones x = k <;> simp [increase,h]
+
+def raiseTo (f : Tab n) (a : ℕ → ℝ) :=
+  increase f fun k => ratio (mass f k) (a k) (n.choose k)
+
+theorem fill {f : Tab n} {a : ℕ → ℝ} (b : ∀ x, f x ∈ Set.Icc (0 : ℝ) 1)
+    (lo : mass f ≤ a) (hi : ∀ k, a k ≤ (n.choose k : ℝ)) :
+    (∀ x, raiseTo f a x ∈ Set.Icc (0 : ℝ) 1) ∧ mass (raiseTo f a) = a ∧ f ≤ raiseTo f a := by
+  let t := fun k => ratio (mass f k) (a k) (n.choose k)
+  have spec (k : ℕ) : t k ∈ Set.Icc (0 : ℝ) 1 ∧ mass f k + t k * ((n.choose k : ℝ)-mass f k) = a k :=
+    ratioLaw _ _ _ (lo k) (hi k)
+  have lower (x : Hist Bool n) : f x ≤ raiseTo f a x :=
+    le_add_of_nonneg_right (mul_nonneg (spec _).1.1 (sub_nonneg.mpr (b x).2))
+  refine ⟨fun x => ⟨(b x).1.trans (lower x),?_⟩,?_,lower⟩
+  · change f x + t (ones x) * (1-f x) ≤ 1
+    have := mul_le_mul_of_nonneg_right (spec (ones x)).1.2 (sub_nonneg.mpr (b x).2)
+    linarith
+  · funext k
+    unfold raiseTo
+    rw [increased]
+    exact (spec k).2
+
+def build (a : ℕ → ℕ → ℝ) : Rule Bool
+  | 0 => raiseTo (fun _ => 0) (a 0)
+  | i+1 => raiseTo (fun x => build a i (past x)) (a (i+1))
+
+theorem realize {a : ℕ → ℕ → ℝ} (h : triangle a) :
+    valid (build a) ∧ ∀ i, mass (build a i) = a i := by
+  have step (i : ℕ) : (∀ x, build a i x ∈ Set.Icc (0 : ℝ) 1) ∧ mass (build a i) = a i := by
+    induction i with
+    | zero =>
+      have t := fill (n:=0) (f:=fun _ => 0) (a:=a 0) (by simp)
+        (by intro k; simpa [mass] using (h.1 0 k).1) (fun k => (h.1 0 k).2)
+      exact ⟨t.1,t.2.1⟩
+    | succ i ih =>
+      have t := fill (n:=i+1) (f:=fun x => build a i (past x)) (a:=a (i+1))
+        (fun x => ih.1 _) (by rw [propagate,ih.2]; exact h.2 i) (fun k => (h.1 _ k).2)
+      exact ⟨t.1,t.2.1⟩
+  refine ⟨⟨fun i => (step i).1,?_⟩,fun i => (step i).2⟩
+  intro i x b
+  have t := fill (n:=i+1) (f:=fun y => build a i (past y)) (a:=a (i+1))
+    (fun y => (step i).1 _) (by rw [propagate,(step i).2]; exact h.2 i) (fun k => (h.1 _ k).2)
+  change _ ≤ raiseTo (n:=i+1) (fun y => build a i (past y)) (a (i+1)) (push b x)
+  simpa only [pastPush] using t.2.2 (push b x)
+
+theorem compress {r : Rule Bool} (h : valid r) : triangle (fun i => mass (r i)) := by
+  constructor
+  · intro i k
+    constructor
+    · exact Finset.sum_nonneg fun x _ => by split; exact (h.1 i x).1; exact le_rfl
+    · rw [← capacity i k]
+      exact leMass (fun x => (h.1 i x).2) k
+  · intro i
+    rw [← propagate]
+    apply leMass
+    intro x
+    simpa only [decomp] using h.2 i (past x) (x 0)
+
+end Counts
+namespace Counts
+open Proof
+
+def guarantees (p : UnitScore) (α : ℝ) (b : ℕ → UnitScore → ℝ) : Prop :=
+  ∃ r : Rule PairScore, valid r ∧ (∀ n, Measurable (r n)) ∧
+    (∀ n μ, law true (fun _ => p) n μ → (∫ x, r n x ∂μ) ≤ α) ∧
+    ∀ n q, p ≤ q → ∀ μ, law false (fun _ => q) n μ → b n q ≤ ∫ x, r n x ∂μ
+
+def program (p : UnitScore) (α : ℝ) (b : ℕ → UnitScore → ℝ) : Prop :=
+  ∃ a : ℕ → ℕ → ℝ, triangle a ∧ (∀ n, power p n (a n) ≤ α) ∧
+    ∀ n q, p ≤ q → b n q ≤ power q n (a n)
+
+theorem countCriterion (p : UnitScore) (α : ℝ) (b : ℕ → UnitScore → ℝ) :
+    guarantees p α b ↔ program p α b := by
+  constructor
+  · rintro ⟨r,hr,m,size,pow⟩
+    let t : Rule Bool := fun i x => r i (embed x)
+    have ok : valid t := by
+      refine ⟨fun i x => hr.1 _ _,?_⟩
+      intro i x v
+      simp only [t,embedPush]
+      exact hr.2 _ _ _
+    refine ⟨fun n => mass (t n),compress ok,?_,?_⟩
+    · intro n
+      obtain ⟨μ,_,hm,eq⟩ := hard true (fun _ => p) n
+      rw [← readPower]
+      exact (eq _ ⟨m n,hr.1 n⟩).symm.le.trans (size n μ hm)
+    · intro n q hq
+      obtain ⟨μ,_,hm,eq⟩ := hard false (fun _ => q) n
+      rw [← readPower]
+      exact (pow n q hq μ hm).trans (eq _ ⟨m n,hr.1 n⟩).le
+  · rintro ⟨a,ha,size,pow⟩
+    obtain ⟨hr,he⟩ := realize ha
+    let s : Profile := fun _ => p
+    have ok := ironValid s hr
+    refine ⟨fun n => extend n (iron s n (build a n)),extValid ok,
+      fun n => (extPay (ok.1 n)).1,?_,?_⟩
+    · intro n μ hm
+      refine le_trans (extBound true s hm (ironOrdered s _) (ok.1 n))
+        ((ironPower s s le_rfl _).2.le.trans ?_)
+      unfold s
+      rw [readPower,he]
+      exact size n
+    · intro n q hq μ hm
+      have h : s ≤ fun _ => q := fun _ => hq
+      refine le_trans ?_ (extBound false _ hm (ironOrdered s _) (ok.1 n))
+      refine le_trans ?_ (ironPower s _ h _).1
+      rw [readPower,he]
+      exact pow n q hq
+
+#print axioms countCriterion
+end Counts
+end Boundless.Curated.CS_J_FAIR_0028

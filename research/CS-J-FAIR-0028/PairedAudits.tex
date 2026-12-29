@@ -23,7 +23,7 @@
 \begin{document}
 \paperstart{Joint Power of Anytime Fairness Audits\\[3pt] with Paired Scores}
 \begin{abstract}
-An audit may need to detect a group disparity quickly while retaining power at a later deadline. We characterize the power guarantees that one randomized audit can attain simultaneously at every deadline for a directional gap between paired scores. The scores can be dependent within a pair and across time, subject to upper or lower conditional mean bounds. The exact benchmark is an independent binary experiment with the same mean profiles. A pooling operation repairs coordinatewise inversions in a binary rule without changing its size at any deadline. This repair preserves nesting over time and improves power weakly for every alternative. Interpolation then gives an audit for general scores. The result yields an exact minimum sample criterion and a two-look example in which the two individually optimal powers are incompatible.
+An audit may need to detect a group disparity quickly while retaining power at a later deadline. We characterize the power guarantees that one randomized audit can attain simultaneously at every deadline for a directional gap between paired scores. The scores can be dependent within a pair and across time, subject to upper or lower conditional mean bounds. The exact benchmark is an independent binary experiment with the same mean profiles. A pooling operation repairs coordinatewise inversions in a binary rule without changing its size at any deadline. This repair preserves nesting over time and improves power weakly for every alternative. Interpolation then gives an audit for general scores. For constant thresholds, a triangular array of count totals gives a quadratic-size formulation in the number of looks. We derive an exact minimum sample criterion and show that the two individually optimal powers in a two-look audit can be incompatible.
 \end{abstract}
 \noindent\textbf{Keywords}\quad sequential testing, group fairness, minimax power, paired observations
 
@@ -138,6 +138,35 @@ $3/8$ & $1/2$ & $3/8$  & $0$\\
 For continuous text scores the rule is equally explicit. Interpolation gives $R_1=xZ_1$ and $R_2=Z_1[x+(1-2x)Z_2]$. Comparing both with the same uniform seed implements the audit. The extra probability of rejection at the second look, conditional on the recorded score history and averaged over the seed, is $(1-2x)Z_1Z_2$.
 
 \newpage
+\section{A quadratic formulation for constant thresholds}
+Suppose each reference profile is constant in time, with null rate $p$ and alternatives $q\ge p$. The actual paired scores may still be dependent and nonstationary. Recursions for sequential Bernoulli decisions are well established, including for expected sample size objectives \cite{novikov}. Here we compress the constraints for joint power by using the \emph{total} rejection probability assigned to each success count.
+
+\begin{theorem}\label{thm:count}
+A target $b(n,q)$ is feasible for these constant profiles if and only if there are real entries $a_{n,k}$ for $0\le k\le n$ satisfying
+\begin{align}
+ 0\le a_{n,k}&\le \binom{n}{k},&
+ a_{n+1,k}&\ge a_{n,k-1}+a_{n,k},\label{eq:flow}\\
+ W_n(p)&\le \alpha,& W_n(q)&\ge b(n,q)\quad(q\ge p),\nonumber
+\end{align}
+where missing entries are zero and $W_n(s)=\sum_{k=0}^n a_{n,k}s^k(1-s)^{n-k}$. We use $0^0=1$ at the endpoints.
+\end{theorem}
+
+\begin{proof}
+For a nested binary rule, sum $F_n(d)$ over all words with $k$ successes to obtain $a_{n,k}$. Each word has exactly one zero child and one one child. Nesting gives \eqref{eq:flow} by summing the inherited probabilities at each count. All words in the count class have equal probability under each constant reference rate, which gives $W_n$.
+
+For the reverse direction, start with $F_0=a_{0,0}$. Suppose the rule has been built through time $n$. At count $k$ at time $n+1$, let $r=a_{n,k-1}+a_{n,k}$ and $c=\binom{n+1}{k}$. Define
+\[
+ t=\begin{cases}
+ (a_{n+1,k}-r)/(c-r),&r<c,\\
+ 0,&r=c.
+ \end{cases}
+\]
+For every child in this class with inherited probability $f$, assign $f+t(1-f)$. Since $r\le a_{n+1,k}\le c$, the new probabilities lie between their inherited values and one. They sum to $r+t(c-r)=a_{n+1,k}$, including the saturated case. Iteration yields a nested binary rule. Theorem~\ref{thm:region} transfers it to the paired scores.
+\end{proof}
+
+For finitely many constant alternatives and a last deadline $N$, the resulting linear feasibility problem uses $(N+1)(N+2)/2$ variables. One can retain the last decision forever. At $N=20$ this uses 231 variables in place of $2^{21}-1$ binary history entries. The bound counts design variables. It does not bound the cost of evaluating the lifted audit on each real-valued history.
+
+\newpage
 \section{Formal verification and scope}
 The Lean 4.36.0 development uses Borel probability measures on finite histories of paired real scores. The newest observation occupies coordinate zero. The code writes the conditional bound in integral form. With $f,g$ measurable functions of the preceding history and $0\le f\le g\le1$, the null requires
 \[
@@ -156,11 +185,12 @@ Lean declaration & Mathematical content\\
 \texttt{Proof.single} & Equivalence at each sample size and power\\
 \texttt{Proof.twoFrontier} & Exact two-look binary feasibility region\\
 \texttt{BR.solution} & Joint and single-deadline equivalences\\
+\texttt{Counts.countCriterion} & Equivalence for constant profiles\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-For a finite list of alternatives and deadlines, the joint constraints form a linear program on a binary tree up to the last deadline. Its size can grow exponentially. The binomial shortcut in Section 4 treats a single deadline. The equivalences do not address unknown sampling bias, independent group allocation, or an absolute gap with an unspecified direction. A text audit also needs a defensible pairing protocol and a score that measures the intended disparity.
+For a finite list of alternatives and deadlines, the joint constraints form a linear program on a binary tree up to the last deadline. Its size can grow exponentially. Section 5 reduces the number of variables for constant profiles. The equivalences do not address unknown sampling bias, independent group allocation, or an absolute gap with an unspecified direction. A text audit also needs a defensible pairing protocol and a score that measures the intended disparity.
 
 \paragraph{Acknowledgments.}
 We acknowledge the problem catalogue maintained by Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivations, Lean formalization, checks and manuscript preparation.
@@ -170,5 +200,6 @@ We acknowledge the problem catalogue maintained by Boundless Research (contact e
 \bibitem{chugg} B. Chugg, S. Cortes-Gomez, B. Wilder and A. Ramdas. \href{https://papers.neurips.cc/paper_files/paper/2023/hash/1338c277525011f20166cf740952bb47-Abstract-Conference.html}{Auditing fairness by betting}. \emph{Advances in Neural Information Processing Systems} 36, 2023.
 \bibitem{schlag} K. H. Schlag. \href{https://homepage.univie.ac.at/karl.schlag/research/statistics/MinimaxRisk.pdf}{How to attain minimax risk with applications to distribution-free nonparametric estimation and testing}. Working paper, March 2007.
 \bibitem{singh} H. Singh, F. Xia, M.-O. Kim, R. Pirracchio, R. Chunara and J. Feng. \href{https://arxiv.org/abs/2312.04745}{A brief tutorial on sample size calculations for fairness audits}. arXiv:2312.04745, 2023.
+\bibitem{novikov} A. Novikov. \href{https://arxiv.org/abs/2212.05151}{A numerical approach to sequential multi-hypothesis testing for Bernoulli model}. arXiv:2212.05151, 2022.
 \end{thebibliography}}
 \end{document}
