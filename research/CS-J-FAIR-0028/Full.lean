@@ -716,3 +716,414 @@ theorem countCriterion (p : UnitScore) (α : ℝ) (b : ℕ → UnitScore → ℝ
 #print axioms countCriterion
 end Counts
 end Boundless.Curated.CS_J_FAIR_0028
+
+noncomputable section
+namespace Boundless.Curated.CS_J_FAIR_0028.Online
+open Proof Counts MeasureTheory
+variable {n : ℕ}
+structure Gate where
+  k : ℕ
+  t : UnitScore
+
+def fire (g : Gate) (a : ℝ) (j : ℕ) :=
+  if j < g.k then a else if g.k < j then 1 else mix g.t.val a 1
+
+def applyGate (g : Gate) (f : Tab n) : Tab n := fun x => fire g (f x) (ones x)
+
+theorem fireRange (g : Gate) {a : ℝ} (ha : a ≤ 1) (j : ℕ) :
+    a ≤ fire g a j ∧ fire g a j ≤ 1 := by
+  unfold fire
+  split
+  · exact ⟨le_rfl,ha⟩
+  split
+  · exact ⟨ha,le_rfl⟩
+  exact ⟨(mixDiag g.t a).symm.le.trans (mixLe g.t le_rfl ha),
+    (mixLe g.t ha le_rfl).trans (mixDiag g.t 1).le⟩
+
+theorem fireLe (g : Gate) {a b : ℝ} (hab : a ≤ b) (hb : b ≤ 1)
+    {i j : ℕ} (hij : i ≤ j) : fire g a i ≤ fire g b j := by
+  by_cases h : i < g.k
+  · rw [fire,ite_eq_left h]
+    exact hab.trans (fireRange g hb _).1
+  by_cases h' : g.k < j
+  · conv_rhs => unfold fire; rw [ite_eq_right (by omega),ite_eq_left h']
+    exact (fireRange g (hab.trans hb) _).2
+  simp only [fire,ite_eq_right h,ite_eq_right h',ite_eq_right (show ¬g.k < i by omega),
+    ite_eq_right (show ¬j < g.k by omega)]
+  exact mixLe g.t hab le_rfl
+
+theorem constant (p : Profile) (n : ℕ) (a : ℝ) : coin p n (fun _ => a) = a := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [coin,ih,mixDiag]
+
+def above (f : Tab n) (k : ℕ) : Tab n := fun x => if ones x < k then f x else 1
+
+theorem bracket (v : ℕ → ℝ) (a : ℝ) (h : a ≤ v 0) (m : ℕ) (l : v (m+1) ≤ a) :
+    ∃ k, v (k+1) ≤ a ∧ a ≤ v k := by
+  induction m with
+  | zero => exact ⟨0,l,h⟩
+  | succ m ih =>
+    rcases le_total a (v (m+1)) with z|z
+    · exact ⟨m+1,l,z⟩
+    exact ih z
+
+theorem calibrate (p : Profile) (f : Tab n) (a : ℝ) (lo : coin p n f ≤ a) (hi : a ≤ 1) :
+    ∃ g, coin p n (applyGate g f) = a := by
+  let v := fun k => coin p n (above f k)
+  have high : a ≤ v 0 := by simpa [v,show above f 0 = fun _ => 1 by funext x; simp [above],constant] using hi
+  have low : v (n+1) ≤ a := by
+    have eq : above f (n+1) = f := by
+      funext x
+      exact ite_eq_left (Nat.lt_succ_of_le (onesLe x))
+    unfold v
+    rw [eq]
+    exact lo
+  obtain ⟨k,l,h⟩ := bracket v a high n low
+  obtain ⟨t,e⟩ := ratioLaw _ _ _ l h
+  let g : Gate := ⟨k,⟨_,t⟩⟩
+  refine ⟨g,?_⟩
+  have eq : applyGate g f = fun x => mix g.t.val (above f (k+1) x) (above f k x) := by
+    funext x
+    unfold applyGate fire above
+    change (if ones x < k then _ else if k < ones x then _ else _) = _
+    split_ifs <;> first | omega | rfl | exact (mixDiag _ _).symm
+  rw [eq,coinMix]
+  change mix (ratio (v (k+1)) a (v k)) (v (k+1)) (v k) = a
+  unfold mix
+  linarith
+
+def pick (p : Profile) (f : Tab n) (a : ℝ) : Gate := by
+  classical
+  exact if h : ∃ g, coin p n (applyGate g f) = a then h.choose else ⟨0,0⟩
+
+def carry (f : Tab n) : Tab (n+1) := fun x => f (past x)
+theorem carried (p : Profile) (f : Tab n) : coin p (n+1) (carry f) = coin p n f := by
+  simp only [coin,carry,pastPush,mixDiag]
+
+def plan (p : Profile) (a : ℕ → ℝ) : Rule Bool
+  | 0 => fun _ => a 0
+  | i+1 => let f := carry (plan p a i)
+           applyGate (pick p f (a (i+1))) f
+
+def gates (p : Profile) (a : ℕ → ℝ) (i : ℕ) : Gate :=
+  pick p (carry (plan p a i)) (a (i+1))
+
+theorem step (p : Profile) (a : ℕ → ℝ) (i : ℕ) :
+    plan p a (i+1) = applyGate (gates p a i) (carry (plan p a i)) := by
+  rw [plan]; rfl
+
+theorem exactSize (p : Profile) {a : ℕ → ℝ} (ha : Monotone a) (hu : ∀ i, a i ≤ 1)
+    (i : ℕ) : coin p i (plan p a i) = a i := by
+  induction i with
+  | zero => rfl
+  | succ i ih =>
+    have e := calibrate p (carry (plan p a i)) (a (i+1))
+      (by rw [carried,ih]; exact ha (Nat.le_succ i)) (hu _)
+    rw [step,gates,pick,dite_eq_left e]
+    exact e.choose_spec
+
+theorem rangePlan (p : Profile) {a : ℕ → ℝ} (h : a 0 ∈ Set.Icc (0 : ℝ) 1)
+    (i : ℕ) (x : Hist Bool i) : plan p a i x ∈ Set.Icc (0 : ℝ) 1 := by
+  induction i with
+  | zero => exact h
+  | succ i ih =>
+    rw [step]
+    have b := ih (past x)
+    have l := fireRange (gates p a i) b.2 (ones x)
+    exact ⟨b.1.trans l.1,l.2⟩
+
+theorem validPlan (p : Profile) {a : ℕ → ℝ} (h : a 0 ∈ Set.Icc (0 : ℝ) 1) :
+    valid (plan p a) := by
+  refine ⟨rangePlan p h,?_⟩
+  intro i x b
+  rw [step,applyGate,carry,pastPush]
+  exact (fireRange _ (rangePlan p h i x).2 _).1
+
+theorem onesMono {x y : Hist Bool n} (h : x ≤ y) : ones x ≤ ones y := by
+  induction n with
+  | zero => exact le_rfl
+  | succ n ih =>
+    have prev := ih (x:=past x) (y:=past y) (fun i => h i.succ)
+    have b := h 0
+    rw [ones,ones]
+    cases e : x 0 <;> cases d : y 0 <;> rw [e,d] at b <;> first | simp only [Bool.false_eq_true,↓reduceIte]; omega | exact False.elim ((by decide : ¬true ≤ false) b)
+
+theorem pushLe {x y : Hist Bool n} {b c : Bool} (h : x ≤ y) (l : b ≤ c) :
+    push b x ≤ push c y := by
+  intro i
+  cases i using Fin.cases with
+  | zero => simpa using l
+  | succ i => exact h i
+
+theorem toOrder {f : Tab n} (h : Monotone f) : ordered n f := by
+  induction n with
+  | zero => exact fun _ _ => Subsingleton.elim _ _
+  | succ n ih =>
+    rw [ordered]
+    exact ⟨fun _ => h (pushLe le_rfl (by decide : false ≤ true)),
+      fun b => ih (fun _ _ l => h (pushLe l (le_refl b)))⟩
+
+theorem planOrder (p : Profile) {a : ℕ → ℝ} (h : a 0 ∈ Set.Icc (0 : ℝ) 1)
+    (i : ℕ) : ordered i (plan p a i) := by
+  apply toOrder
+  induction i with
+  | zero => exact fun _ _ _ => le_rfl
+  | succ i ih =>
+    intro x y l
+    rw [step]
+    exact fireLe _ (ih (show past x ≤ past y from fun j => l j.succ))
+      (rangePlan p h i _).2 (onesMono l)
+
+def gap (p : Profile) (f g : Tab n) (w : ℕ → ℝ) :=
+  coin p n fun x => w (ones x) * (f x - g x)
+
+theorem center (p : Profile) (f g : Tab n) (w : ℕ → ℝ) (c : ℝ) :
+    gap p f g (fun j => w j - c) = gap p f g w - c * (coin p n f - coin p n g) := by
+  suffices aux : ∀ (i : ℕ) (a b t : Tab i),
+      coin p i (fun x => (t x - c)*(a x - b x)) =
+      coin p i (fun x => t x*(a x - b x)) - c*(coin p i a - coin p i b) from
+    aux n f g (fun x => w (ones x))
+  intro i
+  induction i with
+  | zero => intros; simp only [coin]; ring
+  | succ i ih =>
+    intro a b t
+    simp only [coin,ih]
+    unfold mix
+    ring
+
+theorem localGain (g : Gate) (w : ℕ → ℝ) (hw : Monotone w) (j : ℕ)
+    (a b c : ℝ) (l : b ≤ c) (u : c ≤ 1) :
+    min (w j - w g.k) 0 * (a - b) ≤ (w j - w g.k) * (fire g a j - c) := by
+  rcases lt_trichotomy j g.k with h|h|h
+  · have neg := sub_nonpos.mpr (hw h.le)
+    rw [min_eq_left neg,fire,ite_eq_left h]
+    exact mul_le_mul_of_nonpos_left (sub_le_sub_left l _) neg
+  · simp [h]
+  · have pos := sub_nonneg.mpr (hw h.le)
+    rw [min_eq_right pos,zero_mul,fire,ite_eq_right (not_lt.mpr h.le),ite_eq_left h]
+    exact mul_nonneg pos (sub_nonneg.mpr u)
+
+theorem extendGap (p : Profile) (f g : Tab n) (w : ℕ → ℝ) :
+    gap p (carry f) (carry g) w =
+      mix (p n).val (gap p f g w) (gap p f g (fun j => w (j+1))) := by
+  simp only [gap,coin,carry,ones,headPush,pastPush,Bool.false_eq_true,↓reduceIte]
+
+theorem dominate (p : Profile) {a : ℕ → ℝ} {r : Rule Bool} (hr : valid r)
+    (eq : ∀ i, coin p i (plan p a i) = coin p i (r i))
+    (i : ℕ) (w : ℕ → ℝ) (hw : Monotone w) : 0 ≤ gap p (plan p a i) (r i) w := by
+  induction i generalizing w with
+  | zero =>
+    have z := eq 0
+    simp only [coin] at z
+    simp only [gap,coin,z,sub_self,mul_zero,le_refl]
+  | succ i ih =>
+    let g := gates p a i
+    let v := fun j => min (w j - w g.k) 0
+    have hv : Monotone v := fun _ _ h => min_le_min (sub_le_sub (hw h) le_rfl) le_rfl
+    have h0 : 0 ≤ gap p (carry (plan p a i)) (carry (r i)) v := by
+      rw [extendGap]
+      exact (mixDiag (p i) 0).symm.le.trans
+        (mixLe (p i) (ih v hv) (ih _ (fun _ _ h => hv (Nat.succ_le_succ h))))
+    have e := center p (plan p a (i+1)) (r (i+1)) w (w g.k)
+    rw [eq,sub_self,mul_zero,sub_zero] at e
+    rw [← e,step]
+    refine h0.trans (coinLe p ?_)
+    intro x
+    have l : r i (past x) ≤ r (i+1) x := by
+      simpa only [decomp] using hr.2 i (past x) (x 0)
+    exact localGain g w hw (ones x) _ _ _ l (hr.1 _ _).2
+
+-- Factors for a failure and a success, with a common per-time normalizer.
+def tilt (p q : Profile) : Prop :=
+  ∃ l h : ℝ, 0 ≤ l ∧ l ≤ h ∧ ∀ i, ∃ c : ℝ, 0 ≤ c ∧
+    (1-(q i).val) = (1-(p i).val)*(c*l) ∧ (q i).val = (p i).val*(c*h)
+
+theorem fixedTilt (p q : UnitScore) (hp : 0 < p.val) (hp' : p.val < 1) (h : p ≤ q) :
+    tilt (fun _ => p) (fun _ => q) := by
+  have pos := sub_pos.mpr hp'
+  refine ⟨(1-q.val)/(1-p.val),q.val/p.val,div_nonneg (sub_nonneg.mpr q.property.2) pos.le,
+    (div_le_div_iff₀ pos hp).mpr ?_,fun _ => ⟨1,zero_le_one,?_,?_⟩⟩
+  · change p.val ≤ q.val at h
+    nlinarith
+  · rw [one_mul,mul_div_cancel₀ _ pos.ne']
+  · rw [one_mul,mul_div_cancel₀ _ hp.ne']
+
+theorem scaleGap (p : Profile) (f g : Tab n) (w : ℕ → ℝ) (c : ℝ) :
+    gap p f g (fun j => c * w j) = c * gap p f g w := by
+  have aux : ∀ i (t : Tab i), coin p i (fun x => c*t x) = c * coin p i t := by
+    intro i
+    induction i with
+    | zero => intro t; rfl
+    | succ i ih => intro t; simp only [coin,ih]; unfold mix; ring
+  simp only [gap,mul_assoc,aux]
+
+theorem likelihood {p q : Profile} (ht : tilt p q) (i : ℕ) :
+    ∃ w : ℕ → ℝ, Monotone w ∧ ∀ f g : Tab i, gap p f g w = coin q i f - coin q i g := by
+  obtain ⟨l,h,hl,lh,r⟩ := ht
+  let C := fun j => (r j).choose
+  let D := fun m : ℕ => ∏ i ∈ Finset.range m, C i
+  let W := fun (m j : ℕ) => D m * (h^j * l^(m-j))
+  have dp (m : ℕ) : 0 ≤ D m := Finset.prod_nonneg fun j _ => (r j).choose_spec.1
+  have hh := hl.trans lh
+  have mono (m : ℕ) : Monotone (fun j => W m (min j m)) := by
+    apply monotone_nat_of_le_succ
+    intro j
+    by_cases z : j < m
+    · rw [min_eq_left z.le,min_eq_left z]
+      unfold W
+      apply mul_le_mul_of_nonneg_left _ (dp m)
+      rw [show m-j=m-(j+1)+1 by omega,pow_succ,pow_succ]
+      have u := mul_le_mul_of_nonneg_left lh (mul_nonneg (pow_nonneg hh j)
+        (pow_nonneg hl (m-(j+1))))
+      linarith
+    · rw [min_eq_right (by omega : m ≤ j),min_eq_right (by omega : m ≤ j+1)]
+  refine ⟨_,mono i,?_⟩
+  have main : ∀ m (f g : Tab m), gap p f g (W m) = coin q m f - coin q m g := by
+    intro m
+    induction m with
+    | zero => intro f g; simp [gap,coin,W,D,ones]
+    | succ m ih =>
+      intro f g
+      have br (b : Bool) (x : Hist Bool m) : W (m+1) (ones (push b x)) =
+          C m * (if b then h else l) * W m (ones x) := by
+        have z := onesLe x
+        cases b <;> simp only [W,D,Finset.prod_range_succ,ones,headPush,pastPush,
+          Bool.false_eq_true,↓reduceIte,Nat.add_sub_add_right,show m+1-ones x=m-ones x+1 by omega,
+          pow_succ] <;> ring
+      have formula : gap p f g (W (m+1)) =
+          mix (p m).val (gap p (cut false f) (cut false g) (fun j => C m * l * W m j))
+            (gap p (cut true f) (cut true g) (fun j => C m * h * W m j)) := by
+        simp only [gap,coin,br,cut,Bool.false_eq_true,↓reduceIte]
+      obtain ⟨_,u,v⟩ := (r m).choose_spec
+      change 1 - (q m).val = (1-(p m).val)*(C m*l) at u
+      change (q m).val = (p m).val*(C m*h) at v
+      rw [formula,scaleGap p _ _ (W m) (C m*l),scaleGap p _ _ (W m) (C m*h),ih,ih,coin,coin]
+      unfold cut mix
+      rw [u,v]
+      ring
+  intro f g
+  rw [← main]
+  unfold gap
+  congr 1
+  funext x
+  simp only [min_eq_left (onesLe x)]
+
+def audit (p : Profile) (a : ℕ → ℝ) : Rule PairScore := fun i => Proof.extend i (plan p a i)
+
+def nominal (p : Profile) (r : Rule PairScore) (i : ℕ) :=
+  coin p i fun x => r i (embed x)
+
+theorem interpolate (f : Tab n) (x : Hist Bool n) : Proof.extend n f (embed x) = f x := by
+  induction n with
+  | zero =>
+    rw [Proof.extend]
+    exact congrArg f (Subsingleton.elim _ _)
+  | succ n ih =>
+    conv_lhs => rw [← decomp x,embedPush,Proof.extend,headPush,pastPush,ih,ih]
+    unfold cut
+    have eq := decomp x
+    cases e : x 0 <;> rw [e] at eq <;> simp [eq,mix,z,endpoint]
+
+theorem compareNominal (p : Profile) {a : ℕ → ℝ} (ha : Monotone a)
+    (h : ∀ i, a i ∈ Set.Icc (0 : ℝ) 1) (r : Rule PairScore) (hr : valid r)
+    (he : nominal p r = a) (q : Profile) (ht : tilt p q) (i : ℕ) :
+    nominal q r i ≤ coin q i (plan p a i) := by
+  let t : Rule Bool := fun j x => r j (embed x)
+  have ok : valid t := by
+    refine ⟨fun j x => hr.1 _ _,?_⟩
+    intro j x v
+    simp only [t,embedPush]
+    exact hr.2 _ _ _
+  obtain ⟨w,hw,ew⟩ := likelihood ht i
+  have e (j : ℕ) : coin p j (plan p a j) = coin p j (t j) :=
+    (exactSize p ha (fun k => (h k).2) j).trans (congrFun he j).symm
+  have u := dominate p ok e i w hw
+  rw [ew] at u
+  exact sub_nonneg.mp u
+
+-- At each deadline the least favorable alternative works for every competing
+-- audit with the same nominal spending, even one using both original scores.
+theorem optimal (p : Profile) {a : ℕ → ℝ} (ha : Monotone a)
+    (h : ∀ i, a i ∈ Set.Icc (0 : ℝ) 1) :
+    valid (audit p a) ∧ (∀ i, Measurable (audit p a i)) ∧ nominal p (audit p a) = a ∧
+    (∀ i μ, law true p i μ → (∫ x, audit p a i x ∂μ) ≤ a i) ∧
+    ∀ q, tilt p q → ∀ i, ∃ ν, law false q i ν ∧
+      (∫ x, audit p a i x ∂ν) = coin q i (plan p a i) ∧
+      (∀ μ, law false q i μ → (∫ x, audit p a i x ∂ν) ≤ ∫ x, audit p a i x ∂μ) ∧
+      ∀ r : Rule PairScore, valid r → (∀ j, Measurable (r j)) → nominal p r = a →
+        (∫ x, r i x ∂ν) ≤ ∫ x, audit p a i x ∂ν := by
+  have b := rangePlan p (h 0)
+  have m (i : ℕ) : payoff (audit p a i) := extPay (b i)
+  have ep (q : Profile) (i : ℕ) : nominal q (audit p a) i = coin q i (plan p a i) := by
+    simp only [nominal,audit,interpolate]
+  have z := exactSize p ha (fun k => (h k).2)
+  refine ⟨extValid (validPlan p (h 0)),fun i => (m i).1,funext fun i => (ep p i).trans (z i),?_,?_⟩
+  · intro i μ hm
+    exact le_trans (extBound true _ hm (planOrder p (h 0) i) (b i)) (z i).le
+  intro q ht i
+  obtain ⟨ν,_,hn,e⟩ := hard false q i
+  have eq := (e _ (m i)).trans (ep q i)
+  refine ⟨ν,hn,eq,?_,?_⟩
+  · intro μ hm
+    exact eq.le.trans (extBound false q hm (planOrder p (h 0) i) (b i))
+  intro r hr mr he
+  exact (e _ ⟨mr i,hr.1 i⟩).le.trans
+    ((compareNominal p ha h r hr he q ht i).trans eq.symm.le)
+
+#print axioms optimal
+#print axioms fixedTilt
+
+theorem spending (p : Profile) (r : Rule PairScore) (hr : valid r) :
+    Monotone (nominal p r) ∧ ∀ i, nominal p r i ∈ Set.Icc (0 : ℝ) 1 := by
+  let t : Rule Bool := fun i x => r i (embed x)
+  constructor
+  · apply monotone_nat_of_le_succ
+    intro i
+    change coin p i (t i) ≤ coin p (i+1) (t (i+1))
+    rw [← carried]
+    apply coinLe
+    intro x
+    have l := hr.2 i (embed (past x)) (endpoint (x 0))
+    rw [← embedPush,decomp] at l
+    exact l
+  intro i
+  exact ⟨(constant p i 0).symm.le.trans (coinLe p (fun _ => (hr.1 _ _).1)),
+    (coinLe p (fun _ => (hr.1 _ _).2)).trans (constant p i 1).le⟩
+
+-- Two independent bits, a single deadline and two different locations of
+-- the raised success probability. The first bit indexes the outer mixture.
+def pairPay (p q : ℝ) (f : Bool → Bool → ℝ) : ℝ :=
+  mix p (mix q (f false false) (f false true)) (mix q (f true false) (f true true))
+
+def crossed (u v : ℝ) : Prop :=
+  ∃ f : Bool → Bool → ℝ, (∀ i j, f i j ∈ Set.Icc (0 : ℝ) 1) ∧
+    pairPay (1/2) (1/2) f ≤ 1/2 ∧
+    u ≤ pairPay (3/4) (1/2) f ∧ v ≤ pairPay (1/2) (3/4) f
+
+theorem frontier (u v : ℝ) : crossed u v ↔ u ≤ 3/4 ∧ v ≤ 3/4 ∧ u+v ≤ 5/4 := by
+  constructor
+  · rintro ⟨f,h,l,a,b⟩
+    unfold pairPay mix at l a b
+    have ff := (h false false).1
+    have ft := (h false true).1
+    have tf := (h true false).1
+    have tt := (h true true).2
+    constructor
+    · linarith
+    constructor <;> linarith
+  rintro ⟨a,b,c⟩
+  let x := max 0 (4*u-2)
+  have l : 0 ≤ x := le_max_left _ _
+  have m : 4*u-2 ≤ x := le_max_right _ _
+  have h : x ≤ 1 := max_le (by norm_num) (by linarith)
+  have w : x ≤ 3-4*v := max_le (by linarith) (by linarith)
+  refine ⟨fun i j => if i then (if j then 1 else x) else (if j then 1-x else 0),?_,?_,?_,?_⟩
+  · intro i j
+    cases i <;> cases j <;> simp <;> (repeat' apply And.intro) <;> linarith
+  all_goals simp only [pairPay,mix,Bool.false_eq_true,↓reduceIte]; linarith
+
+#print axioms frontier
+
+end Boundless.Curated.CS_J_FAIR_0028.Online

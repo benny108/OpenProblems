@@ -23,7 +23,7 @@
 \begin{document}
 \paperstart{Joint Power of Anytime Fairness Audits\\[3pt] with Paired Scores}
 \begin{abstract}
-An audit may need to detect a group disparity quickly while retaining power at a later deadline. We characterize the power guarantees that one randomized audit can attain simultaneously at every deadline for a directional gap between paired scores. The scores can be dependent within a pair and across time, subject to upper or lower conditional mean bounds. The exact benchmark is an independent binary experiment with the same mean profiles. A pooling operation repairs coordinatewise inversions in a binary rule without changing its size at any deadline. This repair preserves nesting over time and improves power weakly for every alternative. Interpolation then gives an audit for general scores. For constant thresholds, a triangular array of count totals gives a quadratic-size formulation in the number of looks. We derive an exact minimum sample criterion and show that the two individually optimal powers in a two-look audit can be incompatible.
+An audit may need to detect a group disparity quickly while retaining power at a later deadline. We characterize the power guarantees that one randomized audit can attain simultaneously at every deadline for a directional gap between paired scores. The scores can be dependent within a pair and across time, subject to upper or lower conditional mean bounds. The exact benchmark is an independent binary experiment with the same mean profiles. A pooling operation repairs coordinatewise inversions in a binary rule without changing its size at any deadline. This repair preserves nesting over time and improves power weakly for every alternative. Interpolation then gives an audit for general scores. For constant thresholds, a triangular array of count totals gives a quadratic-size formulation in the number of looks. At fixed nominal spending, randomized count boundaries maximize worst-case power at every deadline under a common odds multiplier. With precomputed boundaries the audit needs only a running success count. We also give two exact power tradeoffs.
 \end{abstract}
 \noindent\textbf{Keywords}\quad sequential testing, group fairness, minimax power, paired observations
 
@@ -167,6 +167,58 @@ For every child in this class with inherited probability $f$, assign $f+t(1-f)$.
 For finitely many constant alternatives and a last deadline $N$, the resulting linear feasibility problem uses $(N+1)(N+2)/2$ variables. One can retain the last decision forever. At $N=20$ this uses 231 variables in place of $2^{21}-1$ binary history entries. The bound counts design variables. It does not bound the cost of evaluating the lifted audit on each real-valued history.
 
 \newpage
+\section{An optimal stopping boundary at fixed spending}
+For a paired rule $R$, define its \emph{nominal spending} $s_n$ as the rejection probability by time $n$ on the independent endpoint pairs $(D_i,1-D_i)$ with rates $p_i$. Any valid level-$\alpha$ audit induces a nondecreasing schedule in $[0,\alpha]$. Two rules with the same overall level may spend it differently.
+
+Tarima and Flournoy \cite{tarima} study likelihood ratio boundaries for prescribed spending in sequential exponential families. We give a direct comparison for randomized binary rules and transfer it to the conditional mean classes of Section 2. Allow the baseline to vary with time. Suppose there are $0\le l\le h$ and $c_i\ge0$ such that
+\begin{equation}\label{eq:tilt}
+  1-q_i=(1-p_i)c_i l,\qquad q_i=p_i c_i h .
+\end{equation}
+When $l>0$ and the rates are interior, the odds at each time are multiplied by $h/l$. Constant $0<p<1$ and $p\le q\le1$ are included by taking $l=(1-q)/(1-p)$, $h=q/p$ and $c_i=1$.
+
+\begin{theorem}\label{thm:online}
+For any nondecreasing schedule $0\le s_n\le\alpha$, a single sequence of randomized upper count boundaries has worst-case null rejection probability $s_n$ at every deadline. For every $q$ satisfying \eqref{eq:tilt} it maximizes worst-case power at each deadline among all paired rules with that nominal schedule.
+\end{theorem}
+
+\paragraph{Construction.}
+Start with $G_0=s_0$. At time $n$, inherit $A=G_{n-1}$ and let $K_n$ be the success count. Set $G_n=A$ below an integer $k_n$, $G_n=1$ above it and $G_n=A+t_n(1-A)$ on equality. As the boundary drops from above $n$ to zero, the null expectation goes from $s_{n-1}$ to one. Interpolate across the crossing to reach $s_n$ exactly. In a tie of zero mass either endpoint works. The update is nondecreasing in both $A$ and $K_n$, so Section 3 applies directly.
+
+\paragraph{Comparison.}
+For any competing endpoint table $F_n$ with that schedule and any nondecreasing real $w$, we claim
+\begin{equation}\label{eq:order}
+ E_p[w(K_n)(G_n-F_n)]\ge0 .
+\end{equation}
+This holds at zero by equal spending. For the induction step put $d(j)=w(j)-w(k_n)$, $v(j)=\min(d(j),0)$ and $B=F_{n-1}$. Pointwise,
+\[
+ d(K_n)(G_n-F_n)\ge v(K_n)(A-B).
+\]
+Below the boundary this follows from $F_n\ge B$ and $d\le0$. Above it $G_n=1$, and at equality both sides vanish. Under $p$ the right side has nonnegative mean by induction applied to $v(j)$ and $v(j+1)$, mixing with weights $1-p_n,p_n$. Equal spending cancels the centering constant on the left. This proves \eqref{eq:order}.
+
+\newpage
+\subsection{Power on paired scores and implementation}
+The binary likelihood multiplier at count $j$ is
+\[
+ w(j)=\left(\prod_{i=1}^n c_i\right)h^j l^{n-j},\qquad 0\le j\le n.
+\]
+It is nondecreasing. Multiplying the null word probability by this expression gives the alternative probability even on a word of zero null mass. Equation~\eqref{eq:order} therefore implies $E_qG_n\ge E_qF_n$. Interpolation gives a paired rule whose worst-case power is $E_qG_n$, attained by the independent endpoint law. The same law bounds each competitor's guaranteed power from above by $E_qF_n$. The analogous null endpoint law attains $s_n$. This completes the proof of Theorem~\ref{thm:online}. \hfill$\square$
+
+\paragraph{Computing the boundaries.}
+Let $m_{n-1,j}$ be the null probability of being active with $j$ successes after look $n-1$, starting at $m_{0,0}=1-s_0$. The incoming active mass is
+\[
+ b_{n,j}=(1-p_n)m_{n-1,j}+p_n m_{n-1,j-1}
+\]
+with missing entries zero. Remove $s_n-s_{n-1}$ from the highest counts downward. If the last count has positive incoming mass, $t_n$ is the fraction removed there. The residual row is $m_{n,\cdot}$. Through look $N$ this takes $O(N^2)$ real arithmetic operations and $O(N)$ storage, including the boundary list.
+
+\paragraph{Running the audit.}
+For each pair, draw a fresh bit with probability $Z_i$, update the count and apply the stored boundary, using an independent coin of bias $t_i$ on equality. The initial coin has bias $s_0$. Conditional on a fixed binary path the cumulative rejection probability follows the recursion for $G_n$. Averaging the bits given the pairs gives exactly the interpolated rule. With precomputed boundaries each look takes a constant number of arithmetic operations and random draws. This accounting assumes exact real arithmetic and access to biased coins.
+
+\subsection{When the location of a success matters}
+Take two looks with $p=(1/2,1/2)$ and spend $1/2$ only at the end. Consider $q^A=(3/4,1/2)$ and $q^B=(1/2,3/4)$. The exact region for guaranteed powers is
+\[
+ u\le 3/4,\qquad v\le 3/4,\qquad u+v\le5/4 .
+\]
+Indeed, a final table $f$ has sum at most two. Each alternative assigns at most $3/8$ to any word. The sum of powers equals $(\sum_d f_d)/2+(f_{11}-f_{00})/4$, at most $5/4$. Conversely take $f_{11}=1$, $f_{00}=0$, $f_{10}=x$ and $f_{01}=1-x$ for $x=\max(0,4u-2)$. The powers are $1/2+x/4$ and $3/4-x/4$. The table is ordered, so interpolation attains both guarantees. A count-only final rule gives equal powers and hence at most $5/8$ each. Knowing which look changes can raise power to $3/4$.
+\newpage
 \section{Formal verification and scope}
 The Lean 4.36.0 development uses Borel probability measures on finite histories of paired real scores. The newest observation occupies coordinate zero. The code writes the conditional bound in integral form. With $f,g$ measurable functions of the preceding history and $0\le f\le g\le1$, the null requires
 \[
@@ -186,20 +238,24 @@ Lean declaration & Mathematical content\\
 \texttt{Proof.twoFrontier} & Exact two-look binary feasibility region\\
 \texttt{BR.solution} & Joint and single-deadline equivalences\\
 \texttt{Counts.countCriterion} & Equivalence for constant profiles\\
+\texttt{Online.dominate} & Monotone weighted count comparison\\
+\texttt{Online.optimal} & Minimax power at fixed nominal spending\\
+\texttt{Online.frontier} & Two locations of a change, binary experiment\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-For a finite list of alternatives and deadlines, the joint constraints form a linear program on a binary tree up to the last deadline. Its size can grow exponentially. Section 5 reduces the number of variables for constant profiles. The equivalences do not address unknown sampling bias, independent group allocation, or an absolute gap with an unspecified direction. A text audit also needs a defensible pairing protocol and a score that measures the intended disparity.
+The code verifies the probability recursion and comparisons. The operation counts and implementation with fresh coins are analytical consequences. The equivalences do not address unknown sampling bias, independent group allocation, or an absolute gap with an unspecified direction. A text audit also needs a defensible pairing protocol and a score that measures the intended disparity.
 
 \paragraph{Acknowledgments.}
 We acknowledge the problem catalogue maintained by Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivations, Lean formalization, checks and manuscript preparation.
 
-{\small\begin{thebibliography}{9}\setlength{\itemsep}{3pt}
+{\footnotesize\setlength{\parskip}{0pt}\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{1pt}
 \bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0028.json}{Optimal power of distribution-free fairness auditing}. Fair OP-D3, CS-J-FAIR-0028.
 \bibitem{chugg} B. Chugg, S. Cortes-Gomez, B. Wilder and A. Ramdas. \href{https://papers.neurips.cc/paper_files/paper/2023/hash/1338c277525011f20166cf740952bb47-Abstract-Conference.html}{Auditing fairness by betting}. \emph{Advances in Neural Information Processing Systems} 36, 2023.
 \bibitem{schlag} K. H. Schlag. \href{https://homepage.univie.ac.at/karl.schlag/research/statistics/MinimaxRisk.pdf}{How to attain minimax risk with applications to distribution-free nonparametric estimation and testing}. Working paper, March 2007.
 \bibitem{singh} H. Singh, F. Xia, M.-O. Kim, R. Pirracchio, R. Chunara and J. Feng. \href{https://arxiv.org/abs/2312.04745}{A brief tutorial on sample size calculations for fairness audits}. arXiv:2312.04745, 2023.
 \bibitem{novikov} A. Novikov. \href{https://arxiv.org/abs/2212.05151}{A numerical approach to sequential multi-hypothesis testing for Bernoulli model}. arXiv:2212.05151, 2022.
+\bibitem{tarima} S. Tarima and N. Flournoy. \href{https://doi.org/10.1007/s00184-021-00839-w}{Most powerful test sequences with early stopping options}. \emph{Metrika} 85, 491--513, 2022.
 \end{thebibliography}}
 \end{document}
