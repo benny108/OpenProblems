@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={The Cost of Deterministic Decisions under Exact Group Parity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Deterministic decisions under exact group parity}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{The Cost of Deterministic Decisions\\[3pt] under Exact Group Parity}
+\begin{abstract}
+On a finite population with $k$ groups, require one common selection rate and a single decision probability for every individual, including those in several groups. We prove that some minimum-error rule randomizes on at most $k-1$ atoms. A feasible rule is optimal exactly when it admits no improvement changing at most $k$ coordinates. This gives a zero-cost test for deterministic decisions. For each fixed $k\ge2$, restricting decisions to be deterministic increases the optimal error rate by strictly less than one half, with supremum one half. This remains true for disjoint groups and for groups with a common intersection, even with equal weights, binary labels and arbitrarily small conditional atom masses. A Lean 4 development verifies the optimality test, sparsity guarantee and sharp bound.
+\end{abstract}
+\noindent\textbf{Keywords}\quad demographic parity, randomization, overlapping groups, binary decisions
+
+\section{Introduction}
+Suppose a document review system must select the same fraction of items in each language and each subject area. One document can carry several tags. A probability assigned to that document then enters several group constraints, while a mistaken decision contributes only once to total error. How much could we lose by requiring every probability to be zero or one?
+
+We study Fair OP-E4 \cite{op}. Agarwal and Deshpande \cite{ad} exhibit a two-group example where randomization improves accuracy at exact parity. Randomized fair classification has also been studied through reductions to cost-sensitive learning \cite{agarwal}, and subgroup auditing addresses the effects of intersecting group definitions \cite{kearns}. Here the population and all memberships are given.
+
+Two distinct quantities matter. The number of atoms that require randomization can be small even when the best deterministic rule loses almost half the population's weight in accuracy. The obstruction is arithmetic. A requirement of exactly equal rates can prohibit most deterministic selection counts. We give examples for every group count and show why rounding the few fractional decisions can change feasibility.
+
+\newpage
+\section{Model and main results}
+Let $X$ be a finite set of atoms with positive weights $w_i$, total weight $W$, and conditional positive label probabilities $p_i\in[0,1]$. There are $k\ge1$ groups indexed by $g$, with membership indicators $A_{gi}\in\{0,1\}$ and masses $M_g=\sum_i A_{gi}w_i>0$. Write $q_i\in[0,1]$ for the probability of selecting atom $i$. The feasible set is
+\[
+ Q=\left\{q\in[0,1]^X \ \middle|\ 
+ \exists t\ \forall g,\quad \sum_i A_{gi}w_i q_i=t M_g\right\}.
+\]
+The constraints concern expected selection rates. Overlap does not duplicate a decision. Put $D=Q\cap\{0,1\}^X$ and define the unnormalized error and the deterministic premium by
+\begin{align*}
+ L(q)&=\sum_i w_i\{p_i(1-q_i)+(1-p_i)q_i\},\\
+ \Gamma&=\big(\min_{d\in D}L(d)-\min_{q\in Q}L(q)\big)/W.
+\end{align*}
+Both constant binary decisions are feasible. The set $D$ is finite and $Q$ is compact, so both minima exist.
+
+\begin{theorem}\label{thm:local}
+Some optimum on $Q$ has at most $k-1$ fractional entries. For any $q\in Q$, the following conditions are equivalent.
+\begin{enumerate}
+\item $q$ minimizes $L$ over $Q$.
+\item For every $S\subseteq X$ with $|S|\le k$, minimizing $L$ on $Q$ with all coordinates outside $S$ fixed at $q$ gives value $L(q)$.
+\end{enumerate}
+Consequently $\Gamma=0$ exactly when some $d\in D$ passes the second test.
+\end{theorem}
+
+The test allows real probabilities on $S$. Testing only binary changes would miss the advantage being measured. For a given candidate, each test is a linear program in at most $k$ decision variables after eliminating $t$.
+
+\begin{theorem}\label{thm:gap}
+Always $0\le\Gamma<1/2$. For each $k\ge2$ the supremum is $1/2$ both for partitions and for distinct groups sharing a common intersection. The same supremum holds if all weights are one, all labels are binary, and each group must exceed a prescribed finite size.
+\end{theorem}
+
+\newpage
+\section{A local test for optimality}
+Choose a reference group $j$. Eliminate $t$ by equating each other rate to the reference rate. Let $B$ be the matrix with rows
+\[
+ B_{gi}=w_i(A_{gi}M_j-A_{ji}M_g),\qquad g\ne j.
+\]
+Then $Q$ is the intersection of the unit box with $Bq=0$. Write $c_i=w_i(1-2p_i)$, so that $L(r)-L(q)=c^\top(r-q)$.
+
+\paragraph{Sparse randomization.}
+Among minimizers of $L$ choose $q$ maximizing $\sum_i q_i^2$. This choice is possible by compactness. If at least $k$ entries were strictly between zero and one, the corresponding columns of $B$ would be linearly dependent. Thus some nonzero $v$ supported on those entries satisfies $Bv=0$. For sufficiently small $s>0$, both $q+sv$ and $q-sv$ belong to $Q$. Their mean loss is $L(q)$, so optimality makes both minimizers. Their mean squared norm equals $\|q\|^2+s^2\|v\|^2$, contradicting maximality.
+
+\paragraph{Compressing an improvement.}
+Suppose $r\in Q$ improves upon a given $q\in Q$. Put $u=r-q$ and, for each atom, build the vector
+\[
+ v_i=u_i\begin{pmatrix}B_{\cdot i}\\c_i\end{pmatrix}\in\mathbb R^k.
+\]
+Their sum is $(0,L(r)-L(q))$, with negative last coordinate. Starting from coefficients $a_i=1$, preserve this sum while reducing the number of positive coefficients. Whenever more than $k$ remain, choose a nonzero dependence $\sum_i b_i v_i=0$ on their support, with a positive coefficient after reversing sign if necessary. Set
+\[
+ a_i\ \leftarrow\ a_i-\lambda b_i,\qquad
+ \lambda=\min_{b_i>0} a_i/b_i .
+\]
+The new coefficients are nonnegative and at least one more vanishes. After finitely many steps divide the coefficients by $1+\sum_i a_i$ to obtain $z_i\in[0,1]$. The new weighted sum is a positive multiple of the original one.
+
+The rule $q'_i=q_i+z_i u_i$ stays between $q_i$ and $r_i$. It is fair and strictly improves the loss because the first $k-1$ coordinates of the weighted sum vanish and the last is negative. It differs from $q$ on at most $k$ atoms. This proves the nontrivial implication in Theorem~\ref{thm:local}. The converse follows by inclusion of the tested sets in $Q$. \hfill$\square$
+
+\newpage
+\section{Sharp cost of deterministic decisions}
+\paragraph{Upper bound.}
+The losses of the constant decisions sum to $W$. One therefore costs at most $W/2$. If a randomized optimum has positive error, subtraction gives $\Gamma<1/2$. If its error is zero, positivity of each weight forces every coordinate to be binary. In this case $\Gamma=0$.
+
+\paragraph{Two constructions.}
+Fix $k\ge2$ and an integer $h\ge1$. A core contains $h$ positive and $h$ negative atoms. Each extra atom is negative. Every atom has unit weight. Label the groups $0,\ldots,k-1$.
+\begin{itemize}
+\item For a partition give each group its own core. Each group other than group zero also receives one extra atom.
+\item For intersecting groups use the same core in all $k$ groups. Group zero contains just the core. Group $j>0$ also contains its own extra atom.
+\end{itemize}
+In either case distinct groups have different membership sets. There are $r$ cores with $r=k$ or $r=1$, respectively. The total population size is $2hr+k-1$.
+
+A deterministic rule of common rate $t$ must select an integer number in each group. Both $2ht$ and $(2h+1)t$ are integers, so their difference $t$ is an integer. Since $0\le t\le1$, the rule must select the entire population or reject it entirely. The lower of the two constant losses is $hr$.
+
+A randomized rule can classify every core atom correctly and select each extra atom with probability $1/2$. The rate in group zero is $1/2$, and in any other group it is $(h+1/2)/(2h+1)=1/2$. Thus
+\[
+ \Gamma\ \ge\ \frac{hr-(k-1)/2}{2hr+k-1}
+       =\frac12-\frac{k-1}{2hr+k-1}.
+\]
+Taking $h$ arbitrarily large proves Theorem~\ref{thm:gap}. \hfill$\square$
+
+\paragraph{Conditional atom masses.}
+The largest mass of an individual conditional on any group is $1/(2h)$. Hence under exact equality, even a bound proportional to this mass with a coefficient depending only on $k$ cannot hold in general. The ledger entry on a bound of twice the largest atom mass attached to Fair OP-E4 \cite{op} does not identify the underlying result or its full hypotheses. Our construction specifies the equality and normalization under which the obstruction arises.
+
+\newpage
+\section{Sharpness and the effect of rounding}
+\paragraph{How many decisions must change?}
+Consider $k$ equally weighted documents, all relevant. Make each document a singleton group. Equal selection rates force all probabilities to coincide. Starting at the all-zero rule, an improvement must therefore change all $k$ decisions. For the same conclusion with overlap, keep the first singleton and add its document to every other group. The equality $(q_1+q_j)/2=q_1$ forces $q_j=q_1$ for each $j>1$. Thus the test size in Theorem~\ref{thm:local} cannot be reduced.
+
+\paragraph{How many decisions must be fractional?}
+In the shared-core construction of Section 4 the expected number of selected core atoms is $2ht$. Each extra probability is forced to equal $(2h+1)t-2ht=t$. The expected core error is at least the absolute difference between the expected number selected and the number of positives. Hence
+\[
+ L(q)\ \ge\ 2h|t-1/2|+(k-1)t.
+\]
+If $2h>k-1$, the expression on the right has its unique minimum at $1/2$. The rule in Section 4 attains that minimum. Every optimum therefore randomizes on all $k-1$ extras, so the sparsity guarantee is sharp as well.
+
+\paragraph{An example with three document tags.}
+Suppose all core documents have three tags and each of two irrelevant documents has just one of the last two tags, one apiece. The table gives exact optimal errors in counts and the difference in error rates. For $h=50$, randomization saves 49 expected errors in a collection of 102 documents.
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+$h$ & Documents & Deterministic & Randomized & Premium\\
+\midrule
+5 & 12 & 5 & 1 & $33.33\%$\\
+50 & 102 & 50 & 1 & $48.04\%$\\
+500 & 1002 & 500 & 1 & $49.80\%$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Allowing unequal rates.}
+Put $\delta=\max_{g,i:A_{gi}=1}w_i/M_g$. Take a sparse optimum and round each fractional entry to the endpoint giving smaller error, breaking ties arbitrarily. Linearity ensures the loss does not increase. Each group rate moves by at most $(k-1)\delta$, so any two rates differ by at most $2(k-1)\delta$. This bound controls a violation of parity. It gives no guarantee of feasibility under exact equality.
+
+\newpage
+\section{Formal verification and scope}
+The accompanying file \texttt{Full.lean} contains the statement and proof in Lean 4.36.0 with Mathlib. The entry point is \texttt{BR.solution}. The table identifies the main steps by their local names in the proof namespace.
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Declaration & Mathematical role\\
+\midrule
+\texttt{vertex} & Sparse optimal rule\\
+\texttt{direction}, \texttt{reduce}, \texttt{sparse} & Reduction of the support of an improvement\\
+\texttt{localOpt} & Equivalence of the local and global tests\\
+\texttt{gap} & Strict bound relative to any feasible rule\\
+\texttt{extremes}, \texttt{lower}, \texttt{half} & Deterministic constraints and a fair competitor\\
+\texttt{exampleFamily} & Both families at arbitrary size thresholds\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The upper bound in Lean compares each feasible rule to a deterministic one. Applying it to an optimum gives the strict upper bound in Theorem~\ref{thm:gap}. Conversely, for any target below one half the construction supplies a feasible randomized competitor that beats every feasible deterministic rule by more than the target in normalized loss. Optimizing over randomized rules can only increase the difference.
+
+The zero-premium interpretation follows by taking a minimum over the finite nonempty set of deterministic feasible rules. The sharpness arguments for the two support sizes, numerical illustration and rounding estimate in Section 5 are additional deductions on paper. The local optimality criterion tests a given candidate. Searching for a deterministic candidate may still require enumerating many binary assignments.
+
+\paragraph{Acknowledgments.}
+We thank the catalogue team at Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with the derivation, Lean implementation, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{3pt}
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0029.json}{Optimal randomization for multi-group and overlapping groups}. Fair OP-E4, CS-J-FAIR-0029.
+\bibitem{ad} S. Agarwal and A. Deshpande. \href{https://arxiv.org/abs/2406.03142}{On the Power of Randomization in Fair Classification and Representation}. FAccT, 2022.
+\bibitem{agarwal} A. Agarwal, A. Beygelzimer, M. Dudík, J. Langford and H. Wallach. \href{https://proceedings.mlr.press/v80/agarwal18a.html}{A Reductions Approach to Fair Classification}. PMLR 80, 60--69, 2018.
+\bibitem{kearns} M. Kearns, S. Neel, A. Roth and Z. S. Wu. \href{https://proceedings.mlr.press/v80/kearns18a.html}{Preventing Fairness Gerrymandering: Auditing and Learning for Subgroup Fairness}. PMLR 80, 2564--2572, 2018.
+\end{thebibliography}}
+\end{document}
