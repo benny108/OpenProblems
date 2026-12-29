@@ -227,7 +227,7 @@ Indeed, on success put $y=G-g(t)\in[0,\varepsilon]$. The inverse transform $(G-1
 Apply the two lower bounds in the proof of Theorem 3 separately. Since $\tau$ and $m^{-1/2}$ both exceed $C$, this forces $1/(\lambda\sqrt n)\le C$ and $\tau(\rho+1/\sqrt n)\le C\lambda^2$. Rearranging proves the claim, including when $m=0$.
 
 \paragraph{When routine data cannot suffice.}
-Take $\tau=1/4$, $\lambda=1/8$, $\rho=0.004$ and $\varepsilon=0.001$. Then $C=128/2001$ and $\tau\rho>C\lambda^2$. Regardless of $n$, at least $\lceil(2001/128)^2\rceil=245$ audited pairs are necessary. This lower bound does not establish that 245 pairs suffice.
+Take $\tau=1/4$, $\lambda=1/8$, $\rho=0.004$ and $\varepsilon=0.001$. Then $C=128/2001$ and $\tau\rho>C\lambda^2$. Regardless of $n$, at least $\lceil(2001/128)^2\rceil=245$ audited pairs are necessary. Page 8 sharpens this bound using the full audit law.
 
 \newpage
 \section{Matching lower bounds}
@@ -274,11 +274,48 @@ Repeat the second pair with $h=\min\{\tau,m^{-1/2},\tau\rho/\lambda^2\}/16$. The
 \]
 Indeed model 1 requires $H\ge t_1$ with probability at least $0.9$, and the audits alone change that probability by less than $1/4$. Thus independence cannot in general be inferred from agreement between the two measurements.
 
+\newpage
+\section*{An audit lower bound from identical routine laws}
+For the last example on page 6, the rate argument requires only 245 pairs. A direct comparison shows that \emph{more than 48 million} are necessary. The distinction matters when planning a study at high precision.
+
+\paragraph{Two indistinguishable routine samples.}
+Keep $\tau=1/4$, $\lambda=1/8$, $\rho=0.004$ and $\varepsilon=0.001$. Set
+\[
+ t_0=0.24971864,\quad t_1=1/4,\quad
+ a_i=b_i=\frac{1}{32t_i},\qquad z_i=1/64 .
+\]
+Both models satisfy the cell restrictions and $|z_i-a_i b_i|\le\rho$. They agree on all three observed moments $(1/32,1/32,1/64)$, hence on the full routine law by sign symmetry. Yet $g(t_1)-g(t_0)>0.001$, so no single reported value meets both accuracy requirements.
+
+\paragraph{A general test using affinity.}
+Let $P,Q$ denote the two full sample laws. Let $I_0,I_1$ indicate failure under the respective models for a fixed statistic on the same sample outcome. Since at least one indicator equals one, the arithmetic and geometric mean inequality gives, pointwise,
+\[
+ 6\sqrt{PQ}\le P+Q+8(PI_0+QI_1).
+\]
+Indeed use $6\sqrt{PQ}\le9P+Q$ when $I_0=1$, and interchange the laws otherwise. Summing and using both failure probabilities at most $0.1$ bounds the affinity by $3/5$. Independence and equality of the routine laws therefore imply
+\[
+ A^m\le3/5,\qquad
+ A=\frac{\sqrt{(1+t_0)(1+t_1)}+\sqrt{(1-t_0)(1-t_1)}}{2}.
+\]
+This argument applies to any two models with the same routine law and disjoint success intervals.
+
+\paragraph{A rational certificate.}
+Squaring gives lower bounds $0.624929656041$ and $0.375070333403$ for the two terms of $A$ after division by two. Denote their sum by $A_*=0.999999989444$. For $m\le48{,}000{,}000$, Bernoulli's inequality applied in 64 blocks gives
+\[
+ A^m\ge(A_*^{750000})^{64}
+ \ge(1-750000(1-A_*))^{64}
+ =0.992083^{64}>3/5 .
+\]
+This contradicts the test. The certificate uses only rational comparisons. No restriction on the routine sample size enters the argument.
+
+\paragraph{What remains unknown.}
+For these same parameters at $90\%$ confidence, the audit condition on page 6 gives $442{,}847{,}458$ pairs as a sufficient count when $n\ge1$. The smallest sufficient count lies between $48{,}000{,}001$ and $442{,}847{,}458$. Neither endpoint is claimed to be optimal.
+
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the example requiring at least 245 audited pairs. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the stronger audit lower bound on page 8. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
