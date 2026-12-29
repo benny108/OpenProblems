@@ -1,0 +1,189 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp Fairness Transfer Bounds for Structured and Sequential Decisions},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Sharp fairness transfer bounds}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp Fairness Transfer Bounds for\\[3pt] Structured and Sequential Decisions}
+\begin{abstract}
+How far can a group disparity move if the decision rule stays fixed but the input laws change? For two finite populations with total variation budgets $d$ and $e$, the sharp change is $\min\{1,d+e\}$ for four audits of structured outputs. We give matching examples for regression, ranking, clustering and reconstruction after dimensionality reduction. For finite-state sequential decisions with the same budgets applied to each transition row, the sharp change in terminal disparity after $n$ steps is $\min\{1,2-(1-d)^n-(1-e)^n\}$. Three states suffice for equality from zero source disparity for every pair of budgets and every horizon. A Lean 4 development verifies both bounds and their attainment.
+\end{abstract}
+\noindent\textbf{Keywords}\quad fairness transfer, distribution shift, exposure, Markov kernels
+
+\section{Introduction}
+A retrieval system serves queries in two languages. At deployment, the mix of queries changes in each language. A fixed ranker can then expose relevant documents at different rates even if the two languages originally had identical exposure. A conversational system faces a second effect. A small change in the distribution of the next turn can alter all later turns. The distinction between a budget on an entire query and a budget on each transition matters for an audit.
+
+Fair OP-C8 \cite{op} asks for transfer bounds with matching lower bounds. We take statistical disparity to be a difference in group means, possibly maximized over a family of tests. Chen et al.\ \cite{chen} study transfer of group fairness under bounded shifts, including regression. The static upper bound here is a direct consequence of total variation. The examples identify when its full value can occur within each of four concrete tasks.
+
+Bian and Abate \cite{bian} obtain a sharp single-process trace bound in an approximate bisimulation setting. We use the same horizon factor under a direct row constraint. Attaining the sum of two such bounds requires balancing the initial group means. Our construction does this even when the two budgets differ and their accumulated effects exceed one.
+
+\newpage
+\section{Four audits of structured outputs}
+Let $p,r$ be the source laws of the two groups on a finite record space $X$, with target laws $q,s$. Write $pf=\sum_{i\in X}p_i f(i)$ and
+\[
+ T(p,q)=1-\sum_i\min(p_i,q_i)=\tfrac12\sum_i |p_i-q_i|.
+\]
+Assume $T(p,q)\le d$ and $T(r,s)\le e$ for $d,e\in[0,1]$. For a fixed nonempty family $\mathcal F$ of tests $X\to[0,1]$ define
+\[
+ \Delta_{\mathcal F}(p,r)=\sup_{f\in\mathcal F}|pf-rf|.
+\]
+We consider four choices of $\mathcal F$. The tests are common to both groups and remain fixed between source and target.
+
+\paragraph{Regression.}
+Given a real prediction $u(x)$, use all indicators $\mathbf 1\{u(x)>t\}$ for $t\in\mathbb R$. This compares the two prediction distributions by Kolmogorov distance, a quantitative form of statistical parity \cite{reg}.
+
+\paragraph{Ranking.}
+A record specifies a permutation $\pi_x$ mapping items to positions and a focal item $i_x$. The only test is its exposure $v(\pi_x(i_x))$ under position weights in $[0,1]$, following the exposure perspective of Singh and Joachims \cite{rank}. The groups may have different query distributions. We impose no coupling between their lists.
+
+\paragraph{Clustering.}
+For a fixed assignment $c$ to a finite cluster set, test membership in every union of clusters. The resulting disparity equals total variation between assignment laws. It measures representation through conditional assignment probabilities, distinct from the balance ratio studied in fair clustering \cite{clust}.
+
+\paragraph{Dimensionality reduction.}
+For vectors $z_x\in\mathbb R^m$, fix an encoder $C$ into $\mathbb R^\ell$ with $\ell<m$ and a decoder $D$. Use the single test $\|z_x-D(C(z_x))\|_2^2$, assumed at most one for each record. The audit compares average reconstruction errors, motivated by group differences in representation fidelity \cite{pca}.
+
+\begin{theorem}\label{static}
+For each audit, $|\Delta_{\mathcal F}(q,s)-\Delta_{\mathcal F}(p,r)|\le\min\{1,d+e\}$. For every pair $d,e$, each task admits equality on two records with $p=r$.
+\end{theorem}
+
+\newpage
+\section{Exact static transfer}
+\begin{proof}[Proof of Theorem~\ref{static}]
+For any test $f$ subtract the common mass $\min(p_i,q_i)$ from both laws at every point. Each remaining measure has mass $T(p,q)$, and its integral of $f$ lies between zero and this mass. Thus $|pf-qf|\le d$. The corresponding estimate for the second group gives
+\[
+ |qf-sf| \le |pf-rf| + d+e .
+\]
+Take the supremum and repeat with the environments reversed. Every disparity belongs to $[0,1]$, giving the cap of one.
+
+For equality let $B(u)$ be the Bernoulli law with mass $u$ on record 1. Set $b=\min(e,1-d)$ and choose
+\[
+ p=r=B(b),\qquad q=B(b+d),\qquad s=B(0).
+\]
+The two shifts are $d$ and $b\le e$. A test that takes value zero on record 0 and one on record 1 gives target disparity at least $b+d=\min(1,d+e)$. The following choices realize this test in each class.
+\begin{itemize}
+\item Predict the record bit and threshold at zero.
+\item Use two items and measure first-position exposure of the first item. Swap their positions on record 0 and use the identity on record 1.
+\item Assign the records to distinct clusters and test the second cluster.
+\item Map record $x$ to $(0,x)$, retain only the first coordinate, and reconstruct the second as zero. The squared residual is $x^2=x$.
+\end{itemize}
+Each source gap vanishes because the two source laws coincide.
+\end{proof}
+
+\paragraph{Fixed systems.}
+The sharpness statement ranges over systems. A particular system can have a smaller bound. If $L=\sup_{f\in\mathcal F}(\max f-\min f)$, shift each nonconstant test by its minimum and divide by its range. The same calculation bounds the change by $L\min(1,d+e)$, since each disparity is at most $L$. For example, if the largest and smallest exposure weights are $1$ and $0.4$, radii $0.1$ and $0.2$ permit a change of at most $0.18$. This refinement is an analytic consequence of the proof.
+
+\newpage
+\section{Sequential decisions}
+A fixed policy induces transition kernels $P,R$ in the source and $Q,S$ in the target on a finite state space. Within each group the start state and terminal score stay fixed. Let $f,g$ take values in $[0,1]$, and define
+\[
+ V_P^0f=f,\qquad V_P^{n+1}f(x)=\sum_y P(x,y)V_P^nf(y).
+\]
+The source disparity is $\Delta_n(P,R)=|V_P^nf(x)-V_R^ng(y)|$, and the target disparity is defined with $Q,S$. For every state $i$ assume
+\[
+ T(P(i,\cdot),Q(i,\cdot))\le d,\qquad
+ T(R(i,\cdot),S(i,\cdot))\le e .
+\]
+These are bounds on conditional transitions, including those from rarely visited states. A bounded conversation history can be stored in the state for a finite vocabulary and horizon.
+
+\begin{theorem}\label{seq}
+Write $a_n(d)=1-(1-d)^n$. For every horizon $n\ge0$,
+\[
+ |\Delta_n(Q,S)-\Delta_n(P,R)|\le \min\{1,a_n(d)+a_n(e)\}.
+\]
+For every $n,d,e$ a three-state example attains equality with $\Delta_n(P,R)=0$.
+\end{theorem}
+
+\paragraph{Proof of the bound.}
+All value functions stay in $[0,1]$ by averaging. At step zero the values for the first group agree between environments. Suppose the difference at each state is at most $1-u$ in absolute value, where $u=(1-d)^n$. For a given row write $p,q$ for the two distributions, $m_i=\min(p_i,q_i)$, and $F,G$ for the two continuation values. Then
+\begin{align*}
+ pF-qG
+ &=\sum_i m_i(F_i-G_i)+\sum_i(p_i-m_i)F_i-\sum_i(q_i-m_i)G_i\\
+ &\le (1-u)\sum_i m_i + 1-\sum_i m_i\\
+ &\le 1-u(1-d).
+\end{align*}
+Interchanging the rows and values gives the opposite inequality. Induction yields $a_n(d)$ for the first group and $a_n(e)$ for the second. Apply the reverse triangle inequality to the group disparities and use their range. \hfill$\square$
+
+\newpage
+\section{Attainment from equal source means}
+\begin{proof}[Proof of attainment in Theorem~\ref{seq}]
+Start both groups at state $o$. The remaining two states, $0$ and $1$, are absorbing. In the first group a transition from $o$ stays there with probability $1-d$ and otherwise jumps to state $0$ in the source or state $1$ in the target. In the second group replace $d$ by $e$ and reverse the jump destinations. Thus the two row distances at $o$ are exactly $d$ and $e$, and the absorbing rows coincide.
+
+Write $a=a_n(d)$ and $b=a_n(e)$. These are the probabilities of leaving the start state by time $n$. Put $z=\min(1-a,b)$ and choose $u,v\in[0,1]$ such that
+\[
+ (1-a)u=z,\qquad bv=z.
+\]
+Each equation is solvable by division when its coefficient is positive. A zero coefficient forces $z=0$, so its associated score may be set to zero.
+
+\begin{center}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & Score at $o$ & Score at $0$ & Score at $1$ & Source mean & Target mean\\
+\midrule
+First group & $u$ & $0$ & $1$ & $(1-a)u$ & $(1-a)u+a$\\
+Second group & $0$ & $0$ & $v$ & $bv$ & $0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The source means are both $z$. The target disparity is
+\[
+ z+a=\min(1-a,b)+a=\min(1,a+b),
+\]
+as required. This also covers horizon zero and unit shift budgets.
+\end{proof}
+
+\paragraph{A numerical illustration.}
+With $d=0.1$, $e=0.2$ and $n=2$, the accumulated radii are $0.19$ and $0.36$. Choose $u=4/9$ and $v=1$. Both source means equal $0.36$. The target means become $0.55$ and zero. By contrast, a budget of $0.1$ and $0.2$ on the entire record laws would limit the change to $0.30$.
+
+\paragraph{Scope of the construction.}
+The scores may depend on the group and the chosen horizon. They remain fixed across environments. The theorem permits arbitrary finite-state kernels and terminal scores. It does not impose a shared reward on the three states or a stationary initial distribution.
+
+\newpage
+\section{Formal verification}
+The file \texttt{Full.lean} contains the proposed statement and its proof with Lean 4.36.0 and Mathlib. The declaration \texttt{BR.solution} combines the following four results.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Declaration & Result\\
+\midrule
+\texttt{static} & Change in the supremum of structured test gaps\\
+\texttt{allAttain} & Matching instances for all four audits\\
+\texttt{shift} & Finite-horizon bound for two groups\\
+\texttt{sharp} & Three-state example for arbitrary budgets and horizon\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The formal proof establishes the sequential inequality first. Its one-step case applied to kernels with identical rows gives the comparison for an individual static test. The proof then bounds the supremum in each direction. In Lean the set of test gaps includes zero, which leaves the supremum unchanged for the nonempty families considered here.
+
+The static lower bound uses Boolean records. The sequential example uses \texttt{Option Bool} to distinguish the starting state from the two absorbing states. These witnesses prove worst-case sharpness. Inferring shift budgets from finite samples and estimating the disparity of a specific deployed system require additional statistical assumptions.
+
+\paragraph{Acknowledgments.}
+We thank the catalogue team at Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with the derivations, Lean implementation, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{3pt}
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0027.json}{Fairness under distribution shift for structured and sequential tasks}. Fair OP-C8, CS-J-FAIR-0027.
+\bibitem{chen} Y. Chen, R. Raab, J. Wang and Y. Liu. \href{https://arxiv.org/abs/2206.00129}{Fairness Transferability Subject to Bounded Distribution Shift}. NeurIPS, 2022.
+\bibitem{bian} G. Bian and A. Abate. \href{https://arxiv.org/abs/1701.04547}{On the Relationship between Bisimulation and Trace Equivalence in an Approximate Probabilistic Context}. Extended version, arXiv:1701.04547, 2017.
+\bibitem{reg} A. Agarwal, M. Dudík and Z. S. Wu. \href{https://proceedings.mlr.press/v97/agarwal19d.html}{Fair Regression: Quantitative Definitions and Reduction-Based Algorithms}. PMLR 97, 120--129, 2019.
+\bibitem{rank} A. Singh and T. Joachims. \href{https://arxiv.org/abs/1802.07281}{Fairness of Exposure in Rankings}. KDD, 2018.
+\bibitem{clust} F. Chierichetti, R. Kumar, S. Lattanzi and S. Vassilvitskii. \href{https://arxiv.org/abs/1802.05733}{Fair Clustering Through Fairlets}. NeurIPS, 2017.
+\bibitem{pca} S. Samadi, U. Tantipongpipat, J. Morgenstern, M. Singh and S. Vempala. \href{https://arxiv.org/abs/1811.00103}{The Price of Fair PCA: One Extra Dimension}. NeurIPS, 2018.
+\end{thebibliography}}
+\end{document}
