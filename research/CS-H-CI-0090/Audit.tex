@@ -1,0 +1,125 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Minimax Width for Two-Phase Causal Audits},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Two-phase causal audits}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Minimax Width for Two-Phase Causal Audits}
+\begin{abstract}
+We choose which records to validate in a finite cohort to minimize the worst-case expected width of a sharp treatment-effect interval. Validation reveals a hidden stratum with a known range for the missing potential outcome. If strata can vary freely across records, the optimal design ranks records by guaranteed weighted width reduction per unit cost. We derive the exact minimax value under an expected budget, give a two-mask implementation and bound the cost of ranking with estimated gains.
+\end{abstract}
+
+\section{Which uncertainties survive an audit?}
+For each record $i$, phase one observes binary treatment $A_i$ and factual outcome $Y_i$. Write $q_i$ for the potential outcome under the opposite treatment. With fixed nonnegative weights summing to one, the finite-cohort effect is
+\[
+ \tau(q)=\sum_i w_i(2A_i-1)(Y_i-q_i).
+\]
+For example, treatment might indicate which of two prompts a system selected for a task. A second review can reveal the task category that influenced selection. Any restrictions on the score under the unused prompt must come from the model or external information.
+
+Let $z_i$ be the hidden stratum in a nonempty finite set. Conditional on stratum $v$, the admissible range of $q_i$ is $[l_i(v),h_i(v)]$. All combinations of strata and admissible outcomes are allowed across records. Define
+\[
+ L_i=\min_v l_i(v),\quad H_i=\max_v h_i(v),\quad
+ b_i=H_i-L_i,\quad r_i(v)=h_i(v)-l_i(v).
+\]
+A phase-two mask $s$ reveals $z_i$ exactly when $s_i=1$. It need not reveal $q_i$.
+
+\begin{theorem}
+The distance between the attainable lower and upper bounds on $\tau$ after validation is
+\[
+ W(s,z)=\sum_i w_i[(1-s_i)b_i+s_i r_i(z_i)].
+\]
+\end{theorem}
+\begin{proof}
+A validated record uses its stratum endpoints. An unvalidated record can attain $L_i$ and $H_i$, possibly under different strata. To maximize the effect choose the lower endpoint for treated records and the upper endpoint for controls. Reverse the choices to minimize it. Both vectors are feasible by the product assumption. Subtraction gives the formula.
+\end{proof}
+
+\newpage
+\section{An exact minimax allocation}
+Condition on phase one. A lottery over masks has inclusion probabilities $a_i$ and costs $c_i>0$. Impose $0\le a_i\le1$ and $\sum_i c_i a_i\le B$, where $0\le B\le\sum_i c_i$. The latent vector is fixed before the draw. Linearity gives
+\[
+ \overline W(a,z)=\E_s W(s,z)
+ =\sum_i w_i[(1-a_i)b_i+a_i r_i(z_i)].
+\]
+Only the marginals matter. Choose $z_i^*$ to maximize $r_i(v)$ separately for each record. This single vector maximizes expected width for every design. With
+\[
+ W_0=\sum_i w_i b_i,\qquad d_i=w_i[b_i-r_i(z_i^*)],
+\]
+the worst-case expected width equals $W_0-\sum_i d_i a_i$. Each $d_i$ can be computed from the specified ranges before observing the actual stratum.
+
+\begin{theorem}
+Put $\rho_i=d_i/c_i$. Choose $t\ge0$ such that
+\[
+ C_{\rm above}=\sum_{\rho_i>t}c_i\le B\le C_{\rm above}+C_{\rm tie},\qquad
+ C_{\rm tie}=\sum_{\rho_i=t}c_i.
+\]
+Include records above $t$ with probability one and below $t$ with probability zero. At equality use $u=(B-C_{\rm above})/C_{\rm tie}$ if $C_{\rm tie}>0$, and zero otherwise. The minimax width is
+\[
+ V=W_0-tB-\sum_i(d_i-tc_i)_+ .
+\]
+\end{theorem}
+\begin{proof}
+Sort the distinct ratios in decreasing order and accumulate group costs until reaching the budget. Equivalently choose the smallest candidate among zero and the ratios with $C_{\rm above}\le B$. If positive, the preceding smaller candidate violates that inequality, so adding the tied group suffices. At zero the total cost condition suffices.
+
+For any feasible $a$,
+\[
+ \sum_i d_i a_i=t\sum_i c_i a_i+\sum_i(d_i-tc_i)a_i
+ \le tB+\sum_i(d_i-tc_i)_+ .
+\]
+The proposed design spends exactly $B$ in expectation and attains equality term by term. The common maximizing vector $z^*$ supplies the matching lower bound for every competing design.
+\end{proof}
+
+\newpage
+\section{Implementation and pilot error}
+One Bernoulli draw with success probability $u$ suffices. Always validate the records above the cutoff. On success validate the entire tied group as well. This lottery realizes the optimal marginals. Its cost can exceed $B$ in one draw, so the guarantee requires an expected budget.
+
+\paragraph{Example.}
+Consider three records with baseline ranges $[0,1]$. For each record the two possible stratum ranges are $[0,r_i]$ and $[1-r_i,1]$. They have the same residual width, though the endpoints differ.
+\[
+\begin{array}{cccccc}
+\toprule
+ i & w_i & r_i & c_i & d_i & d_i/c_i\\
+\midrule
+ 1 & 0.50 & 0.20 & 2 & 0.40 & 0.20\\
+ 2 & 0.30 & 0.50 & 1 & 0.15 & 0.15\\
+ 3 & 0.20 & 0.50 & 1 & 0.10 & 0.10\\
+\bottomrule
+\end{array}
+\]
+For $B=2.5$, take $t=0.15$ and $u=0.5$. The two masks cost 2 and 3 and yield widths $0.60$ and $0.45$. Their average is $0.525$, matching the dual formula. Disconnected stratum ranges can leave holes between attainable effects. The objective measures the span between extrema.
+
+\begin{theorem}
+If $\widehat a$ maximizes estimated gains $f^\top a$ over the feasible set, then
+\[
+ \max_z\overline W(\widehat a,z)-V\le\sum_i|d_i-f_i|.
+\]
+\end{theorem}
+\begin{proof}
+For an optimal design $a^*$ the excess equals $d^\top(a^*-\widehat a)$. The contribution $f^\top(a^*-\widehat a)$ is nonpositive. Each remaining term is bounded by $|d_i-f_i|$ since inclusion probabilities differ by at most one.
+\end{proof}
+
+\paragraph{Scope.}
+The target follows the treatment-response bounds tradition [1]. Efficiency-based two-phase estimation [2] addresses a different loss. Coupled stratum constraints could invalidate the common worst-case vector. The analysis assumes the specified ranges are valid and gives no sampling confidence interval.
+
+\small
+\paragraph{References}
+[1] A. Beresteanu and C. F. Manski. \href{https://faculty.wcas.northwestern.edu/cfm754/bounds_stata.pdf}{Bounds for STATA}.\\
+{}[2] K. Harada and M. Taguri. \href{https://arxiv.org/abs/2511.06808}{Efficient estimation of weighted treatment effects under two-phase sampling}.\\
+{}[3] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0090.json}{Boundless Research, CS-H-CI-0090} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
