@@ -1,0 +1,187 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Calibrating Sensitivity with Dependent Proxies and Audits},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Dependent proxies and audits}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Calibrating Sensitivity with\\[3pt]Dependent Proxies and Audits}
+\begin{abstract}
+How many audited records can two imperfect measurements of a hidden confounder replace? We study a symmetric binary model in which the measurements may have correlated errors. We derive the exact set of compatible treatment odds ratios and a finite-sample upper confidence bound. Two alternatives give matching lower bounds for fixed confidence. Near random assignment, sampling noise in the treatment--proxy correlations determines precision. Further from random assignment, uncertainty in the proxy reliabilities can dominate. We also show that a bound valid under dependent errors must sometimes remain wide even when the errors are independent. An independent audit sample limits this loss.
+\end{abstract}
+
+\section{The calibration problem}
+A sensitivity analysis asks how large a departure from a nominal treatment propensity one should allow. In the odds-ratio formulation of Kallus and Zhou [1], a larger sensitivity parameter permits more variation in the treatment mechanism. Selecting it too low can exclude the true mechanism. Selecting it too high can leave a decision maker with an uninformative bound.
+
+Consider a validation design with two data sources from the same population. Routine records contain treatment and two fallible measurements of a binary confounder. Independently sampled audit records contain treatment and the verified confounder. The audits need not contain the two measurements. This distinction matters because the audits calibrate the treatment mechanism directly.
+
+Our estimand is the smallest multiplier covering the treatment odds conditional on the hidden variable in a single stratum. We do not estimate a treatment effect. The reliability floor and the tolerance for dependence are design assumptions. The data alone generally cannot determine both.
+
+\paragraph{Related work.}
+McClean, Branson and Kennedy [2] calibrate sensitivity models using measured confounding. Miao, Geng and Tchetgen Tchetgen [3] study causal identification with proxies. The independent-error inversion in our model is the triangular identity used for worker reliability by Bonald and Combes [4]. We study how a bounded violation of that independence interacts with direct audits and proximity to random assignment.
+
+\newpage
+\section{A binary model and its identified set}
+Let $U$ be a uniform sign. Independently of $U$, draw a sign $D$ with mean $t\in[0,\tau]$, $0<\tau\le 1/2$. Draw a sign pair $(E,F)$ independently of $(U,D)$ with means $a,b\in[\lambda,1/2]$, where $0<\lambda\le1/8$. Write
+\[
+ z=\E[EF]=ab+c,\qquad |c|\le\rho,\qquad \rho\ge0 .
+\]
+The data are $n\ge1$ independent triples $(T,A,B)=(UD,UE,UF)$ and $m\ge0$ independent pairs $(T,U)$ from a separate sample. The marginal treatment odds are one. Given $U$, the two possible odds are reciprocals. Their maximum is
+\[
+ g(t)=\frac{1+t}{1-t}.
+\]
+The derivative lies in $[2,8]$, so bounds on the scale of $t$ translate to odds with absolute constants.
+
+\begin{theorem}[Exact identification from routine records]
+Suppose the observed triple law is invariant under simultaneous sign reversal. Put $x=\E[TA]$, $y=\E[TB]$ and $z=\E[AB]$. A value $s\in(0,\tau]$ is compatible if and only if
+\begin{align*}
+ &x/s,\ y/s\in[\lambda,1/2],\qquad |z-xy/s^2|\le\rho,\\
+ &(x+y)/s\le 1+z,\qquad |x-y|/s\le 1-z .
+\end{align*}
+Zero is compatible exactly when $x=y=0$ and some allowed pair of means satisfies the dependence and cell constraints at $z$.
+\end{theorem}
+\begin{proof}
+The sign pair has masses $(1+ea+fb+efz)/4$ at $(e,f)$. Nonnegativity gives the last two inequalities after substituting $a=x/s,b=y/s$. Conversely these masses construct the required pair. Averaging over $U$ gives the triple probabilities
+\[
+ p(i,j,k)=\{1+ijx+iky+jkz\}/8.
+\]
+Sign reversal eliminates all odd moments, so this matches the entire observed law. At zero the two cross moments vanish and impose no further restriction.
+\end{proof}
+
+For $\rho=0$ and $t>0$, the formula reduces to $t=\sqrt{xy/z}$. For positive tolerance the feasible values can form an interval even with infinitely many routine records. The cell constraints prevent spurious solutions when one of the four sign pairs is rare.
+
+\newpage
+\section{An upper confidence bound}
+Use the three routine sample averages $\hat x,\hat y,\hat z$ and, when available, the audit average $\hat w$ of $TU$. For $0<\alpha<1$ set
+\[
+ r_k=\sqrt{2\log(8/\alpha)/k}\quad(k>0),\qquad r_0=+\infty.
+\]
+Form the set of $(s,A',B',z')$ satisfying all model restrictions with $s$ in place of $t$ and means $A',B'$. Impose
+\begin{align*}
+ |sA'-\hat x|,\ |sB'-\hat y|,\ |z'-\hat z|&\le r_n,\\
+ |s-\hat w|&\le r_m\quad(m>0).
+\end{align*}
+Return $g(H)$ where $H$ is the largest feasible $s$, taking $H=\tau$ if the set is empty. The constraints are closed on a compact box. A numerical implementation can use certified outer bounds on the maximum to preserve coverage.
+
+\begin{theorem}[Finite-sample calibration]
+With probability at least $1-\alpha$,
+\[
+ 0\le H-t\le\min\left\{\tau,2r_m,\frac{2r_n}{\lambda}
+                +\frac{2t(r_n+\rho)}{\lambda^2}\right\}.
+\]
+\end{theorem}
+\begin{proof}
+Hoeffding's inequality and a union bound put all available means within their radii simultaneously. The truth is then feasible. For a maximizing candidate write $s=H$. The audit constraint gives $s-t\le 2r_m$. The routine constraints imply
+\[
+ sA'\le ta+2r_n,\quad sB'\le tb+2r_n,\quad
+ ab\le A'B'+2(r_n+\rho).
+\]
+Set $q=2(r_n+\rho)/\lambda^2$. At least one of $a/A',b/B'$ is at most $1+q$, since their product is at most $1+q$. Dividing the corresponding first or second inequality by its candidate mean proves the bound.
+\end{proof}
+
+\paragraph{A closed-form alternative.}
+The same guarantee holds without optimization. Write $v_+=\max(0,v)$ and set
+\[
+ X=(\hat x+r_n)_+,\quad Y=(\hat y+r_n)_+,\quad
+ L=\max\{\lambda^2,\hat z-r_n-\rho\}.
+\]
+Use $W_a=(\hat w+r_m)_+$ if audits exist and $+\infty$ otherwise. Return $g(S)$ for
+\[
+ S=\min\{\tau,W_a,X/\lambda,Y/\lambda,\sqrt{XY/L}\}.
+\]
+On the simultaneous event, $X\ge ta$, $Y\ge tb$ and $L\le ab$. Thus $S\ge t$. If $S>0$, take $A'=X/S$ and $B'=Y/S$. Both exceed or equal $\lambda$, and $A'B'\ge L\ge ab-2(r_n+\rho)$. The three inequalities in the proof apply directly. If $S=0$, coverage forces $t=0$ on the event.
+
+\paragraph{One calibrated proxy.}
+If only $A$ is available but $a=d>0$ is known, project $\hat x/d+\varepsilon$ onto $[0,\tau]$. Its value lies in $[t,t+2\varepsilon]$ with probability at least $1-\alpha$ whenever $n\alpha(d\varepsilon)^2\ge1$, by Chebyshev's inequality. Without calibration the joint law depends only on $dt$.
+
+\newpage
+\section{Matching lower bounds}
+Fix confidence $90\%$. Let $W$ be the infimum over widths $w$ achievable by some statistic $H$ with $\Pr(t\le H\le t+w)\ge0.9$ for every model. Write $m^{-1/2}=+\infty$ at zero and define
+\[
+ R=\min\left\{\tau,m^{-1/2},
+ \frac{1}{\lambda\sqrt n}+
+ \frac{\tau}{\lambda^2}\left(\rho+\frac{1}{\sqrt n}\right)\right\}.
+\]
+\begin{theorem}[Uniform calibration width]
+For all parameters in Section 2, $R/256\le W\le 6R$.
+\end{theorem}
+\begin{proof}
+The upper claim follows from Theorem 2. For the converse consider two models with separation $h$ in $t$. Write $P_i,Q_i$ for their respective routine and audit laws. If
+\[
+ n\chi^2(P_1\Vert P_0)+m\chi^2(Q_1\Vert Q_0)\le1/16,
+\]
+the product chi-square divergence is at most $\exp(1/16)-1$ by multiplication of likelihood-ratio second moments. Total variation is then below $1/4$ by Cauchy--Schwarz. A width less than $h$ would distinguish them by thresholding $H$ at the larger parameter with error sum at most $0.2$, which is impossible. In both constructions the audit divergence is $h^2/(1-t_0^2)\le2h^2$, by summing the two probabilities of $TU$.
+
+\emph{First pair.} Take $t_0=0$, $t_1=h$ and independent errors of means $a=b=\lambda$ in both models. Set
+\[
+ h=\min\{\tau,m^{-1/2},1/(\lambda\sqrt n)\}/128.
+\]
+The baseline triple masses are at least $1/16$. The difference in masses is $(ij+ik)\lambda h/8$, so the routine divergence is at most $4\lambda^2h^2$. This gives the required divergence bound.
+
+\emph{Second pair.} Set $t_0=\tau/2$, $t_1=t_0+h$ and
+\[
+ h=\min\{\tau,m^{-1/2},\tau(\rho+n^{-1/2})/\lambda^2\}/128 .
+\]
+Take $a_0=b_0=2\lambda$ and $a_1=b_1=2\lambda t_0/t_1$. Both cross moments stay fixed. Let $\Delta=4\lambda^2-a_1b_1$, choose $c_0=0$ and $c_1=\min\{\rho,\Delta\}$.
+
+Both means stay in $[\lambda,1/4]$, and $0\le z_i\le4\lambda^2$. Hence all error-pair masses are nonnegative. Since $1-(1+u)^{-2}\le2u$ for $u\ge0$,
+\[
+ 0\le\Delta\le16\lambda^2h/\tau\le(\rho+n^{-1/2})/8.
+\]
+Only $z$ changes, by at most $1/(8\sqrt n)$. Baseline triple masses exceed $1/16$ by the formula in Theorem 1. The routine divergence is at most $2(z_1-z_0)^2$, so the joint divergence criterion again holds. The larger separation of the two pairs is at least $R/256$.
+\end{proof}
+
+\section{When verification matters}
+\paragraph{An unavoidable cost of allowing dependence.}
+Repeat the second pair with $h=\min\{\tau,m^{-1/2},\tau\rho/\lambda^2\}/128$. Now $\Delta\le\rho$, so the routine laws agree exactly. Even at the independent baseline, any upper bound with $90\%$ coverage over the larger class satisfies
+\[
+ \Pr_0(H-t_0\ge h)\ge 0.9-1/4=0.65 .
+\]
+Indeed model 1 requires $H\ge t_1$ with probability at least $0.9$, and the audits alone change that probability by less than $1/4$. Thus independence cannot in general be inferred from agreement between the two measurements.
+
+\paragraph{Design implications.}
+With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
+
+\paragraph{Verification and scope.}
+The accompanying Lean proof covers the single-proxy calibration and testing bounds, the odds mapping and the deterministic diameter inequality in Theorem 2. The remaining arguments are proved on paper. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+
+\section*{Appendix. Testing with one calibrated proxy}
+For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
+\[
+ \Pr_0\{G>g(2\varepsilon)\}\le\alpha,\qquad
+ \Pr_t\{G<g(t)\}\le\beta,
+\]
+where $0<2\varepsilon<t\le\tau$ and $\alpha+\beta<3/4$. Then $n(dt)^2>1/16$. To see this, reject zero when $G>g(2\varepsilon)$. The second error is bounded by $\beta$ by monotonicity. The one-record likelihood ratio under the null is $1+ijdt$, whose second moment is $1+(dt)^2$. If $n(dt)^2\le1/16$, the product second moment is at most $\exp(1/16)$, and total variation is below $1/4$. Any randomized test then has error sum at least $3/4$.
+
+The same calculation explains the role of a calibrated proxy. With $d=0$ the two laws coincide at every sample size. Even with strictly positive but unknown reliability, $(d,t)=(1/2,1/4)$ and $(1/4,1/2)$ yield identical observations and different odds multipliers when $\tau=1/2$.
+
+\section*{References}
+\small
+\noindent [1] N. Kallus and A. Zhou (2018).
+\href{https://arxiv.org/abs/1805.08593}{Confounding-robust policy improvement}. NeurIPS.\par
+\noindent [2] A. McClean, Z. Branson and E. H. Kennedy (2026).
+\href{https://doi.org/10.1093/biomet/asag001}{Calibrated sensitivity models}. Biometrika, 113(2), asag001.\par
+\noindent [3] W. Miao, Z. Geng and E. J. Tchetgen Tchetgen (2018).
+\href{https://arxiv.org/abs/1609.08816}{Identifying causal effects with proxy variables of an unmeasured confounder}. Biometrika, 105(4), 987--993.\par
+\noindent [4] T. Bonald and R. Combes (2017).
+\href{https://arxiv.org/abs/1606.00226}{A minimax optimal algorithm for crowdsourcing}. NeurIPS.\par
+
+\paragraph{Acknowledgments.}
+This work addresses \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0051.json}{CS-H-CI-0051 (F6)} from Boundless Research (boundlessresearchteam@gmail.com). OpenAI Codex assisted with the derivations, formalization and writing.
+\end{document}
