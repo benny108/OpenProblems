@@ -1,0 +1,102 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Full Support Does Not Identify the Mixing Map},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Full support and perfect interventions}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Full Support Does Not Identify the Mixing Map}
+\begin{abstract}
+We construct two linear structural causal models with independent noises of full real support and identical observed laws before and after one perfect intervention per node. The mixing maps differ even up to coordinatewise affine changes and permutations. Both graphs are empty. The example uses a smooth increasing map that commutes with a single nonzero translation. We characterize exactly which translations preserve this ambiguity for scalar increasing reparametrizations.
+\end{abstract}
+
+\section{What full support leaves undetermined}
+Buchholz et al. [1, Theorem 1] establish identifiability up to permutation and scaling in a Gaussian model. After Lemma 9 they ask whether full support alone could suffice beyond Gaussian noise. We address the joint identification criterion in CS-H-CI-0110. That criterion requires the mixing maps to agree after a permitted latent change of coordinates, as well as agreement of targets and structural weights.
+
+In a linear structural causal model $Z=AZ+\varepsilon$, an intervention on coordinate $i$ removes row $i$ of $A$ and replaces its noise by $a_i\varepsilon_i+b_i$ with $a_i>0$. We take $A=0$ and $a_i=1$ for all $i$. A nonzero shift changes a root law and is a perfect intervention under [1, Definition 1]. No edge has to be removed at a root.
+
+\begin{theorem}
+For every $d\ge1$, there are two such models with $d$ observed and $d$ latent coordinates, each with independent full-support noises and a differentiable mixing map with differentiable inverse. The two observational laws agree, and so do the observed laws for every corresponding intervention. Each intervention changes the latent and observed laws. No permutation and coordinatewise affine change relates the mixing maps.
+\end{theorem}
+
+\noindent The targets even agree in their given order. Hence hiding the target labels cannot restore identification. The construction leaves graph identification alone undecided. It changes the allowed noise law between models, a freedom absent if both noise families must be Gaussian.
+\newpage
+\section{Construction and proof}
+Set $t=2\pi$ and let $e_i$ denote the $i$th coordinate vector. Define
+\[
+ h(u)=u+\tfrac12\sin u,\qquad H(z)_j=h(z_j),\qquad S_i(z)=z+t e_i .
+\]
+The derivative of $h$ lies in $[1/2,3/2]$, and $h(u)-u$ is bounded. Thus $h$ is strictly increasing and onto, with differentiable inverse. Its displacement is periodic, so $H S_i=S_i H$ for every $i$.
+
+Take any full-support probability measure $\mu$ on $\mathbb R$, for instance a standard Gaussian. Write $\nu=h_\#\mu$ for its image law. A nonempty open set has nonempty open inverse image under $h$, so $\nu$ also has full support. For the Gaussian choice its density is strictly positive everywhere, given by $\varphi(h^{-1}(y))/h'(h^{-1}(y))$ with $\varphi$ the standard normal density.
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+ & Model 1 & Model 2\\
+\midrule
+Structural matrix & $0$ & $0$\\
+Joint noise law & $\mu^{\otimes d}$ & $\nu^{\otimes d}$\\
+Mixing map & $H$ & identity\\
+Intervention $i$ & $S_i$ & $S_i$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{proof}[Proof of Theorem 1]
+Couple the noises by taking $Z\sim\mu^{\otimes d}$ and $Z'=H(Z)$. Coordinatewise mapping preserves independence and gives $Z'\sim\nu^{\otimes d}$. The two observations equal $H(Z)$ before intervention. At target $i$, the observations agree pointwise under this coupling:
+\[
+ X^{(i)}=H(S_i Z)=S_i H(Z)=S_i Z'={X'}^{(i)} .
+\]
+For either marginal law $\rho$, the probability that the shifted coordinate is below $t$ is $\rho((-\infty,0))$, strictly smaller than $\rho((-\infty,t))$ by full support. Both latent laws change. Model 2 is observed directly, hence the common observed law changes too.
+
+If $H(z)_i=c_i z_{\sigma(i)}+b_i$, restricting to constant vectors gives $h(u)=c_i u+b_i$. The values at $0$ and $\pi$ force $b_i=0$ and $c_i=1$. The value at $\pi/2$ contradicts this. Since the second mixing is the identity, this rules out every required alignment.
+\end{proof}
+\newpage
+\section{Exactly which shifts preserve the ambiguity?}
+The coupling above gives a sufficient condition. Full support also makes it necessary in the increasing scalar case, even with atoms. Let $\tau_s(u)=u+s$.
+
+\begin{theorem}
+Let $\mu$ be a full-support probability law on the line and let $h$ be an increasing bijection. Then
+\[
+ (h\circ\tau_s)_\#\mu=(\tau_s)_\#(h_\#\mu)
+ \quad\Longleftrightarrow\quad
+ h(u+s)=h(u)+s\quad\text{for every }u.
+\]
+\end{theorem}
+\begin{proof}
+The reverse implication follows by composing image measures. Conversely, the function $F(v)=\mu((-\infty,v))$ is strictly increasing because every nonempty open interval has positive mass. Test equality of the laws on $(-\infty,h(u+s))$. The two sides give
+\[
+ F(u)=F\big(h^{-1}(h(u+s)-s)\big).
+\]
+Injectivity of $F$ gives the stated equation.
+\end{proof}
+
+\paragraph{Implication for intervention design.}
+Write $p(u)=h(u)-u$. An invisible shift is precisely a period of $p$. In the example all integer multiples of $2\pi$ remain invisible. A shift of $\pi$ distinguishes the models, as the values of $p$ at $\pi/2$ and $3\pi/2$ have opposite signs.
+
+More generally, two nonzero shifts with irrational ratio generate a dense additive subgroup of the line. If both shifts are invisible, all their integer combinations are periods. Continuity forces $p$ to be constant. Fixing $h(0)=0$ then forces the identity. This consequence concerns the scalar increasing construction with matched shift sizes. It gives no general identification theorem for coupled graphs or unknown intervention magnitudes. Sparse perturbations in paired representation learning are studied under separate assumptions in [2].
+
+\paragraph{Formal verification.}
+Lean verifies Theorems 1 and 2, using product probability measures and an explicit Gaussian witness. The density formula and the intervention-design consequences are analytic observations outside the proof file.
+\par\small
+\noindent[1] S. Buchholz et al. \href{https://arxiv.org/abs/2306.02235}{Learning Linear Causal Representations from Interventions under General Nonlinear Mixing}. NeurIPS, 2023.\\
+{[2]} K. Ahuja, J. Hartford and Y. Bengio. \href{https://arxiv.org/abs/2206.01101}{Weakly Supervised Representation Learning with Sparse Perturbations}. 2022.
+\par\noindent\footnotesize
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0110.json}{Boundless Research, CS-H-CI-0110} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
