@@ -1,0 +1,209 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Finite-Sample Hausdorff Risk for Partially Identified Sets},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Hausdorff risk for partially identified sets}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Finite-Sample Hausdorff Risk for\\[3pt] Partially Identified Sets}
+\begin{abstract}
+Estimating an identified interval requires learning its location and its width from the same observations. We characterize the minimax expected Hausdorff loss for a finite sample space. For bounded intervals it equals the supremum of the sum of two posterior absolute risks under a common prior. A prior on at most $2N+1$ states suffices to disprove any infeasible budget, where $N$ is the number of possible samples. Two experiments have identical separate minimax errors for centre and radius, yet their joint risks differ by a factor of two. For disconnected compact targets we give an alternative criterion using intersections of neighbourhoods. Lean 4 verifies the budget equivalences and the sharp examples.
+\end{abstract}
+
+\noindent\textbf{Keywords}\quad partial identification, Hausdorff distance, minimax estimation
+
+\section{Introduction}
+A researcher wants to estimate the effect of a treatment on a binary outcome inferred from text. Some documents cannot be classified reliably. If the researcher leaves those outcomes unresolved, the observed distribution may determine an interval of effects. An estimate can locate the midpoint correctly yet overstate or understate the width. How much risk does each error contribute?
+
+Work on text classifiers in causal inference \cite{text} and on partial identification with discrete measurement errors \cite{fink} motivates this example. Chernozhukov, Hong and Tamer \cite{cht} develop estimation and confidence regions for parameter sets. We address the finite-sample risk question in Causal B4 \cite{op}. We take the map from population laws to identified sets as given and evaluate the distance of a reported set from the entire population target.
+
+A pointwise identity for intervals separates the two errors. A second issue arises when passing to worst-case risk. The same population must generate both errors. We show how to preserve that restriction in a posterior calculation and what is lost when the two risks are maximized independently.
+
+\newpage
+\section{An exact criterion for compact targets}
+Let $U$ be a nonempty set of states. At a fixed sample size, $L_u(s)$ is the probability of observing sample $s$ in a finite space $S$ with $N$ elements. In a partial identification model, the target $T_u$ consists of the values of a scalar estimand over all full laws consistent with the observable law at $u$. Assume each $T_u$ is a nonempty compact subset of $\mathbb R$.
+
+A deterministic estimator reports a nonempty compact set $A_s$. Write $T^b=\{x:\exists y\in T,\ |x-y|\le b\}$ for $b\ge0$. The Hausdorff distance $d_H(T,A)$ is the smallest $b$ such that $A\subseteq T^b$ and $T\subseteq A^b$. Define
+\[
+ R=\inf_A\sup_{u\in U}\sum_{s\in S} L_u(s)d_H(T_u,A_s).
+\]
+We call $r$ feasible if some estimator has worst expected loss at most $r$.
+
+\begin{theorem}\label{core}
+A budget $r$ is feasible if and only if there are nonnegative numbers $b_{us}$ with $\sum_s L_u(s)b_{us}\le r$ for every $u$ and
+\[
+ C_s=\bigcap_{v\in U} T_v^{b_{vs}},\qquad
+ T_u\subseteq C_s^{b_{us}}\quad\text{for every }u,s.
+\]
+Thus $R$ is the infimum of budgets passing this test.
+\end{theorem}
+\begin{proof}
+Given an estimator, take $b_{us}=d_H(T_u,A_s)$. The first directed distance gives $A_s\subseteq C_s$. The other gives $T_u\subseteq A_s^{b_{us}}\subseteq C_s^{b_{us}}$.
+
+Conversely, the reverse inclusions in the test force every $C_s$ to be nonempty. Each is a closed intersection inside any one compact neighbourhood, hence compact. Reporting $C_s$ meets both directed distance constraints and therefore the risk budget.
+\end{proof}
+
+\paragraph{Why keep both inclusions?}
+For a disconnected target, replacing the set by its interval hull can change the loss. The sets $\{-1,1\}$ and $[-1,1]$ have the same extremes, yet their Hausdorff distance is one. Theorem~\ref{core} applies directly to such unions and requires no nesting of the targets.
+
+\newpage
+\section{Intervals and a common prior}
+Now write $T_u=[c_u-d_u,c_u+d_u]$, with $|c_u|,d_u\le B$ and $d_u\ge0$. Taking the interval hull of a compact report cannot increase its distance to $T_u$. Indeed the neighbourhood of the target is an interval and contains the hull whenever it contains the original report. The reverse inclusion only becomes easier. For a reported centre $x$ and radius $y\ge0$ the exact loss is
+\begin{align*}
+ d_H(T_u,[x-y,x+y])
+ &=\max\{|(x-c_u)-(y-d_u)|,|(x-c_u)+(y-d_u)|\}\\
+ &=|x-c_u|+|y-d_u|.
+\end{align*}
+The radius term is one half the absolute error in full width. It penalizes both excess and shortfall.
+
+For nonnegative weights $\alpha,\beta$ let $R_{\alpha,\beta}$ be the minimax risk with the two absolute errors weighted by $\alpha,\beta$, respectively. In particular $R=R_{1,1}$. For a finitely supported prior $\pi$, write $J=\operatorname{supp}\pi$. For $f=c$ or $f=d$, define
+\[
+ B_f(\pi)=\sum_{s\in S}\min_{j\in J}
+              \sum_{i\in J}\pi_i L_i(s)|f_j-f_i|.
+\]
+\begin{theorem}\label{median}
+For every $\alpha,\beta\ge0$, the following equality holds and a minimax rule exists.
+\[
+ R_{\alpha,\beta}=\sup_{\pi:\,|J|\le 2N+1}
+                   \big\{\alpha B_c(\pi)+\beta B_d(\pi)\big\}.
+\]
+\end{theorem}
+For a sample with positive marginal probability, the minimizers in this formula are support values that are posterior medians. The centre and radius can use different support points. They share one prior and one likelihood. At a null sample any support point suffices.
+
+\paragraph{Two useful consequences.}
+Write $R_c=R_{1,0}$ and $R_d=R_{0,1}$. Nonnegativity and the supremum inequality give
+\[
+ \max(R_c,R_d)\le R\le R_c+R_d .
+\]
+The upper bound is attained exactly when there is a sequence of admissible priors along which both component risks approach their separate suprema. Indeed the shortfall of the sum equals the sum of two nonnegative shortfalls.
+
+\newpage
+\section{Proof of the common-prior formula}
+\begin{proof}[Proof of Theorem~\ref{median}]
+For a fixed sample and coordinate, minimizing the prior-weighted loss means minimizing
+\[
+ F(x)=\sum_{i\in J}\pi_i L_i(s)|x-f_i|.
+\]
+Between two adjacent distinct support values, $F$ is affine. One of the two endpoints is therefore at least as good as any intervening point. Outside the support range moving to its nearest endpoint cannot increase the loss. This proves the finite minimum formula even with ties and zero weights. Summing over samples and coordinates gives the Bayes risk. Every feasible budget bounds it from above.
+
+For the reverse direction, restrict each centre estimate to $[-B,B]$ and each radius estimate to $[0,B]$ by clipping. This cannot increase either absolute error. Let $K$ be the resulting compact box in $\mathbb R^{2N}$ and let $F_u(z)$ denote the weighted expected loss of the decision table $z$ at state $u$. Each $F_u$ is continuous and convex.
+
+If the budget $r$ is infeasible, the closed convex subsets of $K$ given by $F_u(z)\le r$ have empty intersection. Compactness gives a finite subfamily with empty intersection. Helly's theorem reduces it to a set $J$ of at most $2N+1$ states. The upper risk set
+\[
+ \{(F_i(z))_{i\in J}:z\in K\}+\mathbb R_+^J
+\]
+is closed by compactness of the image and convex by coordinatewise convexity. It excludes $r\mathbf 1$. A strictly separating linear functional has nonnegative coefficients because this set contains every positive coordinate ray from each of its points. Normalize the coefficients to sum to one.
+
+The resulting prior has average loss strictly above $r$ for every table in $K$. The finite median rule belongs to $K$, so its Bayes risk also exceeds $r$. Dropping zero-weight states leaves that risk unchanged. Taking the supremum of the displayed Bayes risks as a budget proves feasibility at the minimax value.
+\end{proof}
+
+\paragraph{Randomized decisions.}
+The interval result also holds if external randomization is allowed. Take the hull of each realized report, clip its coordinates and then use their conditional means given the sample. Convexity gives no larger expected loss. We make no such assertion for disconnected targets.
+
+\newpage
+\section{How far can the separate risks mislead?}
+Fix $a>0$ and four possible states. A sample reveals the state with probability $1-q$ and otherwise returns a common erasure symbol, independently of which state holds. For $q<1$ all four observation laws are distinct. For example, if each independent record has erasure probability $\rho$, the probability of seeing no informative record in $n$ trials is $q=\rho^n$.
+
+Write each state as a pair $(c,d)$ specifying its interval. Compare two collections.
+\begin{align*}
+ J_{\mathrm{corner}} &= \{(-a,0),(-a,2a),(a,0),(a,2a)\},\\
+ J_{\mathrm{cross}}  &= \{(-a,a),(a,a),(0,0),(0,2a)\}.
+\end{align*}
+Both can be realized as partial identification problems. For each observable state, allow an unobserved scalar to range freely within its specified interval without affecting the sampling law. Its identified set is exactly that interval.
+
+\begin{theorem}\label{sharp}
+The corner experiment has weighted minimax risk $qa(\alpha+\beta)$ and the cross experiment has risk $qa\max(\alpha,\beta)$.
+\end{theorem}
+\begin{proof}
+Report the true interval on revelation and $(0,a)$ on erasure. This gives the claimed upper bounds. For any decision on erasure, its distances to two opposite points sum to at least their weighted distance by the triangle inequality. In the first collection use $(-a,0)$ and $(a,2a)$. In the second use the horizontal pair and the vertical pair separately. At least one endpoint incurs half the respective distance or more. Multiplication by $q$ proves the lower bounds.
+\end{proof}
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+States & Centre only & Radius only & Hausdorff risk\\
+\midrule
+Corners & $qa$ & $qa$ & $2qa$\\
+Cross & $qa$ & $qa$ & $qa$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In the cross experiment an adversary who maximizes one coordinate has no variation left in the other. This accounts for the gap even though the separate risks agree. When $q=1$, the formulas still describe the decision game with four targets. That endpoint no longer gives four distinct observable laws.
+
+\newpage
+\section{Application to incompletely labelled text}
+Suppose treatment is randomized and the two arms supply fixed sample sizes $n_0,n_1$. Each text receives one of three codes. A resolved positive or negative is correct, and an unresolved outcome may have either true label. In arm $a$ let $p_a$ and $u_a$ be the population fractions of resolved positives and unresolved outcomes. Allow any conditional distribution of the true outcome among unresolved records in each arm. The arm mean ranges over $[p_a,p_a+u_a]$. The identified treatment effect interval has
+\[
+ c=p_1-p_0+(u_1-u_0)/2,\qquad d=(u_1+u_0)/2 .
+\]
+These endpoints are sharp. Assigning all unknown outcomes to opposite labels in the two arms gives the extremes, and mixtures fill the intervening values.
+
+\paragraph{Reducing the sample space.}
+Use counts $(j_a,k_a)$ of resolved positives and unresolved items. Their joint likelihood, under independent records within and across arms, is
+\[
+ L(j,k)=\prod_{a=0}^1
+ \frac{n_a!}{j_a!k_a!(n_a-j_a-k_a)!}
+ p_a^{j_a}u_a^{k_a}(1-p_a-u_a)^{n_a-j_a-k_a}.
+\]
+Conditional on the counts, each within-arm ordering is uniform and independent of the parameters. Averaging decision coordinates over orderings therefore preserves or improves the risk. Theorem~\ref{median} applies with
+\[
+ N=\binom{n_0+2}{2}\binom{n_1+2}{2}.
+\]
+At ten records per arm, this gives $4{,}356$ count outcomes and a support bound of $8{,}713$. The prior search still runs over the model class. The count reduction addresses only the size of the sample alphabet.
+
+\paragraph{Interpretation.}
+Even an interval of positive population width can be estimated accurately. In this example uncertainty about the fractions $u_a$ contributes to both its centre and its width. Treating all unresolved texts as negatives would change the target itself. The formulas presume correct resolved labels. Misclassification among those records would require a different identification model.
+
+\newpage
+\section{Formal verification and limits}
+The Lean 4.36.0 file \texttt{Full.lean} verifies the finite risk criteria and the two examples under \texttt{BR.solution}. It uses explicit mutual distance bounds between sets. Compactness ensures that all point-to-set distances are attained, so these conditions have the usual Hausdorff interpretation.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Declaration & Mathematical role\\
+\midrule
+\texttt{Proof.coreTest} & Elimination of the compact report\\
+\texttt{Proof.distance} & Interval loss in centre and radius coordinates\\
+\texttt{Proof.extremes} & Reduction of compact reports to intervals\\
+\texttt{Proof.med} & A finite support value minimizes absolute loss\\
+\texttt{Proof.exactProfile} & Common prior and finite support bound\\
+\texttt{Proof.criterion} & Hausdorff budget equivalence for intervals\\
+\texttt{Example.exampleExact} & Matching upper and lower risks in both games\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The proof of convex separation adapts our finite decision argument for outcome bridges \cite{bridge}. The loss, support-point minimization and compact-set geometry here are different. The count reduction in Section 6 and the discussion of external randomization are paper arguments. No text model was trained or evaluated.
+
+The risk concerns the distance to an identified set. Coverage of a hidden point or of the full set with a prescribed confidence probability is a different requirement. In particular, the ordinary Hausdorff loss penalizes a report that is too narrow as well as one that is too wide.
+
+\paragraph{Acknowledgments.}
+We thank the catalogue team at Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with the derivation, Lean implementation, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{3pt}
+\bibitem{op} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0050.json}{Non-asymptotic theory for partially identified set estimation}. Causal B4, CS-H-CI-0050.
+\bibitem{text} Z. Wood-Doughty, I. Shpitser and M. Dredze. \href{https://aclanthology.org/D18-1488/}{Challenges of Using Text Classifiers for Causal Inference}. EMNLP, 2018.
+\bibitem{fink} N. Finkelstein, R. Adams, S. Saria and I. Shpitser. \href{https://proceedings.mlr.press/v161/finkelstein21b.html}{Partial Identifiability in Discrete Data with Measurement Error}. PMLR 161, 1798--1808, 2021.
+\bibitem{cht} V. Chernozhukov, H. Hong and E. Tamer. \href{https://doi.org/10.1111/j.1468-0262.2007.00794.x}{Estimation and Confidence Regions for Parameter Sets in Econometric Models}. Econometrica 75, 1243--1284, 2007.
+\bibitem{bridge} B. Huang. \href{https://github.com/benny108/OpenProblems/blob/8361c18caf7998240020c720b7af7423a19531be/research/CS-H-CI-0108/Bridge.pdf}{When Is a Treatment Effect Easier to Estimate Than Its Outcome Bridge?} Research note for Causal A2, 2026.
+\end{thebibliography}}
+\end{document}
