@@ -1,0 +1,100 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Joint Error under Demographic Parity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Finite-sample cost of demographic parity}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Joint Error under Demographic Parity}
+\begin{abstract}
+The gap in group base rates bounds joint classification error under demographic parity. How much does learning from a finite sample add? For finite observation and prediction alphabets we give an exact test for attainable risk budgets. It uses the population tables and likelihoods of training histories, with no classifier optimization in the test. A supervised example attains a correction of $(1-2d)d^n$ above a base-rate gap $d\le1/2$. The same gap can also occur with zero correction at every sample size.
+\end{abstract}
+\section{What the learner observes}
+Let $u$ index a family of possible populations. In group $a\in\{0,1\}$ let $P^a_u(k,y)$ denote the conditional mass of prediction input $k\in K$ and binary label $y$. The finite set $K$ can include the group for a group-aware rule or omit it for a shared rule. Write $m^a_u(k)=\sum_y P^a_u(k,y)$ and $q_u^a=\sum_k P^a_u(k,1)$. For a vector $x$ of positive prediction probabilities the joint error and signed selection gap are
+\begin{align*}
+ J_u(x)&=\sum_{a,k}\big[P^a_u(k,0)x_k+P^a_u(k,1)(1-x_k)\big],\\
+ G_u(x)&=\sum_k (m^1_u(k)-m^0_u(k))x_k .
+\end{align*}
+The joint error is a sum of two conditional errors. This convention fixes the unit coefficient of $|\Delta_u|=|q_u^1-q_u^0|$ in the population bound [1].
+
+The learner knows the family and receives $n$ independent rows from $D_u$ on a finite alphabet $S$. For ordinary labeled sampling with group proportions $\pi_u^a$, set $D_u(a,k,y)=\pi_u^a P^a_u(k,y)$. Write $L_u(s)=\prod_i D_u(s_i)$ for a history $s\in S^n$. A single table of predictions $x_{sk}\in[0,1]$ must satisfy
+\[
+ |G_u(x_s)|\le e_u\quad\text{if } L_u(s)>0,\qquad
+ \sum_s L_u(s)J_u(x_s)\le R_u
+\]
+for every $u$. We impose population parity on each supported history, with $e_u=0$ for exact parity. The risk budget averages over training data. This choice differs from guarantees allowing a positive probability of fairness failure [2].
+\newpage
+\section{A test using only the population tables}
+Let $N=|S|^n|K|$. Form rows $(A_i,b_i)$ with columns $(s,k)$. A risk row for $u$ has
+\[
+ A_{u,sk}=L_u(s)\sum_a(P^a_u(k,0)-P^a_u(k,1)),\qquad
+ b_u=R_u-q_u^0-q_u^1 .
+\]
+For each $u$, history $t$ and sign $\sigma\in\{-1,1\}$ add the parity row
+\[
+ A_{(u,t,\sigma),sk}=\ind_{\{s=t\}}\sigma L_u(t)(m^1_u(k)-m^0_u(k)),
+ \qquad b_{u,t,\sigma}=L_u(t)e_u.
+\]
+A zero likelihood makes that row void.
+\begin{theorem}
+The budgets are attainable if and only if for every set $I$ of at most $N+1$ rows and every nonnegative vector $z$ on $I$,
+\[
+ \sum_{s,k}\min\left(0,\sum_{i\in I}z_i A_{i,sk}\right)
+ \le \sum_{i\in I}z_i b_i . \tag{1}
+\]
+Every attainable budget satisfies $R_u\ge|\Delta_u|-e_u$.
+\end{theorem}
+\begin{proof}
+Expansion of the two losses gives the inequalities $Ax\le b$. Minimizing a nonnegative combination of the left sides on the cube gives the left side of (1), coordinate by coordinate.
+
+Conversely, for a fixed finite $I$ the set $A_I[0,1]^N+\R_+^I$ is convex and closed, since the image of the cube is compact. If $b_I$ lies outside, strict separation gives $z$ with $z^\top b_I<\inf_x z^\top A_I x$. Every entry of $z$ must be nonnegative because the set contains all upward rays from each point. This contradicts (1). Helly's theorem applied to the half-spaces intersected with the cube gives feasibility for every finite family. Compactness gives a common table even for infinitely many populations.
+
+For the last assertion, in each group the absolute difference between the base rate and selection rate is at most its classification error. The triangle inequality and averaging over histories give the result.
+\end{proof}
+\paragraph{Extracting the correction.}
+Set $e=0$ and $R_u=|\Delta_u|+c$. Evaluate the left side of (1) minus its right side at $c=0$. The supremum of this difference over tests with total risk-row weight one equals the smallest uniform correction $c$ for a nonempty family. Indeed pure parity tests hold at zero predictions, and every other test can be normalized. This also explains why the training experiment enters the answer.
+\newpage
+\section{An exact supervised correction}
+Fix $0\le d\le1/2$. Each group has a neutral input of mass $d$ with label equal to the group. The remaining mass is split equally between two signal inputs, indexed by bits $i$. Their labels are $\ind_{\{i=u\}}$ for a common unknown bit $u$. The group is available at prediction time. The positive rates are $(1-d)/2$ and $(1+d)/2$.
+
+A labeled training row reports either a neutral symbol or the value of $u$ decoded from $i$ and the label. Conditional on a signal report the bit $i$ is uniform, and conditional on a neutral report the label is the group. With fixed group proportions the full row can therefore be simulated from the report without knowing $u$. Averaging a full-data rule over this simulation preserves the linear parity constraints and expected error. Thus the report and full labeled sample have the same attainable budgets.
+\begin{theorem}
+With exact parity, the smallest common joint-error budget for the two orientations is
+\[
+ d+(1-2d)d^n .
+\]
+\end{theorem}
+\begin{proof}
+The event of no signal has probability $d^n$ for both orientations, including probability one at $n=0$. On every other history the population lower bound is $d$. It is attained by predicting the signal labels correctly and predicting zero on both neutral inputs. Selection rates then agree.
+
+On the all-neutral history the same table must serve both orientations. The sum of its two joint errors equals
+\[
+ 2(1-d)+2d\big(x_{0,\mathrm{neutral}}+1-x_{1,\mathrm{neutral}}\big).
+\]
+Thus their average is at least $1-d$. To attain this for both, predict the correct label at each neutral input. On both signal inputs assign positive probability $d/(1-d)$ in group zero and zero in group one. Both groups have selection rate $d$. In each orientation the joint signal error is $1-d$. Combining the two histories gives the claim.
+\end{proof}
+For a known orientation the first rule attains $d$ with no training. Hence the gap and sample size alone cannot determine the correction across families.
+\paragraph{Scope.}
+Lean proves the budget equivalence, the population floor, the report law and Theorem 2 for reports. The normalization and simulation arguments are given here. No continuous-feature minimax constant is claimed.
+\par\small
+\noindent[1] H. Zhao and G. J. Gordon. \href{https://arxiv.org/abs/1906.08386}{Inherent Tradeoffs in Learning Fair Representations}. 2022.\\
+{[2]} X. Hou and L. Zhang. \href{https://arxiv.org/abs/2410.16477}{Finite-Sample and Distribution-Free Fair Classification: Optimal Trade-off Between Excess Risk and Fairness, and the Cost of Group-Blindness}. 2026.
+\par\noindent\footnotesize
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0019.json}{Boundless Research, CS-J-FAIR-0019} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
