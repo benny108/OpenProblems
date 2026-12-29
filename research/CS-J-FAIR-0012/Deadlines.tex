@@ -1,0 +1,104 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Online Regret with Cumulative Parity Budgets},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Cumulative parity budgets}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Online Regret with Cumulative Parity Budgets}
+\begin{abstract}
+We determine the exact minimax regret in a full-information prediction game with a separate cumulative demographic parity budget at each deadline. The monitored groups include a balanced partition and may also overlap. With total budget $\Gamma$ the value is half the larger of $T-\Gamma$ and the expected absolute position of a symmetric walk after $T$ steps. Releasing the budget uniformly leaves the value unchanged. A delay can increase it, even at the same final budget.
+\end{abstract}
+\section{Prediction and fairness}
+For a fixed finite set of input cells $X$, let $w$ give their population weights. For example, cells may represent categories of documents submitted for relevance review. Each monitored group $a$ has its own probability weights $A_a$ over cells. Two monitored groups partition the population into equal halves. Equivalently, for some $v_i\in\{-1,1\}$ and groups $a,c$,
+\[
+ A_{ai}-A_{ci}=2w_i v_i .
+\]
+Indeed the equality implies $\sum w_i v_i=0$, and the two probability laws have disjoint supports. Additional group laws are arbitrary.
+
+On round $j$, choose $q_i\in[-1,1]$ before observing the entire signed label vector $z\in[-1,1]^X$. The probability of predicting one is $(1+q_i)/2$ and the positive label fraction is $(1+z_i)/2$. Expected error equals $(1-\sum_i w_i q_i z_i)/2$. Regret compares cumulative expected error with the best fixed cellwise vector in hindsight, without any constraint on that comparator.
+
+Charge the round's largest selection gap
+\[
+ d(q)=\tfrac12\sup_{a,c}\sum_i(A_{ai}-A_{ci})q_i .
+\]
+For every history, cumulative charges through round $j$ must not exceed $C_j$, where $0=C_0\le C_1\le\cdots\le C_T$. A learner may reserve more than the actual charge. An upper bound on allocated charges also bounds realized gaps. Conversely, one can allocate exactly the gap. The adversary sees prediction probabilities before choosing labels.
+\newpage
+\section{Exact deadline frontier}
+Let $W_k(t)=\E|t+S_k|$, with $S_k$ a symmetric random walk starting at zero. We use the scalar prediction potential of Cover [1]. Its recursion is $W_0(t)=|t|$ and $2W_{k+1}(t)=W_k(t+1)+W_k(t-1)$.
+\begin{theorem}
+The smallest uniform regret guarantee equals
+\[
+ R^*(C)=\frac12\max_{0\le j\le T}\{W_{T-j}(j)-C_j\}.
+\]
+\end{theorem}
+\begin{proof}
+For a lower bound fix $j$. Use $z=v$ on the first $j$ rounds. Each signed payoff $\sum_i w_i q_i v_i$ is at most the parity charge by the partition identity. Then use independent fair signs times $v$ for the remaining rounds. The expected future payoff vanishes, whereas the best fixed vector has expected total payoff $W_{T-j}(j)$. Some path therefore forces twice regret at least $W_{T-j}(j)-C_j$.
+
+For the upper bound set $F_j=W_{T-j}(j)$ and $D_j=F_{j+1}-F_j$ for $j<T$. With $k=T-j-1$, define
+\[
+ h_k(x)=[W_k(x+1)-W_k(x-1)]/2 .
+\]
+Convexity, symmetry and the unit Lipschitz bound imply $h_k$ is increasing in the weak sense, odd and bounded by one. Since $D_j=h_k(j)$, the slopes at all cumulative cell signals $x_i$ satisfy $|h_k(x_i)|\le D_j$. If $s_j$ is the charge already allocated, reserve
+\[
+ d_j=\min(D_j,C_{j+1}-s_j),\qquad s_{j+1}=s_j+d_j .
+\]
+Clip $h_k(x_i)$ to $[-d_j,d_j]$ to obtain $q_i$. Every group average stays in the interval. By the chord bound for convex functions, for $|z|\le1$,
+\[
+ W_k(x_i+z)\le W_{k+1}(x_i)+q_i z+D_j-d_j .
+\]
+Average over cells and telescope. The terminal potential is precisely the best fixed signed payoff. Twice regret is thus at most $F_0+\sum_{j<T}(D_j-d_j)=F_T-s_T$. The allocation rule gives $F_{j+1}-s_{j+1}=\max(F_j-s_j,F_{j+1}-C_{j+1})$, proving the bound.
+\end{proof}
+\newpage
+\section{What changes when the budget arrives late?}
+\begin{corollary}
+For a single total budget $\Gamma\ge0$, the exact value is
+\[
+ R^*(\Gamma)=\tfrac12\max\{\E|S_T|,T-\Gamma\}.
+\]
+The same value holds when $C_j=j\gamma$ and $\Gamma=T\gamma$.
+\end{corollary}
+\begin{proof}
+For a total budget set $C_j=\Gamma$ at every positive time. The sequence $F_j$ is nondecreasing since $D_j\ge0$, and $F_T=T$. For linear release the increments $D_j$ are themselves nondecreasing. Indeed $h_k(j)$ for $k\ge1$ is the average of $h_{k-1}(j+1)$ and $h_{k-1}(j-1)$, hence is at most the former, which equals $D_{j+1}$. Thus $F_j-j\gamma$ is a convex sequence and its maximum occurs at an endpoint.
+\end{proof}
+The Pareto boundary decreases with slope $-1/2$ until $\Gamma=T-\E|S_T|$. Beyond this point the unconstrained minimax value is attainable. Linear release limits every cumulative average. It still allows unused budget to be carried forward.
+
+\paragraph{A four-round comparison.}
+At $T=4$ take $\Gamma=5/2$. The table lists the terms whose maxima determine twice the regret. The delayed schedule provides no budget until round three.
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+Completed rounds $j$ & 0 & 1 & 2 & 3 & 4\\
+\midrule
+$F_j$ & $3/2$ & $3/2$ & 2 & 3 & 4\\
+$F_j-C_j$, total & $3/2$ & $-1$ & $-1/2$ & $1/2$ & $3/2$\\
+$F_j-C_j$, delayed & $3/2$ & $3/2$ & 2 & $1/2$ & $3/2$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The optimal regret rises from $3/4$ to $1$. The second deadline alone witnesses the increase.
+
+\paragraph{Scope and verification.}
+Lean proves the deadline formula recursively, both budget specializations and the four-round comparison. The game uses full feedback, fixed population weights and demographic parity. Overlapping subgroup regret [2] uses a different performance benchmark. Bandit feedback and arbitrary unbalanced partitions are outside this theorem.
+\par\small
+\noindent[1] T. M. Cover. \href{https://isl.stanford.edu/~cover/papers/paper3.pdf}{Behavior of sequential predictors of binary sequences}. 1966.\\
+{[2]} A. Blum and T. Lykouris. \href{https://arxiv.org/abs/1909.08375}{Advancing subgroup fairness via sleeping experts}. 2019.
+\par\noindent\footnotesize
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0012.json}{Boundless Research, CS-J-FAIR-0012} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
