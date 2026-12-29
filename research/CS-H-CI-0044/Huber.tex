@@ -1,0 +1,103 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Overlap and Contamination in Causal Estimation},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Overlap and contamination}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Overlap and Contamination in Causal Estimation}
+\begin{abstract}
+How much can a small proportion of corrupted records change a causal estimate? For binary stratified data under Huber contamination we give matching minimax bounds for the average treatment effect, each conditional effect and every fixed deterministic policy value. One empirical estimator adapts to unknown contamination and overlap. The risk separates into sampling noise and a contribution from contamination concentrated in a rare treatment cell.
+\end{abstract}
+
+\section{Clean targets and observed records}
+Let $X,A,Y$ be a binary covariate, treatment and response. Under the clean law $P$, assume consistency and conditional independence of treatment and the potential responses given $X$. Write
+\[
+ p_{xa}=P(X=x,A=a)\ge\kappa>0,\quad
+ m_{xa}=P(Y=1\mid X=x,A=a),\quad f_x=P(X=x).
+\]
+All probabilities are unknown. The four cell masses imply $\kappa\le1/4$. Standardization identifies the three targets
+\[
+ \sum_x f_x(m_{x1}-m_{x0}),\qquad
+ m_{x1}-m_{x0},\qquad
+ \sum_x f_x m_{x,\pi(x)},
+\]
+where the second fixes a stratum and the third fixes a deterministic rule. Every positive cell design with arbitrary binary conditional responses is realizable. Given $X$, draw potential responses with the specified means and draw $A$ independently with the prescribed propensity.
+
+Observe $n\ge1$ independent draws from $M=(1-\epsilon)P+\epsilon Q$ for arbitrary record law $Q$ and $0\le\epsilon\le1$. Any field can be corrupted. For each target $T$, take the worst squared risk over $P,Q$ under these restrictions.
+\begin{theorem}
+Define
+\[
+ R=\min\left\{1,\frac{1}{n\kappa}\right\}
+   +\min\left\{1,\frac{\epsilon^2}{\kappa^2}\right\}.
+\]
+One estimator for each target, independent of $\epsilon,\kappa$, has worst mean squared error at most $1280R$. Every estimator, even with these parameters supplied, has worst mean squared error at least $R/1536$.
+\end{theorem}
+We use the independent mixture model of [1]. The number of corrupted records is random. Both propensities and outcome regressions are unknown.
+\newpage
+\section{An estimator that uses neither design bound}
+Harada and Fujisawa [2] study outlier resistance through density power weighting. Here outcomes are binary and even the treatment or covariate labels may be corrupted. The estimator exploits the finite support directly.
+
+Use the empirical table of all records. Compute the sample covariate frequencies and conditional success rates, assigning zero to empty cells. Substitute these estimates in the target. We prove the upper bound simultaneously for the three constructions by controlling individual terms of their sums.
+
+\paragraph{Sampling and bias within a cell.}
+If $R\ge1$, boundedness suffices. Each target and its estimate have absolute value at most four by summing four terms. Otherwise $n\kappa>1$ and $\epsilon<\kappa\le1/4$, so each observed cell has mass $d\ge\kappa/2$. Let $m^M$ and $\hat m$ be its observed and empirical conditional success probabilities. Write $e_1,e_0$ for the two empirical joint probability errors relative to $M$. Even in an empty empirical cell,
+\[
+ d(\hat m-m^M)=(1-\hat m)e_1-\hat m e_0 .
+\]
+Each joint frequency has variance at most its probability divided by $n$. Hence $\E(\hat m-m^M)^2\le 2/(nd)\le4/(n\kappa)$. The same identity comparing $M$ with $P$ uses the clean cell mass in place of $d$. Both joint probabilities shift by at most $\epsilon$, giving $(m^M-m_{xa})^2\le4\epsilon^2/\kappa^2$. Thus
+\[
+ \E(\hat m-m_{xa})^2\le8R.
+\]
+
+\paragraph{Estimating covariate frequencies.}
+Each empirical joint probability has squared risk at most $2/n+2\epsilon^2$ relative to the clean cell entry. Summing the four entries at a fixed $X$ costs a factor of at most sixteen in this bound. Consequently $\E(\hat f_x-f_x)^2\le32R$. For a conditional effect replace both frequencies by one.
+
+\paragraph{Combining the estimates.}
+All factors lie in $[0,1]$. Splitting the product difference into two terms gives
+\[
+ \E(\hat f_x\hat m_{xa}-f_xm_{xa})^2
+ \le2\E(\hat f_x-f_x)^2+2\E(\hat m_{xa}-m_{xa})^2\le80R.
+\]
+Each target uses at most four products with coefficients of absolute value at most one. Squaring their sum and applying Cauchy--Schwarz proves the bound $16\cdot80R$. No independence between the fitted frequencies and conditional means is required.
+\newpage
+\section{Two lower bounds from the same rare cell}
+Choose a cell $i=(x_*,a_*)$ with coefficient $+1$ before population weighting. For conditional effects choose the requested stratum and treatment one. For policy value choose $a_*=\pi(x_*)$. Give each stratum mass $1/2$. Within each stratum assign joint mass $\kappa$ to arm $a_*$ and $1/2-\kappa$ to the other arm. Under $P_t$ set all response means to $1/2$ except in cell $i$, where the mean is $1/2+t$. The chosen target changes by at least $t/2$ from its value at zero.
+
+If two sample laws have common mass at least $3/4$, integrating the two squared losses against their common part gives $3t^2\le64B$ for any uniform risk bound $B$. Indeed the sum of squared distances from any estimate to the two targets is at least half their squared separation.
+
+\paragraph{Sampling noise.}
+Choose $Q=P_t$ in each experiment and let
+$t=\sqrt{\min\{1,1/(n\kappa)\}}/8$. Relative to $P_0$, the likelihood ratio equals $1\pm2t$ in the two entries of cell $i$ and one elsewhere. Its product second moment is $(1+4\kappa t^2)^n\le e^{1/16}<5/4$. Cauchy--Schwarz bounds total variation by $1/4$. Therefore $3\min\{1,1/(n\kappa)\}\le4096B$.
+
+\paragraph{Indistinguishable mixtures.}
+For $\epsilon>0$ take $t=\min\{1,\epsilon/\kappa\}/2$. Let $Q_u$ put all mass in cell $i$ with response mean $u$. Choosing $u=(1-\epsilon)\kappa t/\epsilon\in[0,1]$ gives
+\[
+ (1-\epsilon)P_0+\epsilon Q_u=(1-\epsilon)P_t+\epsilon Q_0 .
+\]
+It follows that $3\min\{1,\epsilon^2/\kappa^2\}\le256B$, also true at zero contamination. Adding the two bounds proves the theorem.
+
+For fixed overlap the familiar $1/n+\epsilon^2$ order survives nuisance estimation. When $n\kappa>1$ the terms balance at $\epsilon=\sqrt{\kappa/n}$. In an evaluation of two prompt variants across two task groups, a small joint assignment probability can therefore make targeted record corruption especially consequential.
+
+\small
+\paragraph{References}
+[1] M. Chen, C. Gao and Z. Ren. \href{https://arxiv.org/abs/1511.04144}{A general decision theory for Huber's $\epsilon$-contamination model}.\\
+{}[2] K. Harada and H. Fujisawa. \href{https://arxiv.org/abs/2106.13946}{Outlier-resistant estimators for average treatment effect in causal inference}.\\
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0044.json}{Boundless Research, CS-H-CI-0044} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
