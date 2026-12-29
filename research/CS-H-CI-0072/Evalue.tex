@@ -1,0 +1,106 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Estimating E-Values and Risk-Ratio Bounds},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape E-values and risk-ratio bounds}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Estimating E-Values and Risk-Ratio Bounds}
+\begin{abstract}
+We study paired binary responses from two exposure strata. Over risks bounded away from zero and one, the conventional E-value has minimax mean squared error of order $n^{-1/2}$, while each sharp risk-ratio endpoint has order $n^{-1}$ uniformly in the bias factor. A single confidence rectangle yields simultaneous intervals across sensitivity settings. A two-point construction at equal risks explains why the E-value loses precision.
+\end{abstract}
+
+\section{Targets and sampling model}
+For each of $n$ independent, identically distributed pairs observe a binary response from each exposure stratum. Dependence within pairs is unrestricted. For example, a prompt evaluation can pair two systems on each item and record binary success. Let $x$ and $y$ be the respective marginal risks, both in $[1/4,3/4]$. Use equal exposure weights in the target population. Pairing specifies the sampling law and does not itself justify a causal interpretation.
+
+Write $r=\max(x,y)/\min(x,y)$. We estimate the conventional E-value [1] and the sharp directional causal risk-ratio bounds from Sjölander [2, Eq.~(7)] under that paper's sensitivity model,
+\begin{align*}
+ E &=r+\sqrt{r(r-1)},\\
+ L_B&=\frac{(1+1/B)x}{y+\min(By,1)},&
+ U_B&=\frac{x+\min(Bx,1)}{(1+1/B)y}.
+\end{align*}
+Here $B\ge1$ is the supplied directional bias factor, potentially different for each endpoint. The minima retain the probability cap. The conventional E-value need not equal the threshold obtained by inverting a capped bound.
+
+\begin{theorem}
+For $T=E,L_B,U_B$ let $s_T=\sqrt n,n,n$, respectively. Under squared loss the minimax risk over the pair laws above satisfies
+\[
+ \frac{1}{2048s_T}\ \le\ \inf_{\widehat T}\sup_P
+ \E_P(\widehat T-T(P))^2\ \le\ \frac{291600}{s_T}.
+\]
+The constants apply for every $n\ge1$ and every fixed $B\ge1$.
+\end{theorem}
+The constants serve to certify rates. Section 3 gives an interval construction that avoids the large upper constant. The theorem concerns the population functionals with the chosen exposure weights and does not address vanishing baseline risk.
+\newpage
+\section{Proof of the minimax bounds}
+\begin{proof}
+Clip both empirical risks to $[1/4,3/4]$ and apply the target formula. Write $d$ for the sum of absolute errors of the clipped risks. Each marginal is a sum of two cell probabilities. If $e_j$ are the four empirical cell errors, clipping cannot increase error, so
+\[
+ d^2\le8\sum_j e_j^2,\qquad \E\sum_j e_j^2\le 1/n.
+\]
+For positive denominators $b,b'\ge1/4$ and $0\le a'\le2$, the identity
+\[
+ \frac ab-\frac{a'}{b'}=\frac{a-a'+(b'-b)a'/b'}{b}
+\]
+bounds the ratio error by $36$ times the larger component error. The map $u\mapsto\min(Bu,1)$ is $4$-Lipschitz on the risk range, since it is constant for $B\ge4$. Thus either endpoint error is bounded by $180d$, and the error in $r$ is at most $36d$.
+
+Both ratios lie in $[1,3]$. Using $(\sqrt a-\sqrt b)^2\le|a-b|$ for nonnegative arguments gives
+\[
+ (\widehat E-E)^2\le 2(\hat r-r)^2+2|\hat r-r|(\hat r+r-1)
+ \le504d.
+\]
+Combining these bounds with $2\sqrt n\,d\le nd^2+1$ yields
+$s_T(\widehat T-T)^2\le32400(8n\sum_j e_j^2+1)$, which proves the upper bound.
+
+For the converse compare independent coordinates of risks $(1/2,1/2)$ with $(1/2+t,1/2)$, where $t=1/(8\sqrt n)$. The likelihood ratio for one pair equals $1\pm2t$ with equal probability under the null. The product second moment is $(1+4t^2)^n\le e^{1/16}<5/4$. By Cauchy--Schwarz, total variation is at most $1/4$. If the targets differ by $\Delta$, the sum of squared losses at each sample is at least $\Delta^2/2$. Integration against the common mass gives worst risk at least $3\Delta^2/16$.
+
+The E-value increases from one to $1+2t+\sqrt{(1+2t)2t}$, so $\Delta^2\ge2t$. The denominator of $L_B$ is at most $3/2$, and its numerator increases by at least $t$. The numerator of $U_B$ increases by at least $t$ and its denominator is at most one. Hence either endpoint has $\Delta\ge t/2$, proving the lower bounds.
+\end{proof}
+\newpage
+\section{Inference across bias factors}
+For a single target with certified mean squared error at most $R$, Markov's inequality gives an interval $\widehat T\pm\sqrt{R/\alpha}$ with coverage at least $1-\alpha$. The Lean proof also verifies a joint alternative that exploits the two-dimensional parameter space.
+
+Let $I_x,I_y$ be the intervals around the raw empirical risks of radius
+\[
+ \rho=\sqrt{\frac{2}{n\alpha}},
+\]
+intersected with $[1/4,3/4]$. If the intersection is empty, use the nearest endpoint of the risk range. Each raw marginal squared error is bounded by $2\sum_j e_j^2$. Markov's inequality therefore gives
+\[
+ P\{(x,y)\in I_x\times I_y\}\ge1-\alpha .
+\]
+On this event all target values belong to the images of the same rectangle. These intervals apply simultaneously over both directions and all supplied bias factors. The following endpoint calculations are consequences of monotonicity.
+
+\paragraph{Risk-ratio bounds.}
+Write $I_x=[a,b]$ and $I_y=[c,d]$. For $T=L_B$ or $U_B$, report $[T(a,d),T(b,c)]$. The numerator increases in $x$ and the denominator increases in $y$, including when one of the caps becomes active.
+
+\paragraph{Conventional E-value.}
+With $g(u)=u+\sqrt{u(u-1)}$ for $u\ge1$, report
+\[
+ \left[g\big(\max\{1,a/d,c/b\}\big),\
+       g\big(\max\{b/c,d/a\}\big)\right].
+\]
+The lower endpoint is one when the two intervals overlap. For fixed confidence level the endpoint intervals have width $O(n^{-1/2})$ and the E-value interval has worst-case width $O(n^{-1/4})$. If the rectangle stays a fixed distance from equal risks, $g$ has bounded derivative on its ratio range, restoring $O(n^{-1/2})$ width.
+
+These intervals quantify sampling uncertainty in sensitivity summaries. They target the E-value itself and the two population bounds. Reporting an E-value for the confidence limit of an observed association addresses a different question [1].
+
+\small
+\paragraph{References}
+[1] T. J. VanderWeele et al. \href{https://doi.org/10.1515/jci-2018-0007}{Technical considerations in the use of the E-value}.\\
+{}[2] A. Sjölander. \href{https://doi.org/10.1515/jci-2023-0019}{Sharp bounds for causal effects based on Ding and VanderWeele's sensitivity parameters} (2024).\\
+Prepared for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0072.json}{Boundless Research, CS-H-CI-0072} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
