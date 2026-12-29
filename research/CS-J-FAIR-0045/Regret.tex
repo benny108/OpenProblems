@@ -1,0 +1,229 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Online and Batch Regret under Group Parity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Online and batch regret under group parity}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Online and Batch Regret under Group Parity}
+\begin{abstract}
+How much more error must one allow when a fair decision rule faces adversarial blocks online instead of learning from an independent sample? We answer this question for weighted binary decisions with full feedback and a fixed bound on the range of group selection probabilities. For every horizon, the least increase in average regret equals the difference between a symmetric random walk value and a worst-case majority vote risk. Both thresholds are independent of the parity tolerance when the labels may agree across all groups. The difference has order $n^{-1/2}$, yet it increases at every step from an even horizon to the next odd one. For signals confined to a known line we give the exact factor by which the parity tolerance changes the answer. A Lean 4 proof verifies the general thresholds, the least increase and the attainable interval used in the line restriction.
+\end{abstract}
+\noindent\textbf{Keywords}\quad demographic parity, sequential prediction, minimax regret, voting
+
+\section{Introduction}
+A review service can set a sampling probability for each language before the relevance rates of the next document block become known. An auditor may cap the difference between the highest and lowest sampling probabilities. This policy couples the decisions even when the service would prefer to estimate each language's relevance rate separately.
+
+Fair OP-E2 asks for the additional regret of online decisions relative to batch learning under a fixed fairness constraint \cite{catalog}. We study this question with a shared action space and a common unit of loss. Both protocols have access to $n$ blocks. The online rule pays for each prediction as it learns. The batch rule uses all $n$ observations before it predicts on fresh data.
+
+The scalar problems have classical antecedents in sequential binary prediction \cite{cover} and agnostic classification with symmetric voting \cite{kp}. Our comparison rests on a decomposition of the fair action set and on a common source of worst-case labels. The decomposition handles arbitrary finite group counts and arbitrary dependence within a block. The distinction between fairness metrics matters here. For example, Blum et al.\ \cite{blum} analyze preservation of group error criteria in expert aggregation. Our constraint applies directly to the vector of decision probabilities.
+
+\newpage
+\section{A common decision problem}
+Let $G$ be a nonempty finite set of groups, with weights $w_i\ge0$ summing to one. A block gives a label rate $y_i\in[0,1]$ for each group. Put $x_i=2y_i-1$ and write $\bar x=\sum_i w_i x_i$. For a fixed tolerance $d\in[0,1]$ choose a vector of positive prediction probabilities in
+\[
+ Q_d=\{q\in[0,1]^G\mid q_i-q_j\le d\text{ for all }i,j\}.
+\]
+The weighted expected classification error is $\sum_i w_i y_i-g(q,x)$, where $g(q,x)=\sum_i w_iq_ix_i$. Error differences therefore depend only on gains.
+
+\paragraph{Online protocol.}
+At step $t$ choose $q_t\in Q_d$ using past blocks. An adversary may then choose the entire block. Its signed labels $x_t$ are revealed. Let $A_n$ be the least worst-case value of
+\[
+  \frac1n\left(\max_{r\in Q_d}\sum_{t=1}^n g(r,x_t)-\sum_{t=1}^n g(q_t,x_t)\right).
+\]
+The adversary observes probabilities. The loss already averages over any binary decision drawn from them.
+
+\paragraph{Batch protocol.}
+Given $n$ independent blocks from an unknown finite-support law, output $q\in Q_d$. Let $B_n$ be the least uniform bound over all such laws on $\max_{r\in Q_d}g(r,\E x)-\E g(q,\E x)$, where the outer expectation averages the training sample. A single rule must work for all laws.
+
+\begin{theorem}\label{thm:main}
+Let $S_n$ be the sum of $n$ independent uniform signs. For $K\sim\mathrm{Binomial}(n,p)$ define $e_n(p)=\Pr(K<n/2)+\tfrac12\Pr(K=n/2)$. For every $n\ge1$,
+\[
+ A_n=\frac{\E|S_n|}{2n},\qquad B_n=\max_{1/2\le p\le1}(2p-1)e_n(p).
+\]
+The smallest $D_n$ for which every feasible batch budget $b$ gives a feasible online budget $b+D_n$ is $A_n-B_n$.
+\end{theorem}
+
+\paragraph{Decomposition.}
+Every $q\in Q_d$ has the form $q_i=(1-d)c+d r_i$, with $c,r_i\in[0,1]$. Indeed, take $m=\min(1-d,\min_i q_i)$. Then $0\le q_i-m\le d$. Set $(1-d)c=m$ and $dr_i=q_i-m$, using zero whenever a coefficient vanishes. The converse follows by subtraction. In particular
+\[
+  \max_{q\in Q_d}g(q,x)=(1-d)(\bar x)_+ + d\sum_i w_i(x_i)_+ .
+\]
+
+\newpage
+\section{The online value}
+Define $V_m(s)=\E(s+S_m)_+$ for $m$ remaining rounds. Each $V_m$ is convex, nondecreasing and $1$-Lipschitz. For $m\ge0$ set
+\[
+ V_{m+1}(s)=\frac{V_m(s+1)+V_m(s-1)}2,\qquad
+ h_m(s)=\frac{V_m(s+1)-V_m(s-1)}2 .
+\]
+The slope $h_m(s)$ belongs to $[0,1]$. The chord between the two endpoints bounds the function throughout the interval, so for every $z\in[-1,1]$
+\begin{equation}\label{eq:chord}
+ V_m(s+z)\le V_{m+1}(s)+h_m(s)z .
+\end{equation}
+Equality holds for $z=\pm1$.
+
+\paragraph{Upper bound.}
+Let $s_i$ be the cumulative signed labels in group $i$ so far. Use the potential
+\[
+  W_m(s)=(1-d)V_m(\bar s)+d\sum_i w_iV_m(s_i).
+\]
+The decomposition on page 2 identifies $W_0(s)$ with the best fixed comparator gain. When there are $m+1$ rounds left, use
+\[
+ q_i=(1-d)h_m(\bar s)+d h_m(s_i).
+\]
+This is a feasible vector. Apply \eqref{eq:chord} to $\bar x$ and to each $x_i$, then multiply by the corresponding weights. The result is
+\[
+ W_m(s+x)\le W_{m+1}(s)+g(q,x).
+\]
+Adding these inequalities along the realized path leaves regret at most $W_n(0)=V_n(0)$. Symmetry gives $V_n(0)=\E|S_n|/2$. The guarantee holds pathwise even when the next block depends on the announced probabilities.
+
+\paragraph{Lower bound.}
+Consider the $2^n$ streams in which the labels in a block all equal one common sign. Average over these streams uniformly. Every rule has mean gain zero, since the next sign is independent of previous signs and has mean zero. The best comparator uses all ones for a positive final sum and all zeros otherwise. Both are fair for every $d$. The expected comparator gain is $V_n(0)$, so some stream forces at least this much cumulative regret. This proves the formula for $A_n$.
+
+\newpage
+\section{The batch value}
+\paragraph{A scalar rule.}
+Suppose the training observations are independent rates in $[0,1]$ with common mean $p$. Independently round each rate to a binary label with that success probability. The resulting labels are independent Bernoulli draws with parameter $p$. Take a majority vote with an unbiased tie break. Return the probability of a positive vote conditional on the observed rates. This removes the need for random draws in the output calculation.
+
+The expected decision is $1-e_n(p)$. When $p\ge1/2$ the best scalar prediction is one, and the excess risk equals $(2p-1)e_n(p)$. When $p<1/2$ interchange the labels. Denote the maximum of this continuous expression over $[1/2,1]$ by $M_n$.
+
+\paragraph{Combining the rules.}
+Apply the scalar rule once to the sequence of weighted block means $\bar y_t$ and once to each group sequence $y_{ti}$. Denote the resulting probabilities by $c$ and $r_i$. Return
+\[
+ q_i=(1-d)c+d r_i.
+\]
+By the decomposition, the optimal population gain splits into a pooled optimum and the weighted group optima. The rule's gain splits with the same coefficients. The expected excess risk is at most
+\[
+ (1-d)M_n+d\sum_i w_i M_n=M_n .
+\]
+The rules can depend on the same data. Linearity of expected gain allows arbitrary within-block dependence.
+
+\paragraph{Matching lower bound.}
+Fix $p\in[1/2,1]$. With equal prior probabilities choose a common binary label rate $p$ or $1-p$. Draw one bit per block and repeat it across groups. On this family only the weighted average prediction matters. Both constant extremes remain feasible.
+
+For an ordered training sequence with $a$ ones and $b$ zeros the two likelihoods are $L_+=p^a(1-p)^b$ and $L_-=(1-p)^a p^b$. A scalar decision $u$ incurs the following contribution to the prior average excess risk
+\[
+   \tfrac12(2p-1)\big[L_+(1-u)+L_-u\big].
+\]
+For $a>b$ we have $L_+\ge L_-$, and the reverse holds for $a<b$. A majority vote minimizes the expression, with arbitrary action on ties. Its prior risk is $(2p-1)e_n(p)$. The larger of the two risks of any rule is at least this value. Maximizing over $p$ proves $B_n=M_n$.
+
+The two sets of feasible budgets are closed upper rays with endpoints $A_n$ and $B_n$. Translating the batch ray into the online ray requires and suffices to add $A_n-B_n$. This completes the proof of Theorem~\ref{thm:main}. \hfill$\square$
+
+\newpage
+\section{Size and oscillation of the difference}
+The two values in Theorem~\ref{thm:main} change at different horizons.
+
+\begin{corollary}
+For every $n\ge1$ the difference satisfies
+\[
+ \frac{1/\sqrt{2}-1/\sqrt{e}}{2\sqrt n}
+ \le D_n\le \frac{1}{2\sqrt n}.
+\]
+Moreover, $D_{2m}<D_{2m-1}$ and $D_{2m}<D_{2m+1}$ for every $m\ge1$.
+\end{corollary}
+\begin{proof}
+Write $c_m=\binom{2m}{m}4^{-m}$. Conditioning on the current integer position yields
+\[
+ \E|S_{n+1}|-\E|S_n|=\Pr(S_n=0).
+\]
+Starting with $\E|S_1|=1$ and using $c_{m+1}/c_m=(2m+1)/(2m+2)$ gives $A_{2m}=A_{2m+1}=c_m/2$ for $m\ge1$. Since $c_1=1/2$ and the ratio is at least $\sqrt{m/(m+1)}$, we have $c_m\ge1/(2\sqrt m)$. Thus $A_n\ge1/(2\sqrt{2n})$, including $n=1$. The upper bound follows from $\E S_n^2=n$ and Cauchy--Schwarz.
+
+For the symmetric pair on page 4 the Bayes error $e_n(p)$ is half the sum of the smaller likelihood over ordered strings. Bounding the minimum by the geometric mean gives
+\[
+ e_n(p)\le \tfrac12(2\sqrt{p(1-p)})^n
+       = \tfrac12(1-t^2)^{n/2}\le \tfrac12\exp(-nt^2/2),
+ \qquad t=2p-1 .
+\]
+Maximizing after multiplication by $t$ yields $B_n\le1/(2\sqrt{en})$. This proves the two bounds.
+
+Deleting a uniformly chosen bit from a sample of size $2m$ leaves the majority unchanged unless there is a tie. In a tie the resulting decision is uniform. Hence $B_{2m}=B_{2m-1}$. Adding one bit to the even sample affects only ties, yielding
+\[
+ e_{2m}(p)-e_{2m+1}(p)=(p-1/2)\binom{2m}{m}p^m(1-p)^m .
+\]
+The maximum defining $B_{2m+1}$ occurs in the interior since its objective is positive there and zero at both ends. At that maximizer the last display gives a strict improvement. Thus $B_{2m+1}<B_{2m}$. Combining these identities with the strictly decreasing $c_m$ proves both comparisons.
+\end{proof}
+For instance, $B_1=B_2=1/8$ by maximizing $(2p-1)(1-p)$. The first two differences are $3/8$ and $1/8$.
+
+\newpage
+\section{When the tolerance matters}
+The unrestricted lower bounds rely on blocks in which all groups agree. Consider a restricted source of label rates with known loadings $\lambda_i\in[-1,1]$. In each block let $x_i=\lambda_i z$ for one scalar $z\in[-1,1]$. Every such scalar is allowed. This includes streams of opposite labels in two equally weighted groups. Put $a_i=w_i\lambda_i$.
+
+\begin{corollary}\label{cor:line}
+For the restricted source, multiply each of $A_n,B_n,D_n$ from Theorem~\ref{thm:main} by the same factor
+\[
+  W=(1-d)\left|\sum_i a_i\right|+d\sum_i |a_i|.
+\]
+\end{corollary}
+\begin{proof}
+The gain of $q$ is $z\sum_i a_iq_i$. Write $H(a)$ for the maximum coefficient $\sum_i a_iq_i$ on $Q_d$. The decomposition gives
+\[
+ H(a)=(1-d)\left(\sum_i a_i\right)_+ + d\sum_i(a_i)_+.
+\]
+The minimum is $L=-H(-a)$, so the interval width is $H(a)-L=W$. Convex combinations of the endpoint actions attain every coefficient $L+Wu$ with $0\le u\le1$. Subtracting comparator and learner gains cancels $Lz$. If $W=0$, all decisions give equal gain. Otherwise at least one loading is nonzero, and observing the block recovers $z$ exactly. Conversely $z$ determines the block. In either protocol a rule can therefore be transported in both directions between this game and the one-group game with label rate $(1+z)/2$. Every regret is scaled by $W$.
+\end{proof}
+
+\paragraph{A paired text example.}
+Suppose each block contains a pair of equally weighted candidate answers, and the label identifies which answer is preferable. Exactly one is positive. With opposite loadings the coefficient width is $d$. For comparison, when both labels always agree, the width is one. The table gives exact differences at $n=2$.
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Label relation & $d=0$ & $d=1/2$ & $d=1$\\
+\midrule
+Always agree & $1/8$ & $1/8$ & $1/8$\\
+Always opposite & $0$ & $1/16$ & $1/8$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The two prediction probabilities concern separate review decisions. There is no requirement to select exactly one answer. At $d=0$ in the opposite case both protocols face a comparator that cannot exploit the label contrast.
+
+\newpage
+\section{Verification and interpretation}
+The standalone Lean 4 development uses finite sums, real decision probabilities and a recursive budget predicate. At a node with cumulative labels $s$ and remaining budget $b$, the terminal test compares $b$ with the gain of every feasible comparator. A nonterminal step chooses one feasible action and adds its gain to the budget before recursing for every possible next block. Starting from $nb$ therefore tests the average threshold $b$.
+
+For the batch protocol the sample space, its mass function and the block map vary after the learner has been fixed. The verification integrates the decision rule over ordered samples. Its lower bound compares the two weighted likelihoods at each prefix, without dividing by the probability of an observed prefix.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Lean declaration & Result\\
+\midrule
+\texttt{Proof.splitFair} & Pooled and groupwise representation\\
+\texttt{Proof.onlineUp}, \texttt{Proof.onlineLow} & Both online inequalities\\
+\texttt{Proof.iidLearn} & Expected vote for fractional labels\\
+\texttt{Proof.compareCoin} & Optimality under the symmetric prior\\
+\texttt{Proof.batchUp}, \texttt{Proof.batchLow} & Both batch inequalities\\
+\texttt{BR.solution} & Exact thresholds and least increase\\
+\texttt{Proof.lineImage} & Interval used in Corollary~\ref{cor:line}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The Lean statements use the walk and vote recursions and a supremum over the scalar risks. The analytic bounds, parity comparisons and the transfer of strategies on page 6 are mathematical deductions given in this paper. The results compare the cost of two information protocols under the same constraint. They do not identify the cost of adding a constraint to an otherwise identical learner. Missing labels and bandit feedback would require a different analysis.
+
+\paragraph{Acknowledgments.}
+We thank the catalogue team at Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with the derivations, Lean verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\raggedright\setlength{\itemsep}{3pt}
+\bibitem{catalog} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0045.json}{Minimal extra regret of online fairness over batch}. Fair OP-E2, CS-J-FAIR-0045.
+\bibitem{cover} T. M. Cover. \href{https://isl.stanford.edu/~cover/papers/paper3.pdf}{Behavior of sequential predictors of binary sequences}. Fourth Prague Conference on Information Theory, Prague, 1966.
+\bibitem{kp} A. Kontorovich and I. Pinelis. \href{https://arxiv.org/abs/1606.08920}{Exact lower bounds for the agnostic probably-approximately-correct (PAC) machine learning model}. arXiv:1606.08920, 2016.
+\bibitem{blum} A. Blum, S. Gunasekar, T. Lykouris and N. Srebro. \href{https://proceedings.neurips.cc/paper/2018/hash/2e855f9489df0712b4bd8ea9e2848c5a-Abstract.html}{On preserving non-discrimination when combining expert advice}. \emph{Advances in Neural Information Processing Systems}, 31, 2018.
+\end{thebibliography}}
+\end{document}
