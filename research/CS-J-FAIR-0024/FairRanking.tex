@@ -1,0 +1,221 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Fair Ranking from Passive Pairwise Comparisons},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Fair ranking from passive pairwise comparisons}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Fair Ranking from Passive Pairwise Comparisons}
+\begin{abstract}
+A search system must select and order $K$ documents from a balanced pool of $N=Km$ using noisy comparisons logged uniformly at random. We measure utility by attention-weighted Borda scores and require approximate group parity at every rank, conditional on each training sample. We prove that the minimax expected utility loss has order $\min\{1,\sqrt{N\log(m)/n}\}$ after $n$ comparisons. The constants are uniform over the fairness tolerance, including exact parity. A near-maximizer of empirical wins achieves this rate. For the lower bound, a randomized rotation is exactly fair and globally optimal, but recovering enough of its preferred documents requires learning independent hidden indices. A Lean proof verifies both inequalities with explicit constants.
+\end{abstract}
+\noindent\textbf{Keywords}\quad information retrieval, exposure, minimax regret, pairwise comparison
+
+\section{Introduction}
+Two kinds of uncertainty arise when evaluating a ranked list. The relevance of each document is only partially observed, and the list is selected using the same observations that estimate its value. A bound based on the largest score error among all $N$ documents can lose a logarithmic factor when the list is long. Can we control just the errors that the displayed list collects, while respecting group constraints?
+
+Consider a fixed query, $K$ distinct displayed documents and $m=N/K$ candidates per displayed position on average. Our result separates the number of candidates, which sets the observation frequency, from the ratio $m$, which sets the logarithmic term. The upper bound uses the total attention budget and a per-document cap. It applies to the policy selected after seeing the comparisons. The lower bound builds a difficult population on which fairness causes no loss of optimal value.
+
+\paragraph{Related work.}
+Singh and Joachims \cite{1802.07281} study exposure constraints for distributions over rankings. Shah and Wainwright \cite{1512.08949} analyze score-based recovery from pairwise comparisons, including approximate top-set recovery. Heckel et al.\ \cite{1801.01253} consider approximate ranking under active comparisons. Our target is the expected loss in population utility under uniform passive sampling. We allow cyclic preferences and ties and impose no score separation. The comparison design and the loss are both essential to the result.
+
+\paragraph{Contributions.}
+We give matching bounds in this model, an exactly fair hard family and an explicit finite-sample proof. The proof works with rational probabilities, allowing direct verification by finite sums in Lean.
+
+\newpage
+\section{Statistical experiment}
+Fix integers $g,m\ge2$ and $k\ge1$. Put $K=kg$ and $N=Km$. Each of $g$ groups has $km$ documents. A policy $Q$ is a finite rational mixture of ordered lists of length $K$ with distinct entries. For fixed attention weights $w_i\in[1/2,2]$ satisfying $\sum_iw_i=K$, define the expected attention of document $x$ by
+\[
+ H_Q(x)=\sum_{i=1}^K w_i\Pr_Q\{\text{document at rank }i=x\}.
+\]
+Then $\sum_xH_Q(x)=K$ and $0\le H_Q(x)\le2$. A policy is $\epsilon$-fair if for every rank $i$ and every group $j$,
+\begin{equation}
+ \left|\Pr_Q\{\text{group at rank }i=j\}-1/g\right|\le\epsilon/g.
+ \label{eq:fair}
+\end{equation}
+At $\epsilon=0$ each group receives exactly $K/g$ expected attention. The condition also balances every prefix in expectation.
+
+A matrix $P$ satisfies $P_{xy}\in[0,1]$ and $P_{xy}+P_{yx}=1$. We observe $n\ge1$ independent records. Each record draws $x,y$ independently and uniformly, with replacement, and records the ordered pair and a Bernoulli outcome of mean $P_{xy}$. Self-comparisons are fair coins. Define the Borda score and value by
+\[
+ b_x=\frac1N\sum_y P_{xy},\qquad V_P(Q)=\frac1K\sum_x H_Q(x)b_x.
+\]
+A learner $A$ returns an $\epsilon$-fair policy for each sample $S$. For an $\epsilon$-fair comparator $Q$, its gap is $V_P(Q)-\E_P V_P(A(S))$. All probabilities, weights and tolerances in the formal statement are rational.
+
+\begin{theorem}\label{th:rate}
+Let $L=\lfloor\log_2 m\rfloor$, $D=NL$ and $R=\min(1,D/n)$. For every allowed choice of dimensions, weights and tolerance,
+\[
+ \frac{R}{1{,}048{,}576}\ \le\
+ \inf_A\sup_{P,Q}\left[V_P(Q)-\E_P V_P(A(S))\right]_+^2
+ \ \le\ 9{,}437{,}184\,R .
+\]
+The upper bound is realized by a single learner against all $P,Q$. For each learner the lower bound has a witness with entries in $[1/4,3/4]$ and a comparator that is exactly fair and optimal even among unrestricted policies.
+\end{theorem}
+The square is outside the expectation. Here $[v]_+=\max(v,0)$ and the supremum ranges over all reciprocal matrices and all $\epsilon$-fair comparators. The constants are conservative. When the display depth $K$ is a fixed fraction of $N$, the expected gap for $n\ge D$ scales as $\sqrt{N/n}$. For fixed $K$ and growing $N$, the logarithmic term has order $\log N$.
+
+\newpage
+\section{Lower bound}
+Index the $K$ blocks by $(r,j)$ with $1\le r\le k$ and $j$ a group numbered from zero. Each contains $m$ documents from its group. A key $a$ selects one preferred document per block. Write $M_a(x)$ for its indicator. For $0<\delta\le1/4$, take
+\[
+ P^a_{xy}=\tfrac12+\delta(M_a(x)-M_a(y)).
+\]
+The score is $1/2-\delta/m+\delta M_a(x)$. A policy displays the preferred document from block $(r,(j+t)\bmod g)$ at position $(r,j)$ for a common uniform cyclic shift $t$. This uses every preferred document exactly once. Each rank has a uniform group marginal. Thus the oracle is exactly fair and no policy can improve its value. If $C_a$ denotes expected attention on preferred documents under the learner, its gap is $\delta(1-C_a/K)$.
+
+\paragraph{Example.}
+For $g=3$, $k=2$ label the six preferred documents by their row and group. The following three lists have equal probability. Every column contains all three groups, and each list uses the same six documents.
+\begin{center}
+\begin{tabular}{ccccccc}
+\toprule
+Shift & Rank 1 & Rank 2 & Rank 3 & Rank 4 & Rank 5 & Rank 6\\
+\midrule
+0 & $(1,0)$ & $(1,1)$ & $(1,2)$ & $(2,0)$ & $(2,1)$ & $(2,2)$\\
+1 & $(1,1)$ & $(1,2)$ & $(1,0)$ & $(2,1)$ & $(2,2)$ & $(2,0)$\\
+2 & $(1,2)$ & $(1,0)$ & $(1,1)$ & $(2,2)$ & $(2,0)$ & $(2,1)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{lemma}\label{lem:change}
+Let $a'$ differ from $a$ in at most one block and let $0\le F(S)\le2$. For $B=1+128\delta^2/N$,
+\begin{equation}
+ m\E_{a'}F\le(m+m^2/8)\E_a F+4(B^n-1).
+ \label{eq:change}
+\end{equation}
+\end{lemma}
+\begin{proof}
+Write $\rho$ for the likelihood ratio of the sample under $a'$ relative to $a$. Conditional on one ordered pair, the second moment of its one-record ratio is $1+(p'-p)^2/[p(1-p)]$, where $p,p'$ are the two win probabilities. The denominator is at least $1/8$. The probabilities differ by at most $2\delta$ and coincide unless one of the two affected documents is sampled, an event of probability at most $4/N$. Independence gives $\E_a\rho^2\le B^n$. Completing the square gives
+\[
+ m(\rho-1)F\le (m^2/8)F+2(\rho-1)^2F
+             \le (m^2/8)F+4(\rho-1)^2.
+\]
+Take expectations and use $\E_a\rho=1$.
+\end{proof}
+
+Choose the smallest positive integer $t$ with $n\le t^2D$ and set $\delta=1/(128t)$. Then $t=1$ or $t^2D\le4n$, so $R\le65536\delta^2$. Also
+\[
+ B^{32n}\le\exp(4096n\delta^2/N)\le\exp(L/4)\le 2^L\le m.
+\]
+Bernoulli's inequality gives $32(B^n-1)\le m$. The formal proof uses rational power bounds to obtain the same inequality.
+
+\newpage
+\subsection{Averaging the hidden indices}
+Let the coordinates of $a$ be independent and uniform. For a block $b$ and candidate $j$, replace its coordinate by $j$ to obtain $a^{b,j}$. Apply Lemma \ref{lem:change} to $F_{bj}(S)=H_{A(S)}(b,j)$, then sum over all $b,j$ and average over $a$. For each $b$, averaging $a^{b,j}$ over a fresh uniform $j$ has the original key law. The candidate indexed by $j$ is then precisely the preferred document in $b$. To see the counting explicitly, write $\overline{\E}$ for the uniform average over keys and let $\E_a$ inside it refer to training data drawn under key $a$. For each block,
+\[
+ \frac{1}{m}\sum_{j=1}^m\overline{\E}\big[\E_{a^{b,j}}F_{bj}\big]
+ =\overline{\E}\big[\E_a F_{b,a_b}\big].
+\]
+Summation over blocks gives the expected preferred attention. Accounting for the factor $m$ in \eqref{eq:change}, the left side sums to $m^2\overline{\E} C_a$. On the right the attention budget is $K$. We obtain
+\[
+ m^2\overline{\E} C_a\le(m+m^2/8)K+Km\cdot m/8,
+ \qquad \overline{\E} C_a\le K(1/m+1/4)\le3K/4 .
+\]
+Some key therefore has gap at least $\delta/4$. Squaring and using $R\le65536\delta^2$ proves the lower bound. The comparison did not use any restriction on the learner beyond its output being a distribution over valid lists.
+
+\paragraph{Why independent indices matter.}
+If all blocks shared one index, a comparison in one block could reveal the preferred document in every other block. Redrawing a single coordinate instead limits the distinguishing information to comparisons touching that block's two affected documents.
+
+\section{Upper bound}
+Let $W_x$ count wins of $x$ as the first member of an ordered pair. Its per-record mean is $\mu_x=b_x/N$. For each sample, choose a fair policy $\widehat Q$ whose empirical criterion $m\sum_x H_Q(x)W_x$ is within one of its supremum. Such a rational policy exists. The class is nonempty by cyclic rotation, and the criterion is bounded by $mKn$. Only the observed counts, known groups and weights enter the optimization.
+
+For $0<\eta\le1/128$ define $c=\eta+40\eta^2$ and
+\[
+ s_x=\eta W_x-cn\mu_x,\qquad
+ \ell=L+1,\qquad d=(n+1)\ell,\qquad
+ \Phi(s)=(1+s/d)^d .
+\]
+The shift $cn\mu_x$ appears only in the proof. Although the learner chooses the ranking using the same counts, the next lemma provides a bound that holds simultaneously for all realized choices.
+
+\begin{lemma}\label{lem:potential}
+For each document, $\E\Phi(s_x)\le1$. On every sample,
+\begin{equation}
+ m s_x \le m\ell+2\ell\Phi(s_x). \label{eq:cap}
+\end{equation}
+\end{lemma}
+No independence between different documents' counts is required. We only use independence of comparisons across time.
+
+\newpage
+\subsection{Controlling the selection error}
+\begin{proof}[Proof of Lemma \ref{lem:potential}]
+For one document with probability $\mu$, let $s$ be the current balance and let $Y=1+s/d$. At all times $Y\ge1/2$, since each increment $\Delta=\eta X-c\mu$ for $X\sim\mathrm{Bernoulli}(\mu)$ is at least $-c$ and $d\ge n$. We have $|\Delta|/Y\le1$ and
+\[
+ \E\Delta=-40\eta^2\mu,\qquad
+ \E\Delta^2=\eta^2\mu(1-\mu)+1600\eta^4\mu^2\le2\eta^2\mu .
+\]
+For $|v|\le1$, $(1+v/d)^d\le e^v\le1+v+v^2$, by the exponential series. Conditional on the past, the expected ratio $\Phi(s+\Delta)/\Phi(s)$ is thus at most
+\[
+ 1-40\eta^2\mu/Y+2\eta^2\mu/Y^2\le1 .
+\]
+Iteration from zero proves the first claim. For $s_x\le\ell$, \eqref{eq:cap} is immediate. Otherwise $U=(1+s_x/d)^{n+1}\ge1+s_x/\ell>2$. Hence $\Phi(s_x)=U^\ell\ge 2^L U\ge m s_x/(2\ell)$, which proves the claim.
+\end{proof}
+
+\subsection{From win counts to a value guarantee}
+Multiply \eqref{eq:cap} by $H_{\widehat Q}(x)$ and sum. Using $H_{\widehat Q}(x)\le2$ and the total budget $K$ gives
+\[
+ \eta m\sum_x H_{\widehat Q}(x)W_x
+ \le m\ell K+4\ell\sum_x\Phi(s_x)+cmn\sum_x H_{\widehat Q}(x)\mu_x .
+\]
+For any fixed fair comparator $Q$, near-optimality lets us replace the selected policy on the left by $Q$ at cost $\eta$ on the right. For this fixed comparator,
+\[
+ \E\left[\eta m\sum_x H_Q(x) W_x\right]
+   =\frac{\eta mn}{N}\sum_x H_Q(x)b_x=\eta nV_P(Q).
+\]
+The same substitution of mean counts inside the sum would fail for $\widehat Q$, since $H_{\widehat Q}$ depends on the observed counts. Instead take expectations of the bound already obtained. Lemma \ref{lem:potential} gives $\E\sum_x\Phi(s_x)\le N$. The last term on the right is linear in the learned attention times the \emph{population} score, so its expectation is $cn\E V_P(\widehat Q)$. Since values lie in $[0,1]$, the expected gap $r$ satisfies
+\begin{equation}
+ \eta nr \le 5\ell N+\eta+40\eta^2 n. \label{eq:risk}
+\end{equation}
+For $n\ge D$, use the same $t$ as in the lower bound and $\eta=1/(128t)$. Then $t^2D\le4n$, $\ell\le2L$ and the right side of \eqref{eq:risk} is at most $12D$. Thus $n[r]_+\le1536tD$ and $[r]_+^2\le9{,}437{,}184D/n$. For $n<D$ the value range suffices. This completes the proof of Theorem \ref{th:rate}.
+
+\begin{corollary}
+For expected loss tolerance $0<\xi<1/1024$, the required number of observations is of order $D/\xi^2$, uniformly in the fairness tolerance.
+\end{corollary}
+\begin{proof}
+The lower constant in Theorem \ref{th:rate} rules out $n\le D$ at this accuracy. For $n>D$ the two inequalities give the necessary bound $n\ge D/(1{,}048{,}576\,\xi^2)$ and the sufficient bound $n\ge9{,}437{,}184D/\xi^2$.
+\end{proof}
+
+\newpage
+\section{Discussion and verification}
+The exposure upper bound separates two effects. The factor $N$ enters because any document is sampled first with probability $1/N$. The logarithmic term involves the smaller ratio $N/K$ because total attention is $K$, yet one document can receive at most two units. A uniform estimate for the worst of all $N$ documents discards this second fact.
+
+\paragraph{Interpretation of fairness.}
+The lower construction has a balanced set of preferred documents. Requiring parity at each position does not reduce the oracle's utility on these instances. The lower bound therefore isolates uncertainty about the comparison law. This observation does not imply that parity is free on every instance. In a population with high scores concentrated in one group, demanding parity can lower the best achievable value. The benchmark in Theorem \ref{th:rate} uses the learner's own fairness tolerance.
+
+\paragraph{Limitations.}
+The model assumes balanced groups and an independent uniform logging process. Under biased logging, some documents may receive little or no coverage. Neither the count estimator nor the change-of-measure calculation transfers without modification. The existence proof of the empirical near-maximizer also leaves open the running time and the mixture size of an implementation.
+
+\paragraph{Machine verification.}
+The \href{https://github.com/benny108/OpenProblems/blob/1b94968629521484f3ba9bf5f2865a30005f67d2/research/CS-J-FAIR-0024/Full.lean}{standalone Lean development} implements the finite model proposed for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0024.json}{Fair OP-A2, CS-J-FAIR-0024}. It uses rational arithmetic and nested finite expectations. The formal counterpart of Lemma \ref{lem:change} is a recursive quadratic inequality. For Lemma \ref{lem:potential} the proof bounds finite powers directly. Both routes yield the stated constants. Lean 4.36.0 checks the combined declaration \texttt{BR.solution}.
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Mathematical step & Lean declaration\\
+\midrule
+Exactly fair optimal comparator & \texttt{oracleFair}, \texttt{oracleOptimal}\\
+Change of law and key averaging & \texttt{Lower.transfer}, \texttt{Lower.scarce}\\
+Selection and expected loss & \texttt{Upper.cap}, \texttt{Upper.risk}\\
+Matching bounds & \texttt{Lower.fullLower}, \texttt{Upper.fullUpper}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\paragraph{Acknowledgments.}
+We acknowledge the problem catalogue maintained by Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with derivations, Lean formalization, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\setlength{\itemsep}{3pt}
+\bibitem{1802.07281} Ashudeep Singh and Thorsten Joachims. Fairness of Exposure in Rankings. \href{https://arxiv.org/abs/1802.07281}{\textit{arXiv}:1802.07281}, 2018.
+\bibitem{1512.08949} Nihar B. Shah and Martin J. Wainwright. Simple, Robust and Optimal Ranking from Pairwise Comparisons. \href{https://arxiv.org/abs/1512.08949}{\textit{arXiv}:1512.08949}, 2016.
+\bibitem{1801.01253} Reinhard Heckel, Max Simchowitz, Kannan Ramchandran, and Martin J. Wainwright. Approximate Ranking from Pairwise Comparisons. \href{https://arxiv.org/abs/1801.01253}{\textit{arXiv}:1801.01253}, 2018.
+\end{thebibliography}}
+\end{document}
