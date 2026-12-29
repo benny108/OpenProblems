@@ -1,0 +1,104 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sensitivity Bounds and Minimax Risk},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Sensitivity bounds and minimax risk}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sensitivity Bounds and Minimax Risk}
+\begin{abstract}
+For finitely many ordered outcomes, a sharp marginal sensitivity bound is continuous in the odds factor but can have corners. We locate the switches and compute the exact gap to the unrestricted upper bound once the top level is sufficiently represented. With $n$ independent respondent records, the worst-case mean squared error for estimating the upper endpoint has order $\min\{1,\Gamma/n\}$. A binary submodel gives the lower bound, and the upper bound is independent of the number of levels.
+\end{abstract}
+
+\section{A sharp path within a stratum}
+Let $Y$ take levels $1=v_0>v_1>\cdots>v_k=0$. For example, $Y$ might be a normalized human rating of a model response, recorded for only some prompts. Write $p_i$ and $q_i$ for probabilities of the top $i$ levels among rated and unrated prompts respectively. Let $w_i=v_{i-1}-v_i$. The unrated mean is $\sum_i w_iq_i$ by telescoping.
+
+Assume both response groups have positive probability. At each level the response odds divided by the marginal response odds equal the respondent mass divided by the nonrespondent mass, by Bayes' rule. For $G=\Gamma\ge1$ we require each nonrespondent mass to lie between $1/G$ and $G$ times the corresponding respondent mass. This convention also defines the model at zero mass.
+
+\begin{theorem}
+The largest compatible nonrespondent mean is
+\[
+ U_G(p)=\sum_{i=1}^k w_i H_G(p_i),\qquad
+ H_G(x)=\min\{Gx,\,1-(1-x)/G\}.
+\]
+\end{theorem}
+\begin{proof}
+Apply the mass constraints to a tail and its complement to obtain the two upper bounds. Both affine branches have slopes in $[1/G,G]$. For $x\le y$, taking their minimum preserves the increment bounds
+\[
+ (y-x)/G\le H_G(y)-H_G(x)\le G(y-x).
+\]
+As $H_G$ fixes zero and one, differences of the transformed tails, including these endpoints, give a feasible law attaining all upper bounds simultaneously.
+\end{proof}
+
+\newpage
+\section{Switches and estimation error}
+The curve starts at the respondent mean. For $G>1$, the linear branch $Gx$ applies exactly when $(G+1)x\le1$. This follows by factoring the branch comparison after multiplication by $G$. Both expressions coincide at the switch. Thus $U_G$ is continuous. For $0<x<1/2$, the one-sided slopes at $G_*=(1-x)/x$ are $x$ and $x^2/(1-x)$. Their difference gives a corner whenever that tail carries positive weight.
+
+If $p_1>0$ and $(G+1)p_1\ge1$, all tails use the second branch, so
+\[
+ 1-U_G(p)=\frac{1-\sum_i w_i p_i}{G}.
+\]
+The unrestricted upper bound is one. If the top level is absent, $H_G(0)=0$ for every finite $G$, and the limiting upper endpoint is the highest level with positive respondent mass.
+
+\begin{theorem}
+Let $\widehat p_i$ be empirical tails from $n\ge1$ independent respondent observations. For every respondent distribution,
+\[
+ \E\!\left[(U_G(\widehat p)-U_G(p))^2\right]\le m,\qquad
+ m=\min\{1,G/n\},
+\]
+where the expectation acts on the squared error.
+\end{theorem}
+\begin{proof}
+For $0\le x\le y\le1$, let $d=H_G(y)-H_G(x)$. Concavity and $H_G(0)=0$ imply $xH_G(y)\le yH_G(x)$. Thus $yd\le(y-x)H_G(y)\le y-x$. Multiplying by $0\le d\le G(y-x)$ gives, in either order,
+\[
+ \max\{x,y\}\,[H_G(y)-H_G(x)]^2\le G(y-x)^2 .
+\]
+With $x=p_i>0$ and $y=\widehat p_i$, divide by $p_i$ and use $\E[(\widehat p_i-p_i)^2]\le p_i/n$. A zero tail is estimated exactly. Each transformed error also has magnitude at most one. Jensen's inequality for the weights $w_i$ bounds the squared aggregate error by the weighted average of squared errors. This step permits dependence between thresholds on the same record.
+\end{proof}
+For a fixed distribution the identification gap can shrink as $1/G$ even while worst-case estimation becomes harder. The latter comparison allows the respondent distribution to vary with $G$.
+
+\newpage
+\section{A matching binary lower bound}
+For binary ratings the upper endpoint is $H_G(x)$, where $x$ is the respondent success probability. Let $R$ bound the mean squared error of an arbitrary estimator $T$ uniformly over $x\in[0,1]$.
+
+\begin{theorem}
+For every $G\ge1$ and $n\ge1$, $R\ge 3m/65536$.
+\end{theorem}
+\begin{proof}
+Take $x=1/(4G)$, $t=\sqrt{m}/8$ and $y=x[1+t(1-x)]$. Both probabilities are at most $1/(G+1)$ since $y\le2x$. Their endpoint separation is
+\[
+ \Delta=G(y-x)=t(1-x)/4\ge t/8.
+\]
+For one observation the likelihood ratio of $y$ against $x$ equals $1+t(1-x)$ on success and $1-tx$ on failure. Its second moment under $x$ is $1+u$, where $u=x(1-x)t^2$. Since $nm\le G$, we have $nu\le1/256$. For the product laws $P,Q$ the likelihood ratio $L$ therefore satisfies
+\[
+ \E_P L^2=(1+u)^n\le (1-nu)^{-1}\le5/4.
+\]
+The first inequality follows by induction on $n$. Cauchy--Schwarz gives $\E_P|L-1|\le1/2$, hence $\sum_s\min(P(s),Q(s))\ge3/4$.
+At each sample $s$, the two squared errors of $T(s)$ sum to at least $\Delta^2/2$. Weighting by the smaller mass and summing yields $2R\ge3\Delta^2/8$. Substitution proves the claim.
+\end{proof}
+
+\paragraph{Scope.}
+The worst-case risk vanishes exactly when $G=o(n)$ along a sequence of experiments. This is a single-stratum endpoint result. The sharp sensitivity literature [1,2] also addresses treatment effects with covariates. Our proof does not establish semiparametric efficiency or an estimation rate for unknown propensity functions.
+
+\small
+\paragraph{References}
+[1] J. Dorn and K. Guo. \href{https://arxiv.org/abs/2102.04543}{Sharp sensitivity analysis for inverse propensity weighting via quantile balancing}.\\
+{}[2] J. Dorn, K. Guo and N. Kallus. \href{https://arxiv.org/abs/2112.11449}{Doubly-valid/doubly-sharp sensitivity analysis for causal inference with unmeasured confounding}.\\
+{}[3] \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0078.json}{Boundless Research, CS-H-CI-0078} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
