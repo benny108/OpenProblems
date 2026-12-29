@@ -308,14 +308,55 @@ Squaring gives lower bounds $0.624929656041$ and $0.375070333403$ for the two te
 This contradicts the test. The certificate uses only rational comparisons. No restriction on the routine sample size enters the argument.
 
 \paragraph{What remains unknown.}
-For these same parameters at $90\%$ confidence, the audit condition on page 6 gives $442{,}847{,}458$ pairs as a sufficient count when $n\ge1$. The smallest sufficient count lies between $48{,}000{,}001$ and $442{,}847{,}458$. Neither endpoint is claimed to be optimal.
+For these same parameters at $90\%$ confidence, the audit condition on page 6 gives $442{,}847{,}458$ pairs as a sufficient count when $n\ge1$. The next page tightens the lower bound further. The exact minimum remains unknown.
+
+\newpage
+\section{How precision determines the audit requirement}
+For $0<\varepsilon<g(\tau)-1$, let $\delta$ be the tolerance on page 6. Define
+\[
+ A(d)=\tfrac12\left(\sqrt{(1+\tau-d)(1+\tau)}
+          +\sqrt{(1-\tau+d)(1-\tau)}\right).
+\]
+\begin{theorem}[Audit requirement at 90\% confidence]
+Suppose $\delta<\tau/2$ and $(\tau\lambda)^2<(\lambda^2+2\rho)(\tau-\delta)^2$. Every statistic $G$ with $\Pr(g(t)\le G\le g(t)+\varepsilon)\ge0.9$ uniformly over the model requires
+\[
+ m\ge \frac{\log(3/5)}{\log A(\delta)}
+\]
+regardless of the number of routine records.
+\end{theorem}
+\begin{proof}
+Choose $d>\delta$ sufficiently close to $\delta$ that both strict hypotheses persist. Compare alignments $\tau-d$ and $\tau$. Use equal proxy means within each model, respectively $a=\tau\lambda/(\tau-d)$ and $\lambda$. Then $\lambda\le a\le2\lambda\le1/4$. The common third moment $z=(a^2+\lambda^2)/2$ satisfies both dependence restrictions since $a^2-\lambda^2<2\rho$. The cell probabilities are nonnegative since both means are at most $1/4$ and $0\le z\le1/16$. The first two observed moments both equal $\tau\lambda$, giving identical routine laws.
+
+The odds gap exceeds $\varepsilon$ by the exact conversion on page 6. Hence $A(d)^m\le3/5$ by the affinity test. At $d=\delta$ the success intervals touch, so the test cannot be applied directly. Instead let $d$ decrease to $\delta$ and use continuity. Since $0<A(\delta)<1$, taking logarithms proves the claim.
+\end{proof}
+
+\paragraph{Audit counts for the example on page 8.}
+For $\tau=1/4$, $\lambda=1/8$ and $\rho=0.004$, the hypotheses hold throughout $0<\varepsilon\le0.05$. The table rounds the lower bound from Theorem 4 and the sufficient audit count from page 6 upward. The latter assumes $n\ge1$.
+
+\begin{center}
+\begin{tabular}{rrr}
+\toprule
+Odds tolerance & Necessary pairs & Sufficient pairs\\
+\midrule
+0.050 & 18,724 & 170,687\\
+0.020 & 119,454 & 1,091,393\\
+0.010 & 481,073 & 4,398,622\\
+0.005 & 1,930,819 & 17,660,777\\
+0.002 & 12,092,117 & 110,628,815\\
+0.001 & 48,401,148 & 442,847,458\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Small tolerances.}
+For fixed $\rho>0$ the hypotheses hold eventually. Taylor expansion gives $1-A(d)\sim d^2/[8(1-\tau^2)]$ and $\delta\sim\varepsilon(1-\tau)^2/2$. Thus the necessary count grows as $32(1-\tau^2)\log(5/3)/[\varepsilon^2(1-\tau)^4]$. The sufficient count has the same inverse-square dependence on precision.
 
 \newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
 \paragraph{Verification and scope.}
-The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the stronger audit lower bound on page 8. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
+The Lean files verify the single-proxy bounds, the compatibility tests of Theorem 1, Theorem 2 for the optimizer and both bounds $B,S$, both constants in Theorem 3 and the $0.65$ probability bound. Theorem 3 uses a radius of $3/\sqrt{k}$ in Lean at fixed confidence. Lean also verifies the exact endpoint for nonempty sets, coverage of the direct formula and the feasibility test including the fallback rule. The odds-scale sample guarantee and sharp tolerance conversion are verified in Lean. Lean also verifies the necessary counts and the audit lower bounds on pages 8 and 9. Table entries and the Taylor expansion are separate calculations. The symmetric sign model excludes general confounding mechanisms and direct effects of treatment on the proxies.
 
 \section*{Appendix. Testing with one calibrated proxy}
 For completeness, let $p_t$ be the law of $(T,A)$ at known reliability $d$. Each cell $(i,j)$ has mass $(1+ijdt)/4$. Suppose a statistic $G$ meets the two requirements
