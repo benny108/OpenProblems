@@ -483,9 +483,46 @@ link/.style={draw=ink,thick}]
 \node[ink] at (3.2,0.53) {Impossible};
 \node[rust] at (10.4,3.0) {Achievable};
 \end{tikzpicture}
-\caption{Audit requirements at $90\%$ confidence for $\tau=1/4$, $\lambda=1/8$ and $\rho=0.004$. Both axes are logarithmic. The two marked counts at $\varepsilon=0.01$ use the exact root from Theorem 6. Below the dashed curve no amount of routine data suffices. Above the solid curve audits alone suffice. The shaded region remains unresolved by these bounds.}
+\caption{Audit requirements at $90\%$ confidence for $\tau=1/4$, $\lambda=1/8$ and $\rho=0.004$. Both axes are logarithmic. The two marked counts at $\varepsilon=0.01$ use the exact root from Theorem 6. Below the dashed curve no amount of routine data suffices. Above the solid curve audits alone suffice. Shading shows the gap for Theorem 6. Page 13 tightens the lower bound at $\varepsilon=0.001$.}
 \label{fig:counts}
 \end{figure}
+\newpage
+\section{A stronger bound from three alternatives}
+Theorem 6 compares two laws. With three ordered alternatives the middle model can fail on either side of its success interval. Counting that failure only once tightens the bound.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,font=\small]
+\foreach \x/\i in {0/0,5/1,10/2}{
+\node[draw=ink,dashed,rounded corners,fill=ink!4,minimum width=3.1cm,minimum height=1.3cm,align=center] (a\i) at (\x,0) {\textcolor{ink}{\textbf{Law $\i$}}\\[2pt]$[g(t_\i),g(t_\i)+\varepsilon]$};}
+\draw[ink,<->,thick] (a0)--node[above]{$A_{01}^m$}(a1);
+\draw[ink,<->,thick] (a1)--node[above]{$A_{12}^m$}(a2);
+\end{tikzpicture}
+\refstepcounter{figure}\par\small Figure \thefigure. {Three disjoint success intervals. The two comparisons share the same middle law. The labels give the affinities of the full samples when routine laws coincide.}
+\end{center}
+
+\paragraph{Three-law inequality.}
+Let $p,q,s$ be probability masses on the same finite sample space. Let $I_p,I_q,I_s$ indicate failure of a common statistic to lie in the respective intervals. Suppose each failure probability is at most $0.1$. Pointwise,
+\[
+ 28(\sqrt{pq}+\sqrt{qs})\le
+ 4(p+2q+s)+45(pI_p+qI_q+sI_s).
+\]
+Indeed $28\sqrt{pq}\le49p+4q$ by completing the square, and the coefficients can be reversed. For each edge assign the larger coefficient to a failing endpoint, using a distinct endpoint for each edge. If the middle law succeeds, use both outer endpoints. If an outer law succeeds, use the other two. If all fail, use both outer endpoints. Summing and dividing by $56$ yields
+\[
+ \min\left\{\sum\sqrt{pq},\sum\sqrt{qs}\right\}\le59/112.
+\]
+
+\paragraph{Application to the audit model.}
+For the page 9 parameters and $\varepsilon=0.001$, take $t_i=1/4-(2-i)\,0.0002816$, $a_i=b_i=1/(32t_i)$ and $z_i=1/64$ for $i=0,1,2$. All means lie between $1/8$ and $0.126$, so the cell and dependence constraints hold. The routine laws agree and both consecutive odds gaps exceed $0.001$. Write
+\[
+ A_{ij}=\tfrac12\left(\sqrt{(1+t_i)(1+t_j)}+\sqrt{(1-t_i)(1-t_j)}\right).
+\]
+By independence, $\min(A_{01},A_{12})^m\le59/112$. Thus
+\[
+ m\ge\left\lceil\frac{\log(59/112)}{\log\min(A_{01},A_{12})}\right\rceil
+ =60{,}626{,}215.
+\]
+This improves the two-law count of $48{,}401{,}148$ at this tolerance. Theorem 6 still gives a sufficient count of $297{,}859{,}062$. Lean verifies the three-law inequality. The application and numerical evaluation above are separate calculations.
+
 \newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
