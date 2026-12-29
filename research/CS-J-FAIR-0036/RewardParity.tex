@@ -1,0 +1,188 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Reward Parity in Preference Optimization: An Exact KL Frontier},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Reward parity in preference optimization}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small December 29, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Reward Parity in Preference Optimization\\[3pt] An Exact KL Frontier}
+\begin{abstract}
+How far must a response policy move from a reference model to equalize group rewards? We study a shared policy on finite prompt and response spaces, with arbitrary group reward tables, a positive reference policy and an optional minimum utility. For every tolerance, we express the minimum conditional Kullback--Leibler divergence as a supremum of explicit functions of nonnegative constraint prices. The same family characterizes the unique regularized best response. The formula remains exact when every feasible policy has a zero probability, when no finite dual optimizer exists, and when the requirements are inconsistent. We give an approximate optimality certificate that separates error in the response distribution from complementarity error. A Lean formalization verifies the threshold equivalence, uniqueness and certificate.
+\end{abstract}
+\noindent\textbf{Keywords}\quad preference optimization, reward parity, KL divergence, convex duality
+
+\section{Introduction}
+A reference model may be useful on average while serving some groups poorly. A designer can limit the largest difference between expected group rewards, yet a policy that lowers every reward might also achieve parity. Adding a utility floor distinguishes acceptable changes from such losses. We ask for the smallest information cost of satisfying both requirements.
+
+Direct preference optimization (DPO) derives its policy parameterization from a KL-regularized reward problem \cite{2305.18290}. We work with this population objective and supplied rewards. This matters for comparisons between groups. Adding a group-specific constant to every response reward preserves within-group preference comparisons but can change the parity requirement. The rewards must therefore have an agreed origin and scale.
+
+The main result gives a price-based formula for the entire frontier, including exact parity. Its proof handles a separating hyperplane with zero objective coefficient, the case that makes straightforward normalization fail. A second result characterizes the response itself via arbitrarily accurate certificates. An example isolates the distinction between attainment by a policy and attainment by finite prices.
+
+\paragraph{Related work.}
+Ouyang et al.\ study fairness in reward modeling and alignment \cite{2505.23349}. Ramesh et al.\ focus on robustness to labeler groups \cite{2405.20304}. Dual methods for constrained alignment appear in Huang et al.\ \cite{2405.19544} and Latham and Moharrami \cite{2604.00200}. The latter use strict feasibility in their dual analysis. We use the established Gibbs representation and give a finite-dimensional proof for simultaneous pairwise reward constraints that also applies at the boundary.
+
+\newpage
+\section{Model and exact frontier}
+Let $X$ be a finite prompt set, $Y$ a finite response set and $G$ a set of at least two groups. All are nonempty. Write $\mu_x>0$ for the prompt probabilities and $q_{xy}>0$ for the conditional reference probabilities. A policy $p$ has nonnegative rows summing to one. It uses the prompt alone. For a real table $f$, define
+\[
+ \langle p,f\rangle_\mu=\sum_x\mu_x\sum_y p_{xy}f_{xy},
+ \qquad
+ K(p,q)=\sum_x\mu_x\sum_y p_{xy}\log\frac{p_{xy}}{q_{xy}}.
+\]
+We use natural logarithms and zero contribution at $p_{xy}=0$. Group $i$ supplies a reward table $r_i$. Fix positive weights $w_i$ summing to one and let $u=\sum_i w_i r_i$. Write $U(p)=\langle p,u\rangle_\mu$ and $R_i(p)=\langle p,r_i\rangle_\mu$.
+
+For $\epsilon\ge0$, impose $|R_i(p)-R_j(p)|\le\epsilon$ for every pair. Optionally impose $U(p)\ge \tau$. Index the constraints by ordered pairs and one extra index $\star$. Each slack has the form $s_i(p)=b_i+\langle p,f_i\rangle_\mu$.
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Constraint index & Offset $b_i$ & Feature $f_i$\\
+\midrule
+Ordered pair $(j,k)$ & $\epsilon$ & $r_j-r_k$\\
+$\star$ with a utility floor & $-\tau$ & $u$\\
+$\star$ without a floor & $0$ & $0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Let $F$ contain precisely the policies with $s(p)\ge0$. For inverse temperature $\eta\ge0$, write $J(p)=\eta U(p)-K(p,q)$. For a vector $z\ge0$, define
+\begin{align}
+ h_z &= \eta u+\sum_i z_i f_i, &
+ Z_x(z)&=\sum_y q_{xy}\exp h_z(x,y), \label{eq:tilt}\\
+ p_z(y\mid x)&=\frac{q_{xy}\exp h_z(x,y)}{Z_x(z)}, &
+ D(z)&=z^\top b+\sum_x\mu_x\log Z_x(z). \label{eq:dual}
+\end{align}
+\begin{theorem}\label{th:main}
+For every real threshold $a$,
+\[
+  \bigl[\exists p\in F,\ J(p)\ge a\bigr]\quad\Longleftrightarrow\quad
+  \bigl[\forall z\ge0,\ D(z)\ge a\bigr].
+\]
+If $F$ is nonempty, its maximizing policy exists and is unique.
+\end{theorem}
+Taking $\eta=0$ gives the minimum KL cost $\kappa(\epsilon,\tau)=\sup_{z\ge0}[-D(z)]$, with cost $+\infty$ for an empty feasible set. With $\eta>0$, maximizing $J$ is equivalent to maximizing $U-K/\eta$. Both statements refer to the same shared response space.
+
+\paragraph{Relation to preference odds.}
+For positive $\eta$, let $\beta=1/\eta$. From \eqref{eq:tilt}--\eqref{eq:dual} the difference $[h_z(x,y)-h_z(x,y')]/\eta$ equals
+\[
+ \beta\left(\log\frac{p_z(y\mid x)}{q_{xy}}
+            -\log\frac{p_z(y'\mid x)}{q_{xy'}}\right).
+\]
+The normalization cancels for comparisons at a fixed prompt. The group prices modify the reward differences entering the DPO parameterization.
+
+\newpage
+\section{Proof of the threshold equivalence}
+\begin{lemma}[Gap identity]\label{lem:gap}
+For any policy $p$ and nonnegative prices $z$,
+\begin{equation}
+ D(z)-J(p)=K(p,p_z)+z^\top s(p). \label{eq:gap}
+\end{equation}
+In particular, $D(z)=\max_p\{J(p)+z^\top s(p)\}$ over all policies.
+\end{lemma}
+\begin{proof}
+Every partition function is positive. Substitution of $\log p_z=\log q+h_z-\log Z_x$ in the conditional divergence gives
+\[
+ K(p,p_z)=K(p,q)-\langle p,h_z\rangle_\mu+\sum_x\mu_x\log Z_x(z).
+\]
+The conventions at zero make the equality valid on all faces of the simplex. Expanding $h_z$ yields \eqref{eq:gap}. For nonnegative $t$, $t\log t\ge t-1$. Applying this to the likelihood ratio in each row proves $K(p,p_z)\ge0$, with equality at $p_z$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem \ref{th:main}]
+For feasible $p$ both terms in \eqref{eq:gap} are nonnegative, proving the forward implication. For the converse, suppose the threshold is unattainable. Consider the set
+\[
+ C=\{(v_0,v):\exists p\text{ a policy},\quad v_0\le J(p)-a,\quad v\le s(p)\}.
+\]
+It is convex by concavity of $J$ and affinity of the slacks. It is closed because it is the sum of a compact continuous image of the product of simplices and the closed negative orthant. Continuity at zero follows from continuity of $t\log t$ from the right. By hypothesis $0\notin C$. Strict separation gives a linear functional $(\alpha,\lambda)$ and $b'<0$ such that for all policies,
+\begin{equation}
+ \alpha(J(p)-a)+\lambda^\top s(p)< b'. \label{eq:sep}
+\end{equation}
+All coefficients are nonnegative since the functional is bounded above on the downward closed set $C$.
+
+If $\alpha>0$, put $c=\alpha$. If $\alpha=0$, choose an upper bound $B$ on $J(p)-a$ over all policies and put $c=-b'/(|B|+1)$. Then $c>0$ and $cB+b'<0$. In either case $c(J(p)-a)+\lambda^\top s(p)<0$ for every policy. Set $z=\lambda/c$ and evaluate this inequality at $p_z$. Lemma \ref{lem:gap} gives $D(z)<a$, proving the converse even if $F$ is empty.
+
+Finally, nonempty $F$ is compact and convex. The function $t\log t$ is strictly convex on the closed nonnegative half-line. Since every prompt has positive mass, two distinct policies give strict concavity of $J$ along their connecting segment. A maximizer exists by continuity and is unique by strict concavity.
+\end{proof}
+
+\paragraph{Why the boundary matters.}
+At zero tolerance, the two directions of each group difference cannot both have strictly positive slack. A utility floor can also force some probabilities to zero. The argument above does not perturb either constraint, and it never differentiates entropy at a zero coordinate. Strict separation is applied only to thresholds outside the attainable region.
+
+\newpage
+\section{Recovering the response and interpreting prices}
+\begin{corollary}\label{cor:res}
+For $p\in F$, optimality is equivalent to the existence, for every $t>0$, of prices $z\ge0$ such that
+\[
+ K(p,p_z)+z^\top s(p)<t.
+\]
+Any such certificate bounds the loss in regularized objective by $t$.
+\end{corollary}
+\begin{proof}
+If $p$ is optimal, the threshold $J(p)+t$ is impossible. Theorem \ref{th:main} supplies $z$ with $D(z)<J(p)+t$, and \eqref{eq:gap} gives the certificate. Conversely, for any feasible $p'$ one has $J(p')\le D(z)<J(p)+t$. Letting $t$ decrease to zero proves optimality. The same inequality gives the finite tolerance claim.
+\end{proof}
+
+At a finite minimizing price, \eqref{eq:gap} forces $p=p_z$ and $z_i s_i(p)=0$ for all $i$. With only a minimizing sequence, both nonnegative terms tend to zero. This permits convergence to a distribution that assigns zero mass to some replies. The certificate requires a feasible candidate. Small divergence from a tilted policy alone does not verify feasibility.
+
+\subsection{Shape of the information cost}
+At $\eta=0$ and with the floor enabled, the result can be written
+\[
+ \kappa(\epsilon,\tau)=
+ \sup_{z\ge0}\left\{\tau z_\star-\epsilon\sum_{j,k}z_{jk}
+                  -\sum_x\mu_x\log Z_x(z)\right\}.
+\]
+The partition functions here are independent of the two thresholds. Thus the extended cost is jointly convex, nonincreasing in the tolerance and nondecreasing in the floor. If $z$ minimizes $D$ at $(\epsilon,\tau)$, the pair $(-\sum_{j,k}z_{jk},z_\star)$ is a subgradient of the cost. This follows by evaluating the same affine lower bound at any other pair of thresholds.
+
+\subsection{An endpoint with no finite minimizing price}
+Consider one prompt and replies $A,B$. Group one gets reward one on $A$ and zero on $B$, while group two gets zero on both. Let the reference probability of $A$ be $q_A\in(0,1)$. Without a floor, parity imposes $p_A\le\epsilon$. At $\eta=0$ the optimizer has $p_A=\min(q_A,\epsilon)$ by monotonicity of binary KL on $[0,q_A]$. At $\epsilon=0$, the only feasible policy chooses $B$ and costs $-\log(1-q_A)$. Pricing just the binding inequality at $z$ gives $D(z)=\log(1-q_A+q_A e^{-z})$. Its limit equals the negative cost. Every finite tilt assigns positive mass to $A$, so no finite prices attain that limit.
+
+For $0<\epsilon<q_A$, the binding price is finite. Solving $p_z(A)=\epsilon$ gives
+\[
+ z=\log\frac{q_A(1-\epsilon)}{\epsilon(1-q_A)}, \qquad
+ \frac{\partial\kappa}{\partial\epsilon}=-z.
+\]
+The marginal cost of tightening the tolerance diverges as it approaches zero even though total cost stays finite.
+
+\newpage
+\section{Verification and scope}
+The formal development for \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0036.json}{Fair OP-C7, CS-J-FAIR-0036} uses Lean 4.36.0 and the matching Mathlib release. It models the complete product of conditional probability simplices over finite index sets. Equation \eqref{eq:gap} and the separation argument are checked over the reals. The following declarations locate the central steps in the \href{https://github.com/benny108/OpenProblems/blob/research-fair-0036-frontier/research/CS-J-FAIR-0036/Full.lean}{accompanying Lean file}.
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Declaration & Mathematical content\\
+\midrule
+\texttt{Proof.gap} & Identity for arbitrary candidate policies\\
+\texttt{Proof.best} & Existence and uniqueness on a nonempty feasible set\\
+\texttt{Proof.converse} & Strict price bound for an impossible threshold\\
+\texttt{Proof.characterization} & Vanishing residual criterion\\
+\texttt{BR.solution} & The three statements combined\\
+\bottomrule
+\end{tabular}
+\end{center}
+The frontier shape and the binary example in Section 4 are analytic consequences presented here. The machine-checked theorem concerns the threshold test, uniqueness and optimality criterion. The representation gives a finite-dimensional optimization problem but no uniform convergence rate for a price algorithm. The endpoint example explains why imposing a fixed price cap can change the result.
+
+\paragraph{Limitations.}
+Group rewards enter as known cardinal quantities. Estimating comparable scales from preference data needs additional assumptions. A restricted neural policy class can also exclude the Gibbs tilts used in the proof. Extending the formula to empirical logistic training would require a separate argument connecting the training loss to the population objective.
+
+\paragraph{Acknowledgments.}
+We acknowledge the problem catalogue maintained by Boundless Research (contact email: \mbox{\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}}). OpenAI Codex assisted with mathematical derivations, Lean formalization, verification and manuscript preparation.
+
+{\small\begin{thebibliography}{9}\setlength{\itemsep}{3pt}
+\bibitem{2305.18290} Rafael Rafailov, Archit Sharma, Eric Mitchell, Stefano Ermon, Christopher D. Manning, and Chelsea Finn. Direct Preference Optimization: Your Language Model is Secretly a Reward Model. \href{https://arxiv.org/abs/2305.18290}{\textit{arXiv}:2305.18290}, 2024.
+\bibitem{2505.23349} Sheng Ouyang, Yulan Hu, Ge Chen, Qingyang Li, Fuzheng Zhang, and Yong Liu. Towards Reward Fairness in RLHF: From a Resource Allocation Perspective. \href{https://arxiv.org/abs/2505.23349}{\textit{arXiv}:2505.23349}, 2025.
+\bibitem{2405.20304} Shyam Sundhar Ramesh, Yifan Hu, Iason Chaimalas, Viraj Mehta, Pier Giuseppe Sessa, Haitham Bou Ammar, and Ilija Bogunovic. Group Robust Preference Optimization in Reward-free RLHF. \href{https://arxiv.org/abs/2405.20304}{\textit{arXiv}:2405.20304}, 2024.
+\bibitem{2405.19544} Xinmeng Huang, Shuo Li, Edgar Dobriban, Osbert Bastani, Hamed Hassani, and Dongsheng Ding. One-Shot Safety Alignment for Large Language Models via Optimal Dualization. \href{https://arxiv.org/abs/2405.19544}{\textit{arXiv}:2405.19544}, 2024.
+\bibitem{2604.00200} Brenden Latham and Mehrdad Moharrami. Offline Constrained RLHF with Multiple Preference Oracles. \href{https://arxiv.org/abs/2604.00200}{\textit{arXiv}:2604.00200}, 2026.
+\end{thebibliography}}
+\end{document}
