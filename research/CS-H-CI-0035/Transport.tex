@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Transporting Treatment Effects across Strata},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Transporting treatment effects}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0035}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Transporting Treatment Effects across Strata}
 \begin{abstract}
@@ -75,6 +75,24 @@ The first inequality follows by induction. Cauchy--Schwarz now bounds $\E_P|L-1|
 
 At any sample the two squared errors sum to at least $\Delta^2/2$. Weight by the smaller probability and sum to obtain $2R_r(T)\ge3\Delta^2/8$. This proves the lower bound, including when some source strata have zero mass.
 
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=1cm,y=1cm]
+\foreach \y/\a/\b/\t in {2/1/7/Trial population,0.8/4/4/Target population}{
+\fill[ink!12] (0,\y) rectangle (8,\y+.78);
+\fill[ink] (0,\y) rectangle (\a,\y+.78);
+\node[left] at (0,\y+.39) {\t};
+\node[white] at (.5*\a,\y+.39) {$\a/8$};
+\node at (4+.5*\a,\y+.39) {$\b/8$};}
+\node at (2,.4) {$r_1=4$};
+\node at (6,.4) {$r_2=4/7$};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Two strata with stable response laws. The dark stratum moves from one eighth of the trial to half the target. Its fourfold weight amplifies estimation error in a group with few observations.}
+\end{figure}
 \newpage
 \section{Rate inheritance and small subgroups}
 \begin{theorem}
