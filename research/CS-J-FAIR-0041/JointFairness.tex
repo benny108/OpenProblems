@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Joint Fairness of Empirical Scores via Finite Transport Plans},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Joint fairness of empirical scores}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0041}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Joint Fairness of Empirical Scores\\[3pt] via Finite Transport Plans}
 \begin{abstract}
@@ -35,6 +35,25 @@ Dwork et al.\ \cite{dwork} use a task-specific metric to express individual fair
 
 Our test separates two choices. First, a finite set of transport plans accounts for the possible ways to match groups. Second, a weighted quadratic comparison decides feasibility for each plan. Keeping the choices separate is important. A single separating hyperplane for the union could discard distinctions between different matchings.
 
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=1.85cm,y=.14cm,font=\small]
+\draw[->] (0,-2)--(4.45,-2) node[right] {$H$};
+\draw[->] (0,-2)--(0,13) node[right] {Loss};
+\foreach \x/\t in {0/0,2/0.02,4/0.04}{\node[below] at (\x,-2) {$\t$};}
+\foreach \y/\t in {0/0.080,5/0.085,10/0.090}{\node[left] at (0,\y) {$\t$};}
+\draw[dotted] (0,5)--(2,5)--(2,-2) (0,0)--(4,0)--(4,-2);
+\draw[dashed] (0,10)--(4,0);
+\draw[thick] (0,10)--(2.334369,10);
+\draw[thick,domain=2.334369:4,samples=60] plot (\x,{-40+2.5*(6-sqrt(\x))^2});
+\fill (0,10) circle (2pt) (4,0) circle (2pt);
+\fill[orange!85!black] (2,5) circle (2pt);
+\node at (1.05,2.8) {Midpoint};
+\draw[->] (1.58,3.1)--(1.93,4.6);
+\node at (2.5,12) {Minimum loss};
+\end{tikzpicture}
+\par\small Figure 1. The midpoint lies below the feasible loss curve under exact parity (Section 5.2).
+\end{center}
 \newpage
 \section{Three requirements on a finite population}
 Let $i=1,\ldots,n$ index inputs distinguishable by the post-processor. Each has a raw vector $y_i\in[0,1]^d$ and receives one vector $x_i$ in the same cube. The $g\ge2$ groups have positive priors $\pi_a$ summing to one and arbitrary conditional probability vectors $p_a$ on the inputs. An input can include its group. Inputs indistinguishable to the post-processor share a site or are tied by an equality constraint.
