@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Sharp Mean Shifts under Nonresponse},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Mean shifts under nonresponse}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0064}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Sharp Mean Shifts under Nonresponse}
 \begin{abstract}
@@ -77,6 +77,30 @@ For $0\le t\le1$, the map $(1-t)L_G+tH_G$ has the same endpoints and increment b
 \paragraph{Example with three levels.}
 Let the scores be $2,1,0$ with respondent probabilities $(1/5,1/2,3/10)$. At $G=2$, the tails $(1/5,7/10)$ map to $(2/5,17/20)$ above and $(1/10,2/5)$ below. The corresponding missing laws are $(2/5,9/20,3/20)$ and $(1/10,3/10,3/5)$. The resulting mean shift ranges from $-0.40$ to $0.35$. At a missing fraction of $20\%$, the overall mean ranges from $0.82$ to $0.97$.
 
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=5cm,y=3.2cm]
+\fill[ink!10] (0,0)--(.33333,.66667)--(1,1)--(.66667,.33333)--cycle;
+\draw[->] (0,0)--(1.12,0) node[right]{$p_i$};
+\draw[->] (0,0)--(0,1.12) node[above]{$q_i$};
+\draw[dashed] (0,0)--(1,1);
+\draw[thick] (0,0)--(.33333,.66667)--(1,1) node[right]{$H_2$};
+\draw[thick] (0,0)--(.66667,.33333)--(1,1);
+\node at (.86,.38) {$L_2$};
+\draw[dotted] (.5,0) node[below]{$1/2$}--(.5,.75);
+\draw[very thick] (.5,.25)--(.5,.75);
+\fill[ink] (.5,.25) circle (1.6pt) (.5,.75) circle (1.6pt);
+\node[right] at (.52,.22) {$1/4$};
+\node[left] at (.48,.8) {$3/4$};
+\node[below] at (1,0) {$1$};
+\node[below left] at (0,0) {$0$};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Feasible tail probabilities for $G=2$. At observed tail mass $1/2$, the missing tail mass ranges from $1/4$ to $3/4$. The dashed diagonal denotes equal tails.}
+\end{figure}
 \newpage
 \section{What can minimum width select?}
 Define $W(G)=D_+(G)-D_-(G)$. As $G$ increases, $H_G(x)$ increases weakly and $L_G(x)$ decreases weakly. Consequently $W$ is nondecreasing. At $G=1$ both maps are the identity and $W(1)=0$. Minimizing width without a coverage constraint always admits $G=1$.
