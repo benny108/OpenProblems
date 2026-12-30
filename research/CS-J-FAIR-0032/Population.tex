@@ -1,0 +1,77 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Learning a Shared Language Model Router},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Learning a Shared Language Model Router}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0032}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Learning a Shared Language Model Router}
+\begin{abstract}
+How much does a shared model choice cost when survey answers are missing and deployment populations change? We measure excess risk relative to the best shared mixture. Its worst-case rate depends logarithmically on both the number of models and the number of groups. Two models and a single prompt already exhibit the group penalty.
+\end{abstract}
+\section{A common distribution over models}
+Following the survey setting of \href{https://proceedings.mlr.press/v202/santurkar23a.html}{Santurkar et al.\ (ICML 2023)}, consider ordered answers graded from $0$ to $k$, $k\ge1$. Our deployment rule draws one of $m$ autoregressive models with probabilities $w$ independent of both prompt and group. Model $i$ generates a fixed number of binary tokens conditional on the prompt $x$ and preceding tokens. A common rubric gives its grade CDF $F_i(x,r)$. Write $F_w=\sum_i w_i F_i$.
+
+A survey record $b$ contains a prompt, observed grades and a missing count. Its total count is positive. Write $H_j$ for the empirical CDF after filling every blank with grade $j$. Define
+\[
+ \ell_b(w)=\max_{0\le j\le k}\frac1k\sum_{r=0}^{k-1}
+ |F_w(x,r)-H_j(r)|.
+\]
+This equals the largest normalized Wasserstein distance over all completions. Indeed, if a fraction $\lambda_j$ of missing grades equals $j$, the completed CDF is $\sum_j\lambda_j H_j$. Convexity bounds its distance by the largest constant-fill distance, which is attainable. With no blanks all fills coincide.
+
+\section{Expected deployment excess}
+For each group $a$, observe $n$ independent records from $P_a$, independently across groups. The future law $Q_a$ satisfies $\mathrm{TV}(P_a,Q_a)\le\delta$. The laws have finite support. Let $D_Q(w)=\max_a\E_{Q_a}\ell_b(w)$. For a learner $A$ and fixed comparator $w$, set $e=\E_S D_Q(A(S))-D_Q(w)$. The square below is taken after averaging over training samples.
+\begin{theorem}
+For $m,g\ge2$, $n\ge1$ and $0\le\delta\le1$, let
+\[
+ L=\lfloor\log_2 m\rfloor+\lfloor\log_2 g\rfloor,\qquad
+ R=\min\{1,\delta^2+L/n\}.
+\]
+Every menu admits a learner with $(\max\{e,0\})^2\le600000R$ uniformly over worlds and comparators. Some three-token menu forces $e\ge0$ and $e^2\ge R/2097152$ for each learner in some world against some comparator, even with complete responses.
+\end{theorem}
+\newpage
+\section{Why a second group can change the optimum}
+For $0<\epsilon<1$, consider two model types with cumulative probabilities $(1/4,3/4)\pm(1/8,1/8)$. Let $u$ be the weight on the positive type minus that on the negative type. A group returns grade zero with probability $(1+\epsilon)/2$ and grade two otherwise, with one response per record. Its risk is $1/2-\epsilon u/8$. Reversing the frequencies reverses the slope.
+\begin{center}
+\begin{tikzpicture}[x=3.3cm,y=1.15cm,ink]
+\draw[->] (-1.16,0)--(1.24,0) node[right] {$u$};
+\draw[->] (-1.12,-1.3)--(-1.12,1.45) node[above] {Risk};
+\foreach \x in {-1,0,1}{\draw (\x,.04)--(\x,-.04) node[below=3pt] {$\x$};}
+\node[left] at (-1.12,0) {$1/2$};
+\draw[dashed] (-1,-1)--(1,1);
+\draw[thick] (-1,1)--(1,-1);
+\draw[very thick] (-1,1)--(0,0)--(1,1);
+\fill (0,0) circle (2pt) (1,-1) circle (2pt);
+\node[above] at (.78,1) {Both preferences};
+\node[left] at (.72,-1.17) {One preference};
+\end{tikzpicture}
+\par\small Figure 1. The upper envelope is minimized at zero when both preferences occur. With only the decreasing line, the optimum is $u=1$.
+\end{center}
+\paragraph{Lower bounds.}
+At baseline all $g$ groups agree. In alternative $a$ only group $a$ reverses. The uniform mixture likelihood ratio has variance equal to the single-group ratio variance divided by $g$, by independence. Thus a reversal can remain hard to detect up to $n\epsilon^2$ of order $\log g$. Figure 1 shows why a learner cannot choose a nearly optimal weight in both cases. This construction uses a single prompt and no shift.
+
+For the menu term, encode independent signs in a prompt and bias only coordinate $i$ by $\epsilon$. Model $j$ uses sign $j$ to select a type. Against grade zero the resulting risk is $1/2-\epsilon w_i/8$. The likelihood ratio second moment $(1+\epsilon^2)^n$ limits how much weight the learner can place on the hidden coordinate. Finally, two future populations can move mass $\delta$ from a common source toward opposite grades while producing identical training data.
+\paragraph{Upper bound.}
+A maximizing fill and the signs of its CDF errors give a supporting linear loss for the router. Online updates over models and groups, with an auxiliary group comparison for sampling error, bound expected source excess by
+$[L+\lfloor\log_2 g\rfloor+3+54n\eta^2]/(n\eta)$ for $0<\eta\le1/32$.
+Averaging routers preserves the bound by convexity. Bounded loss adds at most $2\delta$ to excess under transfer. For $R<1$ use $\eta=1/(32\lceil\sqrt{n/L}\rceil)$, otherwise use the unit loss bound.
+
+\small\paragraph{Source and credit}
+\href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-J-FAIR-0032.json}{Boundless Research, CS-J-FAIR-0032} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with analysis, writing and formalization. The companion Lean 4 proof checks the curated statement under the assumptions above.
+\end{document}
