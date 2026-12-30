@@ -1,0 +1,99 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp Widths for Tail Treatment Effects},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Sharp Widths for Tail Treatment Effects}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0076}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp Widths for Tail Treatment Effects}
+\begin{abstract}
+How much uncertainty remains when potential outcomes are known only through their supports? We derive exact covering intervals for two lower-tail effects in a finite population. At fixed support spans, the range of possible widths for the tail of individual effects lies inside the corresponding range for the difference of marginal tails. A two-atom example makes the inclusion strict.
+\end{abstract}
+\section{What the support information identifies}
+Consider a finite population with known masses $p_i\ge0$ summing to one. Each atom has treated and control outcomes $a_i,b_i$ in given sets with attained extremes $[x_i,x_i+d_i]$ and $[y_i,y_i+e_i]$ respectively. Brackets denote the interval hulls. The sets may have gaps. We allow all supported combinations without imposing fixed marginal laws.
+
+At tail mass $0<t\le1$, define lower conditional value at risk and its upper counterpart by
+\[
+ R(z)=\min_{0\le w\le p,\ \sum_i w_i=t}\frac{1}{t}\sum_i w_i z_i,
+ \qquad U(z)=-R(-z).
+\]
+The weights can split an atom at the tail cutoff. The feasible set is compact and contains $tp$. Following the distinction in [1], consider two functionals
+\[
+ F_M(a,b)=R(a)-R(b),\qquad F_J(a,b)=R(a-b).
+\]
+The first evaluates each arm on its own lower tail. The second finds the units with the smallest individual effects.
+
+\begin{theorem}
+For either functional $F$, the shortest closed interval covering all compatible values is
+\[
+ [F(x,y+e),\, F(x+d,y)].
+\]
+\end{theorem}
+\begin{proof}
+Every feasible weight is nonnegative, so $R$ is increasing in each coordinate. Both functionals increase weakly in $a$ and decrease weakly in $b$. The displayed endpoints therefore bound all values. Each endpoint is feasible by simultaneous selection of support extremes. Any covering interval must contain both.
+\end{proof}
+The interval width measures identification uncertainty. Increasing sample size alone cannot remove it if the support information stays unchanged.
+
+\newpage
+\section{Moving the supports while preserving their spans}
+\begin{theorem}
+Allow independent translations of all support sets while holding $d,e$ fixed. The smallest and largest widths are as follows.
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Functional & Minimum width & Maximum width\\
+\midrule
+Marginal contrast $F_M$ & $R(d)+R(e)$ & $U(d)+U(e)$\\
+Individual effects $F_J$ & $R(d+e)$ & $U(d+e)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{theorem}
+\begin{proof}
+As a minimum of linear functionals, $R$ is superadditive. Applying this to $z,h$ and then to $z+h,-h$ gives
+\[
+ R(h)\le R(z+h)-R(z)\le U(h).
+\]
+Equality on the left occurs at $z=0$ and on the right at $z=-h$. The marginal width adds two such increments with independent baselines $x,y$. The joint width uses baseline $x-y-e$ and span $d+e$. Each required baseline is attainable.
+\end{proof}
+Superadditivity of $R$ and subadditivity of $U$ give the nested ranges of extreme widths. This compares extrema over translations. It does not order the two widths for every fixed pair of baselines.
+
+\begin{center}
+\begin{tikzpicture}[x=9cm,y=1.55cm,ink,font=\small]
+\fill[blue!10] (0,0)--(0,2)--(.5,2) -- plot[domain=.5:1,samples=70] (\x,{1/\x}) -- plot[domain=.5:1,samples=70] ({1.5-\x},{2-1/(1.5-\x)})--(0,0)--cycle;
+\draw[->] (0,0)--(1.07,0) node[right] {$t$};
+\draw[->] (0,0)--(0,2.34) node[above] {Width};
+\draw[thick] (0,2)--(.5,2) -- plot[domain=.5:1,samples=70] (\x,{1/\x});
+\draw[thick] (0,0)--(.5,0) -- plot[domain=.5:1,samples=70] (\x,{2-1/\x});
+\draw[dotted] (.5,0)--(.5,2) (1,0)--(1,1);
+\draw[red!70!black,very thick,dashed] (0,1)--(1,1);
+\foreach \i in {0,1,2} \node[left] at (0,\i) {\i};
+\foreach \i in {.25,.5,.75,1} \node[below] at (\i,0) {$\i$};
+\node at (.29,1.55) {Marginal width range};
+\node[red!70!black] at (.29,.65) {Joint width};
+\end{tikzpicture}
+
+\small Figure 1. Two equal masses with $d=(1,0)$ and $e=(0,1)$. The joint width stays at one. The marginal extremes are $\max(0,2-1/t)$ and $\min(2,1/t)$.
+\end{center}
+For a single uncertain atom of mass $r$ and span $D$, the maximum width is $D\min(1,r/t)$. The upper tail can allocate exactly $\min(r,t)$ mass to that atom.
+
+\small\noindent\textbf{Verification.} Bin Huang, assisted by OpenAI Codex. Lean 4.36.0 checks both theorems and the single-atom formula in \texttt{Full283.lean} and the nesting inequalities in \texttt{Nesting.lean}. Problem \href{https://github.com/BoundlessResearch/OpenProblems/pull/1994}{CS-H-CI-0076}, Boundless Research.
+
+\noindent [1] N. Kallus. \href{https://arxiv.org/abs/2201.05893}{Treatment Effect Risk: Bounds and Inference}. arXiv:2201.05893.
+\end{document}
