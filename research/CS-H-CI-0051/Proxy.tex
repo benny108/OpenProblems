@@ -794,6 +794,30 @@ Under $P_0$ each empirical cell frequency is within relative error $n^{-1/3}$ wi
 
 At $\lambda=0.1$, $\tau=0.4$, $\rho=0.001$, $\varepsilon=0.18$, the break-even ratio $k/c=I_A/I_R$ is about $50.67$. Lean checks the penalty comparison and derivative numerator factorization. The limit is proved on paper.
 \newpage
+\section{One policy for all random-assignment laws}
+Keep the fixed parameters of page 22. At $t=0$ only the proxy product moment $r$ affects the routine law $P_r$ of $(TA,TB)$. Write $H_s$ for the audit sign law of mean $s$, and $P(s,a,a',z)$ for a routine sign-pair law. Put
+\[
+ Z=[\max\{2\lambda-1,\lambda^2-\rho\},\min\{1,1/4+\rho\}],
+ \qquad m(z)=\sqrt{\max\{\lambda^2,z-\rho\}},
+\]
+\[
+ I(r)=\min_{z\in Z}\KL(P_r\Vert P(v,m(z),m(z),z)),\qquad
+ J(r)=\max\{I(r)/c,I_A/k\}.
+\]
+\begin{theorem}[Unknown proxy dependence]
+A single family of uniformly valid policies, independent of $r$, achieves expected cost $(1+o(1))\log(1/\alpha)/J(r)$ uniformly for $r\in Z$ as $\alpha\downarrow0$. This leading term is optimal at each $r$.
+\end{theorem}
+\paragraph{Proof.}
+The cell and dependence constraints imply $z\in Z$. Conversely $m(z)$ is feasible for both means since $2m(z)\le1+z$ and $|z-m(z)^2|\le\rho$. Any feasible pair has $a+a'\ge2m(z)$ by the arithmetic-geometric mean inequality. Within each of the agreement and disagreement groups the two null probabilities are equal. At fixed $z$, choosing $s=v$ and both means $m(z)$ maximizes both products of paired cell probabilities over $s\ge v$. This minimizes divergence, ignoring groups of zero null mass. The audit minimum occurs at the same alignment. Take a minimizing $z$ and let $s\downarrow v$ from above with these means in the page 20 test. The support stays fixed and the lower bound is $K_\alpha/J(r)$.
+
+For either source let $f(q)$ be the minimum divergence from a probability vector $q$ to the compact family of its laws with $s\ge v$. This is continuous on the simplex. Compactness and lower semicontinuity give the lower limit inequality. For the upper one use any near-minimizing full-support law. Such laws suffice since the only possible missing routine cells occur at $z=1$ (both treatment signs have positive probability). There the means coincide and one may decrease $z$ slightly keeping the means fixed. Divergence converges whenever finite.
+
+Take $L=\log(2/\alpha)$ and estimate $r$ by projecting the average of $AB$ from $\lceil\sqrt L\rceil$ fresh triples onto $Z$. For each source minimize $f$ on the closed maximum-norm ball of radius $L^{-1/8}$ around its estimated null law ($P_{\hat r}$ or $H_0$), intersected with the simplex. Choose the larger minimum per unit price. Call its unscaled minimum $B$. For large $L$, $B$ is bounded away from zero by the audit option. Choose the least positive $n$ with $nB\ge L+4\log(n+1)$. Report $1+\varepsilon$ if the fresh empirical law of size $n$ lies in the chosen ball. Otherwise use fresh audits at error $\alpha/2$. Use only that fallback if $B=0$.
+
+Conditionally on the pilot, under $s>v$ each accepted type has probability at most $\exp(-nB)$ by the multinomial formula. There are at most $(n+1)^4$ types. Under any null, Hoeffding puts the estimated center and fresh frequencies each within half the radius of truth with probability tending uniformly to one. Uniform continuity gives $B$ divided by the chosen price equal to $J(r)+o(1)$ in probability. Since $nB=L+O(\log L)$ uniformly, total cost is $O(L)$ and the pilot and fallback contribute $o(L)$ in expectation.\hfill$\square$
+
+Lean checks symmetric feasibility and both cell-product inequalities. The policy and convergence arguments are on paper.
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
