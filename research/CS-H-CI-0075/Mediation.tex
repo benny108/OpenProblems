@@ -1,0 +1,97 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={The Cost of Replacing Natural Direct Effects},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape The Cost of Replacing Natural Direct Effects}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0075}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{The Cost of Replacing Natural Direct Effects}
+\begin{abstract}
+How large can the error be when a randomized mediator draw replaces an individual's natural mediator? Given finite baseline and mediator spaces and binary outcomes, we compute the largest absolute discrepancy over couplings with specified marginals. A single joint law realizes all cellwise extrema for each endpoint. Two linear certificates provide an equivalent test for a prescribed tolerance.
+\end{abstract}
+\section{Which quantities are fixed?}
+Let $X$ be a baseline stratum with mass $w_x>0$. Write $M_0$ for the control mediator and $Y_{am}$ for the binary outcome under treatment $a\in\{0,1\}$ and mediator setting $m$. We take as inputs
+\[
+ q_{xm}=\Pr(M_0=m\mid X=x),\qquad
+ y_{xam}=\Pr(Y_{am}=1\mid X=x).
+\]
+These probabilities need not identify the joint law. The natural contrast $N$ averages $Y_{1M_0}-Y_{0M_0}$. Drawing the mediator independently of the response table conditional on $X$ instead gives
+$I=\sum_{x,m}w_x q_{xm}(y_{x1m}-y_{x0m})$.
+
+\begin{theorem}
+Suppressing $x,m$ inside each summand, define
+\begin{align*}
+ L&=\sum_{x,m}w_x\big[\max(0,q+y_1-1)-\min(q,y_0)\big],\\
+ U&=\sum_{x,m}w_x\big[\min(q,y_1)-\max(0,q+y_0-1)\big].
+\end{align*}
+The smallest and largest compatible $N$ are $L$ and $U$. The greatest possible $|N-I|$ equals $\max(I-L,U-I)$.
+\end{theorem}
+
+\begin{center}
+\begin{tikzpicture}[x=4.4cm,y=.84cm,ink]
+\draw[->] (-1.22,0)--(1.26,0);
+\draw[line width=2pt] (-1,0)--(1,0);
+\foreach \x/\lab in {-1/L,0/I,1/U}{
+\fill (\x,0) circle (2.6pt);
+\node[below] at (\x,-.08){$\lab=\x$};}
+\draw[<->] (-1,.48)--node[above]{$I-L=1$}(0,.48);
+\draw[<->] (0,.48)--node[above]{$U-I=1$}(1,.48);
+\end{tikzpicture}
+
+\small Figure 1. In a single stratum with two equally likely mediator levels and all outcome probabilities equal to one half, the same inputs permit either sign of the natural effect.
+\end{center}
+For example, setting $Y_{1m}=\ind\{M_0=m\}$ and $Y_{0m}=1-Y_{1m}$ gives $N=1$ in Figure 1. Swapping arms gives $N=-1$. Independent response bits give $N=0$. The largest compatible error therefore need not be the actual error.
+
+\newpage
+\section{Constructing both endpoints}
+\begin{proof}[Proof of Theorem 1]
+Within stratum $x$, let $t_a=\Pr(M_0=m,Y_{am}=1\mid X=x)$. The two marginal events give the Fréchet bounds
+\[
+ \max(0,q+y_a-1)\le t_a\le\min(q,y_a).
+\]
+Summing $w_x(t_1-t_0)$ proves the bounds on $N$. For $U$, select the upper endpoint for every treated bit and the lower endpoint for every control bit. Reverse these choices for $L$. First draw $M_0$ from $q_{x\cdot}$. Conditional on its realized value $j$, generate all bits independently using Figure 2.
+\begin{center}
+\begin{tikzpicture}[ink,box/.style={draw,rounded corners,align=center,inner sep=6pt}]
+\node[box] (a) at (0,0){Draw $M_0=j$};
+\node[box] (b) at (4.6,.78){$t_a/q$};
+\node[box] (c) at (4.6,-.78){$(y_a-t_a)/(1-q)$};
+\node[box] (d) at (9,0){Generate\\$Y_{am}$};
+\draw[->] (a)--node[above,sloped]{$j=m$}(b);
+\draw[->] (a)--node[below,sloped]{$j\ne m$}(c);
+\draw[->] (b)--(d);
+\draw[->] (c)--(d);
+\end{tikzpicture}
+
+\small Figure 2. Conditional success probabilities for one bit. Every bit uses the same realized mediator. Zero-probability branches can be assigned probability zero.
+\end{center}
+The bounds put both probabilities in $[0,1]$ on branches of positive mass. Weighting the branches gives $t_a$ and $y_a-t_a$, respectively, including at $q=0,1$. Their sum restores each prescribed marginal. Thus a single coupling realizes all choices simultaneously. The greatest absolute deviation occurs at an endpoint.
+\end{proof}
+\section{Certifying a tolerance}
+Write $p$ for masses on complete response tables with baseline and mediator included. Encode normalization and the marginal equalities in both directions as $Ap\le b$. Let $c$ be the atomwise natural contrast minus the contrast averaged over $q$. For each sign $s\in\{-1,1\}$, the required certificate is
+\[
+ v_s\ge0,\qquad A^\top v_s\ge s c,\qquad b^\top v_s\le\varepsilon.
+\]
+Multiplying by any feasible $p\ge0$ proves sufficiency. Conversely, the feasible set is nonempty by the construction above and lies in the probability simplex. Finite linear programming duality applied to each signed objective supplies the certificates whenever the worst gap is at most $\varepsilon$.
+
+\small
+\paragraph{Scope and credit.}
+[1] Miles et al., \href{https://arxiv.org/abs/1509.01652}{On Partial Identification of the Pure Direct Effect}.
+[2] Yu, Ge and Elwert, \href{https://arxiv.org/abs/2407.02671}{Detecting and Understanding the Difference between Natural Mediation Effects and Their Randomized Interventional Analogues}.
+The \href{https://github.com/BoundlessResearch/OpenProblems/pull/1970}{F7 formalization} takes marginals as given. OpenAI Codex assisted with writing and Lean. We acknowledge Boundless Research (contact email: boundlessresearchteam@gmail.com).
+\end{document}
