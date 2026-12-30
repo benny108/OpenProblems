@@ -521,7 +521,13 @@ By independence, $\min(A_{01},A_{12})^m\le59/112$. Thus
  m\ge\left\lceil\frac{\log(59/112)}{\log\min(A_{01},A_{12})}\right\rceil
  =60{,}626{,}215.
 \]
-This improves the two-law count of $48{,}401{,}148$ at this tolerance. Theorem 6 still gives a sufficient count of $297{,}859{,}062$. Lean verifies the three-law inequality. The application and numerical evaluation above are separate calculations.
+This improves the two-law count of $48{,}401{,}148$ at this tolerance. Theorem 6 still gives a sufficient count of $297{,}859{,}062$. 
+\paragraph{Exact verification of the integer lower bound.}
+The Lean proof avoids evaluating logarithms. It bounds both single-pair affinities from below by $x=0.999999989427652285$ using rational lower bounds on the square roots of the cell probability products. Starting from $1$, read the binary digits of $60{,}626{,}214$ from left to right. At each digit $i$, square the current lower bound, multiply by $x^i$, and round down to 19 decimal places. Each step preserves a lower bound on the power for the current binary prefix. After 26 steps,
+\[
+ x^{60{,}626{,}214}\ge 0.5267857189995082688>59/112.
+\]
+Every smaller exponent also violates the three-law inequality. This certifies the necessary count for all routine sample sizes without a floating-point comparison.
 
 \newpage
 \paragraph{Design implications.}
