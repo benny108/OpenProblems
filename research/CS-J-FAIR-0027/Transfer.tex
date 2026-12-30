@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Sharp Fairness Transfer Bounds for Structured and Sequential Decisions},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Sharp fairness transfer bounds}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0027}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Sharp Fairness Transfer Bounds for\\[3pt] Structured and Sequential Decisions}
 \begin{abstract}
@@ -34,6 +34,22 @@ Fair OP-C8 \cite{op} asks for transfer bounds with matching lower bounds. We tak
 
 Bian and Abate \cite{bian} obtain a sharp single-process trace bound in an approximate bisimulation setting. We use the same horizon factor under a direct row constraint. Attaining the sum of two such bounds requires balancing the initial group means. Our construction does this even when the two budgets differ and their accumulated effects exceed one.
 
+
+\begin{center}
+\begin{tikzpicture}[ink,x=1cm,y=1cm,font=\small,st/.style={circle,draw,minimum size=17pt,inner sep=0pt}]
+\foreach \x/\g/\p/\a/\b in {0/1/d/0/1,7/2/e/1/0}{
+\begin{scope}[xshift=\x cm]
+\node[st] (o) at (0,0) {$o$};
+\node[st] (a) at (-2,0) {$\a$};
+\node[st] (b) at (2,0) {$\b$};
+\draw[->] (o) -- node[above] {$\p$} node[below] {Source} (a);
+\draw[->,dashed] (o) -- node[above] {$\p$} node[below] {Target} (b);
+\draw[->] (o) edge[loop above] node {$1-\p$} (o);
+\node at (0,-.7) {Group \g};
+\end{scope}}
+\end{tikzpicture}
+\par\small Figure 1. Each group starts at $o$. The two environments share a stay probability but send departures to opposite absorbing states. Section 5 gives the terminal scores.
+\end{center}
 \newpage
 \section{Four audits of structured outputs}
 Let $p,r$ be the source laws of the two groups on a finite record space $X$, with target laws $q,s$. Write $pf=\sum_{i\in X}p_i f(i)$ and
