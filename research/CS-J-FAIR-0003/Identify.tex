@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Identification Tests for Causal Fairness},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Causal fairness and response types}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0003}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Identification Tests for Causal Fairness}
 \begin{abstract}
@@ -36,6 +36,24 @@ For each observed event $o$ specify $M_{ot}$, its probability under type $t$ and
 A numerical query $Q$ is identified precisely when it agrees on every such pair. For identification at a specified observed law, intersect $K$ with the corresponding observation equations first.
 
 In the terminology of causal fairness [2], $Q$ may compare outcomes under alternative protected attributes or along selected paths. For a text classifier, a type could encode both decisions for a record generated with two different attribute markers. Seeing one version per record does not in general reveal the probability of a change in decision.
+
+\begin{center}
+\begin{tikzpicture}[ink,x=.86cm,y=.67cm]
+\foreach \x/\a/\b/\f in {0/1/0/0,7/0/1/1}{
+\begin{scope}[xshift=\x cm]
+\foreach \i/\u/\v in {0/\a/\b,1/\b/\a}{
+\node[left] at (0,-\i) {$\i$};
+\node at (\i+.5,.79) {$\i$};
+\foreach \j/\z in {0/\u,1/\v}{
+\ifnum\z=0 \node at (\j+.5,-\i) {$0$};
+\else \fill[ink!16] (\j,-\i-.5) rectangle ++(1,1);
+\node at (\j+.5,-\i) {$1/2$};\fi}}
+\draw (0,.5) rectangle (2,-1.5) (0,-.5)--(2,-.5) (1,.5)--(1,-1.5);
+\node[right] at (2.15,-.5) {$P(\mathrm{flip})=\f$};
+\end{scope}}
+\end{tikzpicture}
+\par\small Figure 1. Rows give $Y_0$ and columns give $Y_1$. Both laws have success rate $1/2$ in each arm. Only the law on the right changes every individual decision.
+\end{center}
 \newpage
 \section{One certificate for a family of queries}
 Fix $r$ real features $\phi_i(p)$ before choosing coefficients $c,d\in\R^r$. Write
