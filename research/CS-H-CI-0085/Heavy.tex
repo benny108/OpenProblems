@@ -1,0 +1,90 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Quantile Growth and Treatment Effects},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Quantile Growth and Treatment Effects}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0085}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Quantile Growth and Treatment Effects}
+\noindent\textbf{Abstract.} Does a finite $(2+\epsilon)$ moment force a quarter-power rate for distributional treatment effects? We give a finite-sample answer for two identified arms. At fixed confidence, a pointwise CDF contrast has rate $n^{-1/2}$. Quantile contrasts have rates $n^{-1/2}$ and $n^{-1/4}$ under linear and quadratic lower growth, respectively. Bounded outcomes suffice for every lower bound. A separate result concerns rare subgroups.
+
+\section*{Local growth and estimation}
+Let $F_a$ denote the outcome CDF in arm $a\in\{0,1\}$. In each arm we observe $n$ outcomes with this common law. At any fixed threshold the indicators are pairwise independent within each arm. Dependence across arms is allowed. Write $\Delta$ for treated minus control, $x_a=\inf\{t:F_a(t)\ge\tau\}$ for fixed $0<\tau<1$, and $m=\min(\tau,1-\tau)$. For $k=1,2$, assume in each arm
+\[
+ F_a(x_a-h)\le\tau-h^k/4,\qquad F_a(x_a+h)\ge\tau+h^k/4
+ \quad(0<h,\ h^k/4\le m). \tag{1}
+\]
+\begin{center}
+\begin{tikzpicture}[x=4.8cm,y=2.25cm,font=\small]
+\definecolor{warm}{RGB}{159,68,21}
+\draw[->] (0,0)--(1.1,0) node[right] {$h$};
+\draw[->] (0,0)--(0,1.13) node[above] {$4b$};
+\draw[thick,ink] (0,0)--(1,1);
+\draw[thick,warm,domain=0:1,samples=60] plot (\x,{\x*\x});
+\draw[dashed] (0,.25)node[left]{$1/4$}--(.5,.25)--(.5,0)node[below]{$1/2$};
+\draw[dashed] (.25,.25)--(.25,0)node[below]{$1/4$};
+\fill[ink] (.25,.25) circle (2pt);
+\fill[warm] (.5,.25) circle (2pt);
+\node[anchor=west,ink] at (1.31,.85) {Linear growth: $4b=h$};
+\node[anchor=west,warm] at (1.31,.55) {Quadratic growth: $4b=h^2$};
+\node[anchor=west] at (1.31,.15) {Here $b=1/16$.};
+\end{tikzpicture}
+\end{center}
+\noindent{\small\textbf{Figure 1.} A vertical CDF error budget $b$ gives different horizontal radii. At the marked level the quadratic class needs twice the radius of the linear class.}
+
+\begin{theorem}
+Put $b=4/\sqrt n$. The empirical CDF contrast at fixed $t$ has absolute error at most $2b$ with probability at least $31/32$. Under (1) and $b\le m$, the empirical lower quantile contrast has error at most $2(4b)^{1/k}$ with probability at least $15/16$.
+\end{theorem}
+\begin{proof}
+The empirical CDF at a fixed threshold has variance at most $1/(4n)$. Chebyshev bounds the probability of error at least $b$ by $1/64$. Use two thresholds in total for the CDF contrast, one per arm. For quantiles use four, at $x_a\pm(4b)^{1/k}$. On the good event (1) brackets each empirical crossing of $\tau$. Subtracting doubles the radius. Reordering observations leaves all counts unchanged.
+\end{proof}
+\newpage
+\section*{Matching lower bounds}
+Set $u=m/(4\sqrt n)$ and $d=(4u)^{1/k}$. Controls equal zero. Treated observations independently equal zero with probability $\tau\pm u$ and equal $d$ otherwise. The quantiles are $0$ and $d$. For $h<d$, the plateau differs from $\tau$ by $u\ge h^k/4$. Outside the two support points the CDF is zero or one. At $h=d$ the left endpoint in the second law has CDF $\tau-u$. Thus both laws satisfy (1).
+\begin{center}
+\begin{tikzpicture}[x=3cm,y=2.15cm,font=\small]
+\foreach \i/\p/\q/\s in {0/.65/0/+,2.45/.35/d/-}{
+\begin{scope}[shift={(\i,0)}]
+\draw[->] (-.36,0)--(1.42,0) node[right]{$t$};
+\draw[dashed] (-.36,.5)node[left]{$\tau$}--(1.38,.5);
+\draw[very thick,ink] (-.35,0)--(0,0) (0,\p)--(1,\p) (1,1)--(1.36,1);
+\draw[densely dotted,ink] (0,0)--(0,\p) (1,\p)--(1,1);
+\fill[ink] (0,\p) circle(1.7pt) (1,1) circle(1.7pt);
+\node[below] at (0,0){$0$};\node[below] at (1,0){$d$};
+\node at (.5,1.24){$F_{\s}(0)=\tau\s u$};
+\node at (.5,-.39){Quantile $\q$};
+\end{scope}}
+\end{tikzpicture}
+\end{center}
+\noindent{\small\textbf{Figure 2.} Schematic CDFs. Moving $2u$ probability mass between the endpoints moves the quantile by the full support width. Vertical separation is exaggerated.}
+\begin{theorem}
+For every estimator, one law has probability at least $1/8$ of absolute quantile contrast error exceeding $d/4$. Without (1) take $d=1$ for all $n$. For the CDF contrast at zero, $d=1$ gives the same probability bound at radius $u/2$.
+\end{theorem}
+\begin{proof}
+For $v=u/m$ and $a\in\{\tau,1-\tau\}$, $\sqrt{a^2-u^2}\ge a(1-v^2)$. Summing and taking products gives sample affinity $\sum_z\sqrt{P_z Q_z}\ge(1-v^2)^n\ge 3/4$. The two success intervals are disjoint in each claim. At every sample $z$, at least one failure indicator $I_P,I_Q$ equals one. Completing a square gives
+$4\sqrt{P_z Q_z}\le P_z+Q_z+4(P_z I_P+Q_z I_Q)$.
+Summing gives total failure at least $1/4$. All outcomes lie in $[0,1]$.
+\end{proof}
+\noindent\textbf{Conditional limit.} With subgroup probability $p$ and $np\le1/4$, even paired potential outcomes cannot ensure uniform accuracy. Let both equal zero except that treated outcomes in the subgroup equal $0$ or $1$ across two worlds. With probability $(1-p)^n\ge3/4$ the data coincide on the all-outside sample. Each target differs by one, forcing error above $1/4$ in one world for any deterministic estimator. This addresses subgroup coverage, leaving nuisance regression rates open.
+
+\small\noindent\textbf{Sources and verification.} Boundless Research, \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0085.json}{A17};
+\href{https://proceedings.mlr.press/v206/kallus23a.html}{Kallus and Oprescu (2023)}, conditional effects;
+\href{https://arxiv.org/abs/1204.5633}{Sharipov and Wendler (2013)}, quantile limits.
+\href{https://github.com/benny108/OpenProblems/tree/9d416280ba37a7060f940d14433d5694ea0d91e4/research/CS-H-CI-0085}{Local Lean 4 proof and statement}. OpenAI Codex assisted with derivations, code and writing.
+\end{document}
