@@ -23,7 +23,7 @@
 \begin{document}
 \paperstart{Calibrating Sensitivity with\\[3pt]Dependent Proxies and Audits}
 \begin{abstract}
-How many audited records can two imperfect measurements of a hidden confounder replace? We study a symmetric binary model in which the measurements may have correlated errors. We derive the exact set of compatible treatment odds ratios and a finite-sample upper confidence bound with an explicit formula for the largest feasible alignment. Two alternatives give matching lower bounds for fixed confidence. Near random assignment, sampling noise in the treatment--proxy correlations determines precision. Further from random assignment, uncertainty in the proxy reliabilities can dominate. We also show that a bound valid under dependent errors must sometimes remain wide even when the errors are independent. An independent audit sample limits this loss.
+How many audited records can two imperfect measurements of a hidden confounder replace? We study a symmetric binary model in which the measurements may have correlated errors. We derive the exact set of compatible treatment odds ratios and a finite-sample upper confidence bound with an explicit formula for the largest feasible alignment. Two alternatives give matching lower bounds for fixed confidence. Near random assignment, sampling noise in the treatment--proxy correlations determines precision. Further from random assignment, uncertainty in the proxy reliabilities can dominate. We also show that a bound valid under dependent errors must sometimes remain wide even when the errors are independent. For fixed positive dependence tolerance, we derive the sharp leading constant for audit complexity as the target error vanishes, even if the routine sample grows arbitrarily fast.
 \end{abstract}
 
 \section{The calibration problem}
@@ -560,6 +560,58 @@ The final fraction is the maximum allowed by the theorem. All smaller counts are
 With the same spacing and weight, $k=10,20,40$ give respective lower bounds of $73{,}897{,}359$, $75{,}505{,}780$ and $75{,}540{,}076$. Longer chains reduce the endpoint contribution but extend into regions where the audit laws are easier to distinguish. Lean verifies the finite-chain inequality. The accompanying \texttt{Chain.py} checks the model constraints and numerical bounds with rational and integer arithmetic.
 
 \newpage
+\section{Sharp audit complexity at fixed confidence}
+Let $M_n(\varepsilon)$ be the smallest audit count admitting a statistic with the uniform guarantee in Theorem 6. Fix the parameters of Section 2, including $\rho>0$, and $0<\alpha<1/2$. Let $\Phi$ be the standard normal distribution function and $z_\alpha=\Phi^{-1}(1-\alpha/2)$. Define
+\[
+ V(t)=g'(t)^2(1-t^2)=4(1+t)/(1-t)^3.
+\]
+\begin{theorem}[Leading constant]
+For every integer sequence $n=n(\varepsilon)\ge1$,
+\[
+ \lim_{\varepsilon\downarrow0}\varepsilon^2 M_n(\varepsilon)
+ =4z_\alpha^2 V(\tau).
+\]
+\end{theorem}
+\paragraph{Upper bound.}
+Fix $C>4z_\alpha^2 V(\tau)$ and take $m=\lceil C/\varepsilon^2\rceil$. Write $f(w)=g(\min\{3/4,w\})$. Report $f(\overline W)+\varepsilon/2$, projected onto $[1,g(\tau)]$. Projection cannot increase distance from the target. For any sequence of parameters, pass to a subsequence with $t\to t_*\in[0,\tau]$. The bounded independent audit signs have variance $1-t^2\ge3/4$, so the triangular-array central limit theorem and Taylor expansion give
+\[
+ \sqrt m\,[f(\overline W)-g(t)]\ \Longrightarrow\ N(0,V(t_*)).
+\]
+Indeed the truncation is inactive with probability tending to one and the Taylor remainder is $O_p(m^{-1})$. Since $V$ is increasing, the limiting probability of absolute error at most $\varepsilon/2$ before the shift is at least $2\Phi(\sqrt C/(2\sqrt{V(\tau)}))-1>1-\alpha$. Any sequence violating uniform coverage would have such a subsequence, a contradiction.
+
+\paragraph{Lower bound via exact overlap.}
+For adjacent full sample laws in Theorem 7 put $D_j=\sum_\omega\min(P_j(\omega),P_{j+1}(\omega))$. Each outcome is above the first interval or below the second, so $D_j\le U_j+L_{j+1}$ and
+\[
+ \sum_{j=0}^{k-1}D_j\le(k+1)\alpha .
+\]
+This inequality is verified in Lean. For fixed $k\ge1$ and $\eta>0$, take $x_j=g(\tau)-(k-j)(1+\eta)\varepsilon$, $t_j=g^{-1}(x_j)$, $a_j=b_j=\lambda\tau/t_j$ and $z_j=\lambda^2$. For sufficiently small $\varepsilon$, all alignments are positive, the means converge to $\lambda$ from above or equal it, and $|z_j-a_jb_j|\to0$. The cell constraints hold since the means are eventually at most $1/4$. Thus the models are admissible. Their routine laws coincide for every $n$, leaving only audits in the overlap.
+\newpage
+\paragraph{Evaluating the overlap.}
+Consider a subsequence on which $\varepsilon^2 M_n(\varepsilon)\to C<\infty$, and write $m=M_n(\varepsilon)$. Bounded $m$ along a further subsequence would force every overlap to converge to one by continuity on a finite space, contradicting the preceding inequality even for $k=1$. Hence $m\to\infty$.
+
+For an adjacent pair write $t=t_j$ and $h=t_{j+1}-t_j$. The probability of an audited pair is $(1+tW)/4$. Write $\ell_t(W)=\log(1+tW)$, so that
+\[
+ \ell'_t(W)=\frac{W-t}{1-t^2},\qquad
+ \ell''_t(W)=-\frac{1}{(1+tW)^2}.
+\]
+Under the first law the score has mean zero and variance $1/(1-t^2)$, while the second derivative has expectation $-1/(1-t^2)$. The third derivative is uniformly bounded on the parameter interval. Thus the log likelihood ratio of the second law to the first satisfies
+\[
+ L_m=h\sum_{i=1}^m\ell'_t(W_i)-\frac{mh^2}{2(1-t^2)}+o_p(1).
+\]
+The centered second-order term is $O_p(\sqrt m\,h^2)$ and the remainder is $O(mh^3)$, both vanishing since $h=O(\varepsilon)$. This is the local normal approximation of [5] specialized to audit signs. Since $h/\varepsilon\to(1+\eta)/g'(\tau)$, the same central limit theorem gives
+\[
+ L_m\ \Longrightarrow\ dZ-d^2/2,\qquad
+ d=(1+\eta)\sqrt{C/V(\tau)},\qquad Z\sim N(0,1).
+\]
+The function $u\mapsto\min(1,e^u)$ is bounded and continuous. Splitting the Gaussian integral at $Z=d/2$ gives
+\[
+ D_j=\E_t\min(1,e^{L_m})\ \longrightarrow\ 2\Phi(-d/2).
+\]
+This also holds at $d=0$. Summing for fixed $k$ yields $2\Phi(-d/2)\le(1+1/k)\alpha$. Now send $k$ to infinity and then $\eta$ to zero. This gives $C\ge4z_\alpha^2V(\tau)$, completing the proof. \hfill$\square$
+
+\paragraph{Interpretation.}
+At $\tau=1/4$ and $90\%$ confidence the limiting constant is about $128.263$. This is a leading-order result, not a certified count at a particular tolerance. The limit keeps $\rho$ strictly positive. At $\rho=0$ the routine law may identify the alignment, so the identical-law construction no longer applies. The normal approximations and limiting argument are proved on paper.
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
@@ -587,6 +639,7 @@ The same calculation explains the role of a calibrated proxy. With $d=0$ the two
 \noindent [4] T. Bonald and R. Combes (2017).
 \href{https://arxiv.org/abs/1606.00226}{A minimax optimal algorithm for crowdsourcing}. NeurIPS.\par
 
+\noindent [5] A. W. van der Vaart (1998). \href{https://www.cambridge.org/core/books/abs/asymptotic-statistics/local-asymptotic-normality/558B4798D5D70D9B1C3ABC15FAFE3BA7}{Local asymptotic normality}. In \emph{Asymptotic Statistics}, Chapter 7. Cambridge University Press.\par
 \paragraph{Acknowledgments.}
 This work addresses \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0051.json}{CS-H-CI-0051 (F6)} from Boundless Research (boundlessresearchteam@gmail.com). OpenAI Codex assisted with the derivations, formalization and writing.
 \end{document}
