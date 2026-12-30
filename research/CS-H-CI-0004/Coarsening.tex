@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Minimax Risk after Finite Coarsening},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Finite coarsening}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0004}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Minimax Risk after Finite Coarsening}
 \begin{abstract}
@@ -75,6 +75,23 @@ The two target values differ by $cu$. At any sample the two squared errors sum t
 When $I=0$, the laws at $t=-1$ and $t=1$ coincide. The average of their two losses at a report $z$ is $(z-b)^2+c^2$. The constant report $b$ achieves the lower bound. Finally $r_n(I)>0$, so the only way to have zero risk is a constant target.
 \end{proof}
 
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\node[box] (a) at (0,1.1) {$g_1=+1$};
+\node[box] (b) at (0,-1.1) {$g_2=-1$};
+\node[box] (c) at (5,1.1) {$f_1=+1/2$};
+\node[box] (d) at (5,-1.1) {$f_2=-1/2$};
+\draw[->,thick] (a)--node[above]{$3/4$}(c);
+\draw[->,thick] (b)--node[below]{$3/4$}(d);
+\draw[->,dashed] (a)--node[pos=.18,above]{$1/4$}(d);
+\draw[->,dashed] (b)--node[pos=.18,below]{$1/4$}(c);
+\node[align=left] at (8,0) {Full $I=1$\\Observed $J=1/4$};
+
+\end{tikzpicture}
+\caption{Symmetric label flips with equal baseline masses. Each observed score averages the two possible input scores. Halving the score magnitude leaves one quarter of the information at zero.}
+\end{figure}
 \newpage
 \section{Transfer, nonresponse and a finite diagnostic}
 For $I>0$ the retained fraction is $\rho=J/I$. The coarse risk scale is $c^2/\max\{1,n\rho I\}$. In the regime $nJ\ge1$ the ratio of coarse to full risk scales is $1/\rho$. A uniform positive lower bound on $\rho$ suffices for rate inheritance. For fixed $I>0$ and $c\ne0$, a sequence of channels permits consistent estimation exactly when $nJ$ diverges.
