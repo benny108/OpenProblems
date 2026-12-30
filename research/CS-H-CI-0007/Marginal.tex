@@ -1,0 +1,102 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Marginal Treatment Effects with Atoms},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Marginal Treatment Effects with Atoms}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0007}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Marginal Treatment Effects with Atoms}
+\begin{abstract}
+We compare two ways to measure treatment effects from independent samples. The empirical difference of distribution functions has worst-case expected squared uniform error of order $1/n$. For outcomes in $[0,1]$ with unrestricted atoms, the minimax squared error of the quantile contrast is exactly one at every interior level. A binary example explains the discrepancy.
+\end{abstract}
+\section{Estimating the distributional contrast}
+Let $F_1,F_0$ be the marginal outcome distributions under treatment and control. Observe $n\ge1$ independent draws from each, independently across arms. We allow arbitrary finite supports on the real line. Define $D(t)=F_1(t)-F_0(t)$ and let $\widehat D$ denote its empirical analogue.
+\begin{theorem}
+With the supremum over the two marginal laws and the infimum over curve estimators,
+\[
+ \frac{1}{128n}\le \inf_g\sup_{F_1,F_0}\E\|g-D\|_\infty^2
+ \le \sup_{F_1,F_0}\E\|\widehat D-D\|_\infty^2\le\frac{32}{n}.
+\]
+\end{theorem}
+\noindent\textit{Upper bound.} In one arm let $N(t)$ count observations at most $t$. An independent copy $N'$ and conditional Jensen give
+\[
+ \E\sup_t |N(t)-nF(t)|^2\le \E\sup_t|N(t)-N'(t)|^2.
+\]
+All maxima reduce to finitely many thresholds. Randomly swapping each observation with its copy preserves the joint law. Conditional on the two original samples, the swapped difference equals
+$\sum_i\epsilon_i(\ind\{X_i\le t\}-\ind\{X'_i\le t\})$
+for independent fair signs $\epsilon_i$.
+
+Sort each sample separately. Each signed count visits a subset of the partial sums. For one ordering, the maximum $M_k$ over prefixes including the empty prefix satisfies the distributional recursion $M_k=(\epsilon+M_{k-1})_+$ with independent sign $\epsilon$. Hence $\E M_k^2\le1+\E M_{k-1}^2\le k$. Applying this also to negated signs bounds the expected squared absolute maximum by $2n$. The inequality $(a-b)^2\le2a^2+2b^2$ gives $8n$ for the swapped difference. Dividing by $n^2$ and applying the same inequality across arms gives $32/n$.
+\par\noindent\textit{Lower bound.} Fix control outcomes at one and let treated outcomes be binary with mass $p$ at zero. Then $D(0)=p$. Compare $p=1/2$ with $q=1/2-1/(4\sqrt n)$. Using $(\sqrt a-\sqrt b)^2\le(a-b)^2/a$ for both cells gives one-draw affinity $\sqrt{pq}+\sqrt{(1-p)(1-q)}\ge1-1/(8n)$. The product affinity is at least $3/4$. For sample masses $a,b$ and estimate $z=g(0)$,
+\[
+ 4\{a(z-p)^2+b(z-q)^2\}\ge(4\sqrt{ab}-a-b)(p-q)^2.
+\]
+Summing shows that the larger risk is at least $(p-q)^2/8=1/(128n)$. \hfill$\square$
+
+\newpage
+\section{Why the quantile contrast behaves differently}
+For $0<\alpha<1$, let $Q_j(\alpha)=\inf\{t:F_j(t)\ge\alpha\}$ and $\tau=Q_1(\alpha)-Q_0(\alpha)$.
+\begin{theorem}
+With both supports in $[0,1]$, the minimax squared risk for $\tau$ is one for every interior $\alpha$ and every finite sample size.
+\end{theorem}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,ink,font=\small]
+\foreach \x/\a/\b/\tauval in {0/1.05/1.65/+1,7/1.65/1.05/-1}{
+\begin{scope}[shift={(\x,0)}]
+\node at (2,3.15) {$\tau=\tauval$};
+\draw[->] (-.55,0)--(4.93,0) node[right] {$t$};
+\draw[->] (-.55,0)--(-.55,2.89);
+\draw[dotted] (-.55,1.65)--(4.5,1.65);
+\node[left] at (-.55,1.65) {$\alpha$};
+\node[left] at (-.55,1.05) {$\alpha-\delta$};
+\node[left] at (-.55,2.55) {$1$};
+\draw[thick] (0,\a)--(4,\a);
+\draw[thick,dashed] (0,\b)--(4,\b);
+\draw[thick] (4,2.55)--(4.65,2.55);
+\foreach \y in {1.05,1.65}{
+\fill (0,\y) circle (1.8pt);
+\draw[fill=white] (4,\y) circle (1.8pt);}
+\fill (4,2.55) circle (1.8pt);
+\node[below] at (0,0) {$0$};
+\node[below] at (4,0) {$1$};
+\end{scope}}
+\end{tikzpicture}
+\caption{Binary CDFs for treatment (solid) and control (dashed). The arm reaching $\alpha$ at zero has quantile zero. The other reaches it at one. Swapping arms reverses the contrast for every $0<\delta<\alpha$.}
+\end{figure}
+
+\noindent\textit{Proof.} The zero estimate has risk at most one. For a competing estimate $g$, let $\delta$ decrease to zero in Figure~1. Both joint sample laws converge to the same law $P$ with mass $\alpha$ at zero in each arm. On the finite sample space the two risks converge to $\E_P(g-1)^2$ and $\E_P(g+1)^2$. Their average is $1+\E_P g^2\ge1$. Thus no uniform bound below one is possible. \hfill$\square$
+
+\paragraph{Median example.} Take $\alpha=0.50$ and $\delta=0.01$. Each row below describes a population. The median is the first value whose cumulative probability reaches one half.
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+ & $F_1(0)$ & $F_0(0)$ & $D(0)$ & $Q_1(0.5)-Q_0(0.5)$\\
+\midrule
+Left panel & 0.49 & 0.50 & $-0.01$ & $+1$\\
+Right panel & 0.50 & 0.49 & $+0.01$ & $-1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The CDF contrast changes by just $0.02$, while the median contrast changes by two units. Shrinking $\delta$ makes the first change arbitrarily small and leaves the second unchanged. The worst-case argument allows the populations to vary with sample size.
+
+There is no transition across interior levels in this class. Restrictions on the density near a quantile change the problem.
+\par\medskip\hrule\smallskip
+{\small\noindent\textbf{Context and verification.} \href{https://github.com/BoundlessResearch/OpenProblems/pull/2013}{Boundless Research A16}. Related work: \href{https://doi.org/10.1214/aop/1176990746}{Massart (1990)} and \href{https://doi.org/10.1111/j.1468-0262.2007.00738.x}{Firpo (2007)}. Lean 4.36.0 checked \texttt{Target322.lean} and \texttt{Full322.lean} locally. OpenAI Codex assisted with derivation, writing and verification.}
+\end{document}
