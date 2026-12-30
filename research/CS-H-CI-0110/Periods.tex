@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Full Support Does Not Identify the Mixing Map},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Full support and perfect interventions}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0110}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Full Support Does Not Identify the Mixing Map}
 \begin{abstract}
@@ -67,6 +67,22 @@ For either marginal law $\rho$, the probability that the shifted coordinate is b
 
 If $H(z)_i=c_i z_{\sigma(i)}+b_i$, restricting to constant vectors gives $h(u)=c_i u+b_i$. The values at $0$ and $\pi$ force $b_i=0$ and $c_i=1$. The value at $\pi/2$ contradicts this. Since the second mixing is the identity, this rules out every required alignment.
 \end{proof}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=1.15cm,y=1.8cm]
+\draw[->] (0,0)--(8.6,0) node[right]{$u$};
+\draw[->] (0,-.68)--(0,.92) node[above]{$h(u)-u$};
+\draw[very thick,domain=0:8,samples=129,variable=\t] plot (\t,{.5*sin(90*\t)});
+\foreach \x/\t in {4/2\pi,8/4\pi} \node[below right] at (\x,0) {$\t$};
+\foreach \x in {1,5} {\fill[ink] (\x,.5) circle (2pt);\draw[dotted] (\x,0)--(\x,.75);}
+\draw[<->] (1,.72)--node[above]{$2\pi$}(5,.72);
+\end{scope}
+
+\end{tikzpicture}
+\caption{The nonlinear displacement repeats after a full period. A shift by $2\pi$ therefore commutes with $h$, even though $h$ is not affine.}
+\end{figure}
 \newpage
 \section{Exactly which shifts preserve the ambiguity?}
 The coupling above gives a sufficient condition. Full support also makes it necessary in the increasing scalar case, even with atoms. Let $\tau_s(u)=u+s$.
