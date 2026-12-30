@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Testing Membership and Width under Partial Identification},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Membership and width under partial identification}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0101}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Testing Membership and Width\\[3pt] under Partial Identification}
 \begin{abstract}
@@ -62,6 +62,25 @@ We identify laws by these numbers over all finite transcripts. Conditional proba
 
 A deterministic audit with budget $n$ chooses queries along a depth-$n$ tree and labels its leaves. Each leaf has the likelihood of its path. Thus equal laws give identical decision probabilities even when the next query depends on all previous responses. Drawing a tree at random preserves equality. Random bits can be drawn in advance, and a decision made early can be repeated on all descendants. The bound in Theorem~\ref{th:oracle} therefore applies to every finite adaptive audit.
 
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=1cm,y=1cm]
+\draw[thick] (0,0)--(9,0);
+\draw[line width=3pt,ink!50] (2,0)--(5,0);
+\node[below] at (0,0) {$l$};\node[below] at (9,0) {$u$};
+\node[below] at (3.5,-.09) {Strict subset $S$};
+\foreach \x/\t in {3/Inside,7/Outside}{
+\fill[ink] (\x,0) circle(2pt);
+\node[above] at (\x,.02) {\t};
+\draw[->] (\x,.55)--(5,1.25);}
+\node[box] at (5,1.65) {Same law for every query};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Two worlds in one identified interval. The hidden values have opposite membership labels, yet every adaptive procedure has the same decision distribution in both worlds. The two error probabilities sum to one.}
+\end{figure}
 \newpage
 \section{An exact certificate of insufficient budget}
 Let $L:W\to\{0,1\}$ now be any binary label, including a threshold on interval width. For hypotheses separated by a gap in width, retain only the two tested ranges of worlds. This keeps entire classes of equal laws together. Define excess loss at decision $d$ by
