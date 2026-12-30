@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Robust Group Guarantees over Time},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Dynamic fairness and group guarantees}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0033}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Robust Group Guarantees over Time}
 \begin{abstract}
@@ -42,6 +42,21 @@ Write $y=(x,c,r)$, initially $(x,b,r)$, and use the update
  T_w(y,a)=\big(F(x,a,w),\ (c_g+u_g(x,a,w)-r)_{g\in G},\ r\big).
 \]
 Summing the credit increments gives the displayed guarantee exactly when all credits stay nonnegative. The rate is a parameter carried in the state. A policy may depend on the entire observed history.
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=1.15cm,y=.84cm,font=\small]
+\draw[->] (.5,0)--(7,0) node[right] {Horizon $t$};
+\draw[->] (.5,0)--(.5,2.35) node[right] {Lowest group average};
+\foreach \i in {1,...,6}{\node[below] at (\i,0) {$\i$};}
+\foreach \j in {1,2}{\node[left] at (.5,\j) {$\j$};}
+\draw[thick] plot[domain=1:6,samples=6,mark=*] (\x,{2/\x});
+\draw[thick,dashed] (1,1)--(6,1);
+\foreach \i in {1,...,6}{\draw[thick] (\i,1) circle (2.6pt);}
+\node[right] at (6,1) {Unequal start};
+\node[right] at (6,.333) {Equal start};
+\end{tikzpicture}
+\par\small Figure 1. The minimum averages $2/t$ and $1$ in Section 4 cross at the second round.
+\end{center}
 \newpage
 \section{Which actions can be sustained?}
 We apply robust invariant-set recursion [3] to the group credits. Put
