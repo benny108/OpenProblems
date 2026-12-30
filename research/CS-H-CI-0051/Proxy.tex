@@ -612,6 +612,39 @@ This also holds at $d=0$. Summing for fixed $k$ yields $2\Phi(-d/2)\le(1+1/k)\al
 \paragraph{Interpretation.}
 At $\tau=1/4$ and $90\%$ confidence the limiting constant is about $128.263$. This is a leading-order result, not a certified count at a particular tolerance. The limit keeps $\rho$ strictly positive. At $\rho=0$ the routine law may identify the alignment, so the identical-law construction no longer applies. The normal approximations and limiting argument are proved on paper.
 \newpage
+\section{When do routine records suffice?}
+\begin{theorem}[Exact threshold without audits]
+For $\eta\ge0$ define
+\[
+ A_\eta=\min\{1/2,\sqrt{\lambda^2+2\rho+\eta}\},\qquad
+ r_\eta=\lambda/A_\eta,\qquad \Delta=g(\tau)-g(r_0\tau).
+\]
+The largest gap in $\Gamma$ between models with identical routine laws is $\Delta$. For $0<\alpha<1/2$, some finite routine sample permits uniform success at confidence $1-\alpha$ without audits if and only if $\varepsilon>\Delta$.
+\end{theorem}
+
+\paragraph{Proof.}
+Compare models with alignments $s\ge t$ and respective proxy means $(c,d)$ and $(a,b)$. Suppose each of their three routine moments differs by at most $\eta$. Write $u=\max(0,s-\eta/\lambda)$. Then $uc\le ta$, $ud\le tb$ and $ab-cd\le 2\rho+\eta$. If $u\ge t$, multiplication gives
+\[
+ (u^2-t^2)\lambda^2\le (u^2-t^2)cd\le t^2(ab-cd)\le t^2(2\rho+\eta).
+\]
+Also $u\lambda\le t/2$, hence $t\ge r_\eta u$, which holds trivially for $u<t$. Since $g'$ is positive and increasing, $g(s)-g(r_\eta\max(0,s-\eta/\lambda))$ increases weakly with $s$. Thus
+\[
+ g(s)-g(t)\le D_\eta:=g(\tau)-g(r_\eta\max(0,\tau-\eta/\lambda)).
+\]
+At $\eta=0$ equality holds for $s=\tau$, $t=r_0\tau$, $c=d=\lambda$, $a=b=A_0$ and common proxy product moment $z=(A_0^2+\lambda^2)/2$. Both errors in the independence relation are at most $\rho$. Equal means at most $1/2$ and $0\le z\le1/4$ ensure nonnegative cells. All routine moments agree.
+
+For $\varepsilon\le\Delta$, decrease the smaller alignment by $h\in(0,r_0\tau)$ with the proxy law unchanged. The two success intervals are now disjoint. Any uniformly successful rule separates the two laws with total variation at least $1-2\alpha$. Yet for every fixed $n$ the routine product laws converge to each other as $h\downarrow0$ by continuity on a finite alphabet.
+
+For $\varepsilon>\Delta$, choose $\eta>0$ with $D_\eta<\varepsilon$ by continuity. Take $n\ge8\log(6/\alpha)/\eta^2$. Maximize $g$ over the compact model restricted to moment errors at most $\eta/2$ from the empirical moments, returning $1$ if empty. Hoeffding's inequality and a union bound put the true model in this set with probability at least $1-\alpha$. On that event the maximizer exceeds the truth by at most $D_\eta$.\hfill$\square$
+
+\paragraph{Example and small dependence.}
+With $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$, the threshold is
+$7/3-g(0.4/\sqrt{1.2})\approx 0.183$. Thus a tolerance of $0.18$ requires audits even with arbitrarily many routine records, while $0.19$ is attainable without audits. At fixed $\lambda,\tau$, expanding $r_0=(1+2\rho/\lambda^2)^{-1/2}$ near zero gives
+\[
+ \Delta=\frac{2\tau}{(1-\tau)^2\lambda^2}\rho+O(\rho^2).
+\]
+Lean verifies the alignment bound and the extremal proxy cells. The probability arguments are on paper.
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
