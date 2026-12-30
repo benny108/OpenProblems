@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Sharp Certificates for Multi-Task Fairness and Accuracy},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Sharp certificates for multi-task fairness}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0043}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Sharp Certificates for Multi-Task\\[3pt] Fairness and Accuracy}
 \begin{abstract}
@@ -141,6 +141,28 @@ Conversely, choose correctly whenever a revealing example appears. On the common
  n_*=\left\lceil\frac{\log(a+b)}{\log(1-q)}\right\rceil .
 \]
 For example, with $q=1/2$ and caps $a=1/16$, $b=1/8$, two samples leave common mass $1/4$ and three leave $1/8$. Three samples are necessary and sufficient.
+\begin{center}
+\begin{tikzpicture}[ink,x=1.65cm,y=.82cm,font=\small]
+\fill[ink!8] (0,2)--(0,4)--(4,4)--(4,0)--(2,0)--cycle;
+\draw[->] (0,0)--(4.7,0) node[right] {Disparity cap $a$};
+\draw[->] (0,0)--(0,4.6) node[right] {Error cap $b$};
+\foreach \x/\t in {1/{1/16},2/{1/8},4/{1/4}}{
+\node[left] at (0,\x) {$\t$};
+\node[below] at (\x,0) {$\t$};}
+\draw[thick] (0,4)--(4,0);
+\draw[thick,dashed] (0,2)--(2,0);
+\draw[dotted] (0,2)--(1,2)--(1,0);
+\fill[orange!80!black] (1,2) circle (2.5pt);
+\node at (3,3.3) {$n=2$};
+\draw[->] (2.7,3.1)--(1.7,2.35);
+\node at (.45,.45) {$n=3$};
+\draw[->] (.65,.62)--(.95,.95);
+\node[right] at (4,2) {$(1/16,1/8)$};
+\draw[->] (4,2)--(1.12,2);
+\end{tikzpicture}
+\par\small Figure 1. At $q=1/2$, the marked budget lies below the two-sample frontier and inside the shaded three-sample feasible region.
+\end{center}
+
 
 The calculation illustrates how the same training evidence limits fairness on one task and accuracy on another. The rates and signals are specified analytically.
 
