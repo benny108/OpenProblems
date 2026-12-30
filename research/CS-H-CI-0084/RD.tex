@@ -1,0 +1,106 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={A Lower Bound for Regression Discontinuity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape A Lower Bound for Regression Discontinuity}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0084}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{A Lower Bound for Regression Discontinuity}
+\begin{abstract}
+We construct two populations that differ only within a short interval to the right of a treatment cutoff. Under a local count condition, the construction gives a finite-sample mean squared error lower bound of $n^{-4/5}/128$ for the ratio of outcome and treatment jumps. The same argument covers sharp and one-sided fuzzy assignment.
+\end{abstract}
+\section{Design and target}
+Fix $n\ge1$ real scores $x_i$. At each score observe an independent pair of binary variables $(D_i,Y_i)$ for treatment and outcome. Write $K_x$ for the joint law at score $x$, and $m_D,m_Y$ for its means. For either mean $m$, write $\Delta m=m(0+)-m(0-)$. The target is $\tau=\Delta m_Y/\Delta m_D$.
+
+On each side use distance $u\ge0$ from zero, extending the mean to its one-sided limit at zero. For each resulting function $a$ require a slope function $s$ such that
+\[
+  |a(v)-a(u)-s(u)(v-u)|\le (v-u)^2/4\qquad (u,v\ge0).
+\]
+Observations at zero follow the right-hand law. Let $m_D(x)=d\ind\{x\ge0\}$ with $0<d\le1$. At $d=1$ treatment is deterministic. For $d<1$ only a fraction of eligible subjects receive treatment.
+\begin{theorem}
+Let $h=n^{-1/5}$ and assume $N_h=\#\{i:0\le x_i<h\}\le 2nh$. For every estimator $g$ there exists an admissible law with
+\[
+ \E[(g-\tau)^2]\ge \frac{1}{128}n^{-4/5}.
+\]
+\end{theorem}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,ink,font=\small]
+\foreach \x in {0,7.3}{
+\begin{scope}[shift={(\x,0)}]
+\draw[->] (-1.65,-.25)--(4.15,-.25) node[right] {$x$};
+\draw[densely dotted] (0,-.25)--(0,1.95);
+\node[below] at (0,-.25) {$0$};
+\draw[very thick] (-1.6,0)--(0,0);
+\draw[fill=white] (0,0) circle (2pt);
+\end{scope}}
+\node at (1.05,2.3) {Treatment probability};
+\draw[very thick] (0,1.55)--(3.9,1.55);
+\fill (0,1.55) circle (2pt);
+\node[left] at (0,1.55) {$d$};
+\node[left] at (-1.6,0) {$0$};
+\begin{scope}[shift={(7.3,0)}]
+\node at (1.05,2.3) {Mean outcome};
+\draw[dashed] (0,0)--(3.95,0);
+\draw[very thick,domain=0:3,samples=60] plot (\x,{1.55*(1-\x/3)^2});
+\draw[very thick] (3,0)--(3.95,0);
+\fill (0,1.55) circle (2pt);
+\node[left] at (-1.6,0) {$1/2$};
+\node[below] at (3,-.25) {$h$};
+\draw[<->] (-.35,.07)--(-.35,1.5) node[midway,left] {$dh^2/4$};
+\end{scope}
+\end{tikzpicture}
+\caption{The two populations share the same treatment rule. The alternative outcome mean (solid) returns to the baseline (dashed) at $h$. Dividing its jump by $d$ leaves a target gap of $h^2/4$. Vertical scales differ.}
+\end{figure}
+\newpage
+\section{Proof by two nearby laws}
+In both populations, untreated subjects succeed with probability $1/2$. Treated subjects in the baseline population also succeed with probability $1/2$. In the alternative their success probability for $x\ge0$ is $1/2+b(x)$, where
+\[
+ b(x)=\frac{(h-x)_+^2}{4},\qquad z_+=\max\{z,0\}.
+\]
+Since $h\le1$, this probability is at most $3/4$. The derivative $b'(x)=-(h-x)_+/2$ is $1/2$-Lipschitz, so integration gives the required quadratic remainder. The right-hand outcome mean $1/2+db(x)$ inherits this bound. All other sides are constant. The two Wald ratios are $0$ and $\delta=h^2/4$.
+
+\paragraph{Single observation.} For discrete laws let $\rho(P,Q)=\sum_z\sqrt{P(z)Q(z)}$. At a score in $[0,h)$ the joint probabilities are
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+$(D,Y)$ & $(0,0)$ & $(0,1)$ & $(1,0)$ & $(1,1)$\\
+\midrule
+Baseline & $(1-d)/2$ & $(1-d)/2$ & $d/2$ & $d/2$\\
+Alternative & $(1-d)/2$ & $(1-d)/2$ & $d(1/2-b)$ & $d(1/2+b)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Here $b=b(x)$. Using $(\sqrt p-\sqrt q)^2\le(p-q)^2/p$ for the two treated cells gives $1-\rho_i\le2db(x_i)^2\le h^4/8$. Outside this interval the laws agree.
+
+\paragraph{Full sample.} Independence and $nh^5=1$ yield
+\[
+ \rho(P,Q)=\prod_i\rho_i\ge1-\sum_i(1-\rho_i)
+ \ge1-N_h h^4/8\ge3/4.
+\]
+For each sample with masses $p,q$ and estimate $z$, expanding two squares gives
+\[
+ 4\{pz^2+q(z-\delta)^2\}\ge(4\sqrt{pq}-p-q)\delta^2 .
+\]
+Summing over samples shows that the larger risk is at least $(4\rho-2)\delta^2/8\ge h^4/128$. \hfill$\square$
+
+\paragraph{Scope.} This is a lower bound for the root mean squared error rate $n^{-2/5}$. The constant and dependence on small first-stage jumps may admit improvements. A causal interpretation is possible with independent compliance and potential outcomes continuous in mean at the cutoff.
+\par\medskip\hrule\medskip
+{\small\noindent\textbf{Sources and verification.} \href{https://github.com/BoundlessResearch/OpenProblems/pull/2011}{Boundless Research A14}. Related optimal inference: \href{https://arxiv.org/abs/1511.06028}{Armstrong and Kolesár}. Lean 4.36.0 verified \texttt{Target313.lean} and \texttt{Full313.lean} locally. OpenAI Codex assisted with derivation, writing and verification.}
+\end{document}
