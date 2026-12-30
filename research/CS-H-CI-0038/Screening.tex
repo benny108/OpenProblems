@@ -1,0 +1,133 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={False Discoveries and Power after Screening},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape False Discoveries and Power after Screening}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0038}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{False Discoveries and Power after Screening}
+\begin{abstract}
+Screening changes which tests are reported. For $m$ candidates screened down to $k$, we show that individual size $\alpha/k$ permits global-null false discovery rate as high as $\min(1,m\alpha/k)$. We characterize optimal recall under simultaneous error constraints in finite experiments and derive an exact missed-discovery rate for a binary causal model. The three mathematical statements are formalized in Lean 4.
+\end{abstract}
+
+\section{How a screen can select every error}
+Jia and Chen [1] study screening in Mendelian randomization. We consider the broader discovery question posed in [2]. Suppose that all $m$ null hypotheses hold. Let $S$ be the $k$ screened labels and $T$ all labels whose individual tests would reject, including unreported tests. A report is made for every label in $S\cap T$. The false discovery rate (FDR) equals the probability of at least one report under this null.
+
+\begin{theorem}
+For $1\le k\le m$ and $0\le\alpha\le1$, among all joint laws satisfying $|S|=k$ almost surely and $\Pr(i\in T)\le\alpha/k$ for each label, the greatest FDR is $r=\min(1,m\alpha/k)$.
+\end{theorem}
+\begin{proof}
+A report requires at least one threshold crossing. A union bound gives $r$. For each label $i$, fix a $k$-set $S_i$ containing it. Give $(S_i,\{i\})$ mass $r/m$ and put the remaining mass on $(S_1,\varnothing)$. Each label crosses with probability $r/m\le\alpha/k$. All nonempty crossing sets produce a report.
+\end{proof}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=.53cm,ink]
+\foreach \i in {1,...,5}{
+\node[left] at (0,-\i){$S_{\i}$};
+\foreach \j in {1,...,5}{
+\draw[gray!45] (\j,-\i) circle (2.6pt);
+}
+\fill (\i,-\i) circle (3.2pt);
+\pgfmathtruncatemacro{\nexti}{mod(\i,5)+1}
+\draw[thick] (\nexti,-\i) circle (4pt);
+}
+\foreach \j in {1,...,5}{\node at (\j,0){\j};}
+\fill (6.2,-1.5) circle (3.2pt);
+\node[right] at (6.5,-1.5){Selected and rejected};
+\draw[thick] (6.2,-3) circle (4pt);
+\node[right] at (6.5,-3){Selected only};
+\draw[gray!45] (6.2,-4.5) circle (2.6pt);
+\node[right] at (6.5,-4.5){Outside the screen};
+\end{tikzpicture}
+
+\small Figure 1. With five labels, $k=2$ and $\alpha=0.1$, each row has mass $0.05$. The remaining $0.75$ gives no rejection. The five disjoint errors yield FDR $0.25$.
+\end{center}
+The construction permits dependence between the two stages. If the entire crossing set is independent of the screen, conditioning on $S$ instead gives the usual upper bound $k(\alpha/k)=\alpha$.
+
+\newpage
+\section{Optimal recall at a fixed FDR budget}
+Let $x$ be a finite observation that includes the screen $S(x)$ and the information used to estimate effects. A decision kernel $K_{xd}$ is a distribution over reports $d\subseteq S(x)$ for each $x$. This allows sample reuse. For each alternative $i$ let $p_i$ be the observation law and $T_i$ its nonempty set of real effects. The constrained models $(q_j,U_j)$ include every alternative and a global null. Define
+\[
+ P_i(x,d)=p_i(x)\frac{|d\cap T_i|}{|T_i|},\qquad
+ F_j(x,d)=q_j(x)\frac{|d\setminus U_j|}{\max(1,|d|)}.
+\]
+Write $\langle K,G\rangle=\sum_{x,d}K_{xd}G(x,d)$. Thus recall is averaged over the true effects, while FDR averages the false fraction of the reported set.
+\begin{theorem}
+For nonempty finite alternative families, finite constraint families and $\alpha\in[0,1]$, the greatest worst-case recall under $\langle K,F_j\rangle\le\alpha$ for all $j$ equals
+\[
+ \min_{w\in\Delta,\ v\ge0}
+ \left\{\alpha\sum_jv_j+
+ \sum_x\max_{d\subseteq S(x)}
+ \left[\sum_i w_iP_i(x,d)-\sum_jv_jF_j(x,d)\right]\right\}.
+\]
+Here $\Delta$ is the probability simplex over alternatives. Both extrema are attained.
+\end{theorem}
+\begin{proof}
+Maximize a free variable $t$ subject to $t\le\langle K,P_i\rangle$ for all $i$, the FDR constraints and row normalization. The empty report is feasible at zero and recall is at most one. Introduce nonnegative multipliers $w_i,v_j$ and free row potentials $z_x$. The Lagrangian is
+\[
+ t(1-\textstyle\sum_iw_i)+\alpha\sum_jv_j+\sum_x z_x+
+ \sum_{x,d}K_{xd}\Big(\sum_iw_iP_i(x,d)-\sum_jv_jF_j(x,d)-z_x\Big).
+\]
+Its supremum over $t$ and nonnegative permitted entries is finite exactly when $w\in\Delta$ and each $z_x$ dominates the bracketed score in the theorem. Finite linear programming duality gives equality and attainment. Taking the smallest admissible potentials gives the formula.
+\end{proof}
+
+\paragraph{Evaluating the row maximum.}
+For a fixed report size $h>0$, rank screened labels $\ell$ by
+\[
+ \sum_{i:\ell\in T_i}\frac{w_i p_i(x)}{|T_i|}
+ -\sum_{j:\ell\notin U_j}\frac{v_j q_j(x)}{h}.
+\]
+The score is additive at fixed size. Exchanging an included label for a higher scoring one improves it. Compare the sums of the top $h$ scores over all sizes with zero for the empty report. Rankings can change with $h$.
+
+\newpage
+\section{A causal model with two sample sizes}
+Let $U$ be a fair binary baseline variable and $X=U$ the natural treatment. Under the null $Y=U$. Under the alternative $Y=U\lor(X\land R)$, where $R$ is an independent binary response indicator with $\Pr(R=0)=q<1$. Both laws give $X=Y=U$ observationally. The mean effect of setting $X$ to one versus zero is zero under the null and $(1-q)/2$ under the alternative. There is no observational overlap within baseline strata.
+
+Screen on a positive empirical difference of means with both treatment groups present. In $n+1$ independent observations, failure occurs on the two constant sequences, so its probability is $e=2^{-n}$. After a pass, intervene on $m$ independent baseline-zero units by setting $X=1$. A response certifies the alternative.
+\begin{center}
+\begin{tikzpicture}[ink,every node/.style={font=\small},box/.style={draw,rounded corners,align=center,inner sep=5pt}]
+\node[box] (a) at (0,0){Association\\screen};
+\node[box] (b) at (4,0){Validation\\$m$ units};
+\node[box] (c) at (9,.8){Response\\Report};
+\node[box] (d) at (9,-.8){No response\\Randomize};
+\node[box] (e) at (0,-1.55){Abstain};
+\draw[->] (a)--node[above]{$1-e$}(b);
+\draw[->] (a)--node[right]{$e$}(e);
+\draw[->] (b)--node[above,sloped]{$1-q^m$}(c);
+\draw[->] (b)--node[below,sloped]{$q^m$}(d);
+\end{tikzpicture}
+
+\small Figure 2. Branch probabilities under the alternative. Under the null the screen has the same pass probability and validation always yields no response.
+\end{center}
+\begin{theorem}
+The smallest missed-discovery probability at null size $\alpha$ is
+$e+\max(1-e-\alpha,0)\,q^m$.
+\end{theorem}
+\begin{proof}
+Write $b=1-e$. Given a pass without response, the observational data have the same conditional law whenever this branch occurs under both models. A reporting probability $p$ on that branch costs $bp$ under the null and gains $bpq^m$ in power. The largest feasible $bp$ is $\min(b,\alpha)$, including $b=0$. Reporting on every response adds $b(1-q^m)$ at zero null cost. Subtracting total power from one gives the claim.
+\end{proof}
+With no validation and $b\ge\alpha$, the miss probability is $1-\alpha$. With $q=1/2$ and $m=n$, it lies between $2^{-n}$ and $2^{1-n}$. The rate depends on access to interventions.
+
+\small
+\paragraph{Verification and credit.}
+The \href{https://github.com/benny108/OpenProblems/tree/8c2d17f71268f79766006117923b84ddb82d5c23/research/CS-H-CI-0038}{Lean proof} checks the three claims for the proposed finite formulation, using explicit elimination for duality. The causal reduction and ranking procedure are paper arguments. OpenAI Codex assisted with proofs and writing. We acknowledge Boundless Research (contact email: boundlessresearchteam@gmail.com).
+
+\noindent [1] L. Jia and B. Chen. \href{https://arxiv.org/abs/2607.10755}{When Screening Misleads: A Robust Mendelian Randomization Test for Reliable Causal Discovery} (2026).\\
+{[2]} Boundless Research. \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0038.json}{CS-H-CI-0038, TST-2}. \href{https://github.com/BoundlessResearch/OpenProblems/pull/1969}{Formal statement}.
+\end{document}
