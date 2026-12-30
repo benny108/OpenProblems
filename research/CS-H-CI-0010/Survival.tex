@@ -1,0 +1,87 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Minimax Risk for Censored Survival Contrasts},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Minimax Risk for Censored Survival Contrasts}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0010}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Minimax Risk for Censored Survival Contrasts}
+\begin{abstract}
+We study three treatment contrasts when the probability of observing a complete outcome is known and bounded below by $r$. With $n$ independent observations, the minimax squared risk is of order $\min\{1,1/(nr)\}$. The unsigned inverse probability weight has maximum variance $1/r-1$. A single censoring mechanism attains that variance and yields all three risk lower bounds.
+\end{abstract}
+\section{What the record reveals}
+Consider a finite-support law with treatment $A$ randomized with probability $1/2$, event time $T\ge0$, binary cause $J$ and censoring time $C\ge0$. Set $U=\min(T,1)$ and $R=\ind\{C\ge U\}$. Each record gives $A$, $\min(C,U)$ and the cause if $T\le\min(C,1)$. Ties favor the event. A record without a cause is complete exactly when follow-up reaches time one.
+
+Assume $\Pr(R=1\mid A,T,J)=G(A,U)\ge r>0$, with $G$ known. For each score $B$ below, estimate $\theta=\E[B\mid A=1]-\E[B\mid A=0]$. Randomization and consistency give the causal interpretation.
+\begin{center}
+\begin{tabular}{llc}
+\toprule
+Endpoint & Complete score $B$ & Range\\
+\midrule
+Restricted mean survival time & $\min(T,1)$ & $[0,1]$\\
+Survival at the horizon & $\ind\{T>1\}$ & $\{0,1\}$\\
+Cumulative incidence of cause 1 & $\ind\{T\le1,J=1\}$ & $\{0,1\}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{theorem}
+For each endpoint, let $\mathcal R_n(r)$ denote minimax mean squared error over these laws, allowing the estimator to use $G$. For $n\ge1$ and $0<r\le1$,
+\[
+ \frac{m}{512}\le\mathcal R_n(r)\le4m,\qquad m=\min\{1,1/(nr)\}.
+\]
+\end{theorem}
+\noindent\textit{Upper bound.} Define $W=R/G(A,U)$ and $Z=2(2A-1)WB$, setting both quantities to zero on incomplete records. Conditioning on $(A,T,J)$ gives $\E Z=\theta$ and $\E Z^2=4\E[B^2/G(A,U)]\le4/r$. For $nr>1$, use the sample average of $Z$. Independence bounds its risk by $4/(nr)$. Otherwise use zero, whose squared error is at most one.
+\newpage
+\section{Two populations with the same censoring rule}
+Independently of the full path, set $C=1$ with probability $r$ and $C=0$ otherwise. Let $T=1/2$ for an early event of cause 1 and $T=2$ otherwise. The baseline early-event probability is $1/2$ in both arms. In the alternative, raise it to $1/2+u$ in the treated arm only, where $u=\sqrt m/4$. The changes in the three contrasts, in table order, are $-u/2,-u,u$.
+
+\paragraph{Lower bound.} After censoring, only two observed cells change. Each starts at $p=r/4$ and moves by $\pm ru/2$. For the one-record laws $P,Q$, the affinity $\rho=\sum_z\sqrt{P(z)Q(z)}$ satisfies
+\[
+ 1-\rho=\tfrac12\sum_z(\sqrt{P(z)}-\sqrt{Q(z)})^2\le ru^2,
+ \qquad \rho^n\ge1-nru^2\ge 15/16.
+\]
+The first bound uses $(\sqrt p-\sqrt q)^2\le(p-q)^2/p$ on the changed cells. The product affinity exceeds $3/4$. For sample masses $a,b$, estimate $z$ and targets $x,y$, completing squares gives
+\[
+ 4\{a(z-x)^2+b(z-y)^2\}\ge(4\sqrt{ab}-a-b)(x-y)^2.
+\]
+Summing gives maximum risk at least $(x-y)^2/8\ge u^2/32=m/512$. \hfill$\square$
+
+\begin{theorem}
+The unsigned weight satisfies $\E W=1$ and
+$\operatorname{Var}(W)=\E[1/G(A,U)]-1\le 1/r-1$, with equality for the two populations above.
+\end{theorem}
+\noindent\textit{Proof.} Given the full path, the first two moments are $1$ and $1/G(A,U)$. Here $G=r$ on the support, proving attainment. \hfill$\square$
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=10cm,y=.25cm,ink,font=\small]
+\draw[->] (0,0)--(1.08,0) node[right] {$r$};
+\draw[->] (0,0)--(0,10) node[above] {Variance};
+\draw[thick,domain=.1:1,samples=100] plot (\x,{1/\x-1});
+\foreach \x/\y in {.1/9,.25/3,.5/1,1/0}{
+\draw[densely dotted] (0,\y)--(\x,\y)--(\x,0);
+\fill (\x,\y) circle (1.7pt);
+\node[below] at (\x,0) {$\x$};
+\node[left] at (0,\y) {$\y$};}
+\node at (.62,6.7) {$\max\operatorname{Var}(W)=1/r-1$};
+\end{tikzpicture}
+\caption{Reducing the minimum observation probability from $0.5$ to $0.1$ raises the maximum weight variance from 1 to 9. The contrast risk remains bounded.}
+\end{figure}
+\par\smallskip\hrule\smallskip
+{\small\noindent\textbf{Sources and verification.} \href{https://github.com/BoundlessResearch/OpenProblems/pull/2012}{Boundless Research A21}. IPCW background: \href{https://pmc.ncbi.nlm.nih.gov/articles/PMC5568678/}{Satten and Datta}. Lean 4.36.0 checked \texttt{Target318.lean} and \texttt{Full318.lean} locally. OpenAI Codex assisted with derivation, writing and verification.}
+\end{document}
