@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Online Regret with Cumulative Parity Budgets},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Cumulative parity budgets}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0012}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Online Regret with Cumulative Parity Budgets}
 \begin{abstract}
@@ -39,6 +39,22 @@ Charge the round's largest selection gap
  d(q)=\tfrac12\sup_{a,c}\sum_i(A_{ai}-A_{ci})q_i .
 \]
 For every history, cumulative charges through round $j$ must not exceed $C_j$, where $0=C_0\le C_1\le\cdots\le C_T$. A learner may reserve more than the actual charge. An upper bound on allocated charges also bounds realized gaps. Conversely, one can allocate exactly the gap. The adversary sees prediction probabilities before choosing labels.
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=2cm,y=1.15cm,font=\small]
+\draw[->] (0,0)--(4.35,0) node[right] {$\Gamma$};
+\draw[->] (0,0)--(0,2.4) node[right] {Minimax regret};
+\draw[thick] (0,2) node[left] {$2$}--(2.5,.75)--(4,.75);
+\draw[dotted] (0,.75) node[left,yshift=-2pt] {$3/4$}--(2.5,.75)--(2.5,0) node[below] {$5/2$};
+\draw[dashed] (0,1) node[left,yshift=3pt] {$1$}--(2.5,1);
+\fill (2.5,.75) circle (2pt);
+\fill[orange!80!black] (2.5,1) circle (2pt) node[above right] {Delayed};
+\node at (3.3,.39) {Total or linear};
+\node[below] at (0,0) {$0$};
+\node[below] at (4,0) {$4$};
+\end{tikzpicture}
+\par\small Figure 1. Four rounds with the same final budget of $5/2$ give regret $3/4$ with immediate or linear release and $1$ when the budget arrives in round three.
+\end{center}
 \newpage
 \section{Exact deadline frontier}
 Let $W_k(t)=\E|t+S_k|$, with $S_k$ a symmetric random walk starting at zero. We use the scalar prediction potential of Cover [1]. Its recursion is $W_0(t)=|t|$ and $2W_{k+1}(t)=W_k(t+1)+W_k(t-1)$.
