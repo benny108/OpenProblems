@@ -1,0 +1,82 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp ATE Risk under Random Design},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Sharp ATE Risk under Random Design}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0018}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp ATE Risk under Random Design}
+\begin{abstract}
+A candidate risk bound for the average treatment effect (ATE) can be tested against finite mixtures of populations. We prove this criterion for random designs on finite observation spaces, allowing an infinite model class. In a balanced randomized trial with outcomes in $[0,1]$, we obtain the exact minimax squared risk $1/(1+\sqrt n)^2$ by a likelihood derivative argument.
+\end{abstract}
+\section{A sharp threshold for observational studies}
+Let $Z$ contain $n$ independent observations of a finite covariate $X$, binary treatment $A$ and finite-valued outcome $Y\in[0,1]$. A population $i\in\Theta$ specifies a covariate law $q_i$, propensities strictly between zero and one, and outcome laws given $(X,A)$. Write $m_{ia}(x)$ for the arm means. Under consistency and conditional exchangeability the ATE is
+\[
+ t_i=\sum_x q_i(x)\{m_{i1}(x)-m_{i0}(x)\}.
+\]
+Let $p_i(z)$ denote the probability of the entire sample, including its random covariates. For estimator $k$, set $R_i(k)=\sum_z p_i(z)(k(z)-t_i)^2$.
+\begin{theorem}
+For nonempty $\Theta$, the smallest achievable uniform risk is
+\[
+ \sup_{F,w}\;\sum_{i\in F}w_i R_i(k_w),\qquad
+ k_w(z)=\frac{\sum_{i\in F}w_i p_i(z)t_i}{\sum_{i\in F}w_i p_i(z)} .
+\]
+Here $F\subseteq\Theta$ is finite, $w$ is a probability vector on $F$, and a zero denominator gives estimate zero.
+\end{theorem}
+\noindent\textit{Proof.} Completing the square in each sample cell shows that $k_w$ minimizes weighted risk. Thus every uniform bound dominates the displayed supremum. Conversely, restrict estimates to the compact cube $[-1,1]^{|\mathcal Z|}$, where $\mathcal Z$ is the sample space. If no estimate attains a proposed ceiling $r$, the open sets $\{k:R_i(k)>r\}$ cover this cube. Take a finite subcover indexed by $F$.
+
+The risk vectors on $F$ enlarged by the nonnegative orthant form a closed convex set, by compactness and coordinatewise convexity. It excludes $r\mathbf 1$. Strict separation gives a nonzero normal with nonnegative coordinates by upward closure. Normalizing yields a prior whose weighted risk exceeds $r$ everywhere on the cube, including at $k_w$. Taking $r$ equal to the supremum gives a contradiction. \hfill$\square$
+\newpage
+\section{An exact randomized benchmark}
+Suppose treatment is independently randomized with probability $1/2$ per subject. Put $D=(2A-1)(2Y-1)$. Then $\E D=t$ is the ATE and $|D|\le1$.
+\begin{theorem}
+For $n\ge1$, the estimator $k_*=\sum_j D_j/(n+\sqrt n)$ has worst-case squared risk $1/(1+\sqrt n)^2$, optimal over all estimators.
+\end{theorem}
+\noindent\textit{Proof.} Independence gives
+\[
+ \E(k_*-t)^2=\frac{n\operatorname{Var}(D)+nt^2}{(n+\sqrt n)^2}
+ =\frac{\E D^2}{(1+\sqrt n)^2}.
+\]
+For binary outcomes and constant covariates, take $P_t(A=a,Y=y)=(1+tD(a,y))/4$ for $-1\le t\le1$. The risk above is constant. Figure~1 shows the tradeoff.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=4.6cm,y=34cm,ink,small/.style={font=\small}]
+\draw[->] (-1,0)--(1.13,0) node[right] {$t$};
+\draw[->] (-1,0)--(-1,.080) node[above] {MSE};
+\foreach \x in {-1,0,1} \draw (\x,0)--(\x,-.002) node[below] {$\x$};
+\draw[thick,dashed,domain=-1:1,samples=65] plot (\x,{(1-\x*\x)/16});
+\draw[very thick,domain=-1:1] plot (\x,.04);
+\node[anchor=east] at (-1,.04) {$1/25$};
+\node[anchor=east] at (-1,.0625) {$1/16$};
+\node[font=\small] at (0,.072) {Unbiased sample mean};
+\node[font=\small,fill=white] at (0,.028) {Shrinkage estimator};
+\foreach \x in {-.6,.6} \fill (\x,.04) circle (1.8pt);
+\end{tikzpicture}
+\caption{Exact binary risks at $n=16$. Shrinkage lowers the maximum from $1/16$ to $1/25$. The sample mean performs better for $|t|>0.6$.}
+\end{figure}
+
+For any competing estimate $g$, set $f=g-k_*$ and $b(t)=\E_t f$. Differentiating the finite product likelihood yields
+\[
+ (n+\sqrt n)\E_t[f(k_*-t)]=(1-t^2)b'(t)-\sqrt n\,t b(t).
+\]
+The identity extends to both endpoints by polynomial continuity. If the right side were negative everywhere, then $b(-1)<0<b(1)$. At the last zero of $b$ its derivative would be negative, forcing negative values immediately to its right, a contradiction. Thus at some $t$ the cross term is nonnegative. Expanding the risk of $g=k_*+f$ proves the lower bound. \hfill$\square$
+
+\smallskip\hrule\smallskip
+{\small\noindent\textbf{Scope and verification.} Theorem 1 gives a variational threshold on finite alphabets. The numeric constant in Theorem 2 uses randomization. See \href{https://arxiv.org/abs/1712.04594}{Armstrong and Kolesár} for related conditional results and \href{https://github.com/BoundlessResearch/OpenProblems/pull/2009}{Boundless Research B1} for the proposed statement. Lean 4.36.0 checked \texttt{Target309.lean} and \texttt{Full309.lean} locally. OpenAI Codex assisted with derivation, writing and verification.}
+\end{document}
