@@ -1,0 +1,80 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={ATE Risk under Covariate Measurement Error},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape ATE Risk under Covariate Measurement Error}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0040}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{ATE Risk under Covariate Measurement Error}
+\begin{abstract}
+How much does a small covariate error protect an average treatment effect (ATE) estimate? With unknown independent bit flips, the minimax mean squared error scales as $r^2+1/n$ for noise budget $r$. With deterministic coarsening, even arbitrarily small positive budgets permit a fixed gap between observationally identical populations. We give finite-sample bounds for both models without validation data.
+\end{abstract}
+\section{Independent flips}
+Observe $n\ge1$ independent triples $(W,A,Y)$ of proxy, binary treatment and binary outcome. For the latent covariate $X$, assume consistency, conditional exchangeability given $X$ and both arm probabilities at least $1/4$. Write $m_a(x)=\E[Y\mid X=x,A=a]$. The target is $\theta=\E[m_1(X)-m_0(X)]$. Let $R_n$ denote the infimum over estimators of worst-case squared-error risk under
+\[
+  \E[(W-X)^2]/\operatorname{Var}(X)\le r.
+\]
+For a fair bit $X$, let $W$ flip $X$ independently with unknown probability $e$. The ratio equals $4e$. Only the budget is known.
+\begin{theorem}
+For $0\le r\le1$, $(r^2+1/n)/1056\le R_n\le8192(r^2+1/n)$.
+\end{theorem}
+\noindent\textit{Upper bound.} With cell frequencies $f_{way}$, use $f_{wa1}/\max\{1/8,f_{wa1}+f_{wa0}\}$. Average the arm contrasts equally over $w$. Each proxy cell differs from its latent counterpart by at most $e/2\le r/8$. Each empirical cell has variance at most $1/n$. The stabilized ratio changes by at most 16 times the sum of absolute cell errors, and stabilization leaves the true latent ratio unchanged. Squaring and averaging gives the stated bound.
+
+\noindent\textit{Lower bound.} Use Table~\ref{tab} with $U=2X-1$. Flips replace $b$ by $(1-2e)b$ in the observed table. Thus $(e,b)=(0,(1-r/2)/4)$ and $(r/4,1/4)$ give identical data. Their ATEs differ by at least $r/16$, forcing risk at least $r^2/1024$.
+\begin{table}[h]
+\centering
+\begin{tabular}{c c c c c}
+\toprule
+$(A,Y)$ & $(1,1)$ & $(1,0)$ & $(0,1)$ & $(0,0)$\\
+\midrule
+Probability given $U$ & $1/4$ & $1/4+bU$ & $0$ & $1/2-bU$\\
+\bottomrule
+\end{tabular}
+\caption{Conditional joint law for a fair sign $U$ and $0\le b\le1/4$. Averaging the treated success rates gives $\theta(b)=1/(2-8b^2)$.}\label{tab}
+\end{table}
+\newpage
+\noindent For the sampling term take $e=0$, randomize treatment equally and set $\Pr(Y=A\mid A,X)=p$. The ATE is $2p-1$. Compare $p=1/2$ with $q=p-1/(4\sqrt n)$. The one-draw affinity $\sqrt{pq}+\sqrt{(1-p)(1-q)}$ is at least $1-1/(8n)$ by bounding squared root differences. Its $n$th power exceeds $3/4$. For product masses $P,Q$, expanding two squares gives
+\[
+  4[P(z-x)^2+Q(z-y)^2]\ge(4\sqrt{PQ}-P-Q)(y-x)^2.
+\]
+Sum over samples with estimate $z$ and targets $x,y$. The larger risk is at least $(y-x)^2/8=1/(32n)$. Combining the two lower bounds proves Theorem~1.
+\section{A proxy that erases a confounder}
+Let $X$ have four distinct real support values with arbitrary probabilities and $W$ be a deterministic sign-valued function of $X$. Keep the same overlap and outcome assumptions.
+\begin{theorem}
+For every $r>0$ and $n\ge1$, $1/144\le R_n\le1$.
+\end{theorem}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,ink,thick]
+\foreach \x/\v in {0/-1,6/+1}{
+\node at (\x,1.8) {$W=\v$};
+\foreach \s/\u in {-1/-t,1/+t}{
+\node[draw,rounded corners,minimum width=2cm] at (\x+1.35*\s,0) {$\v\u$};
+\draw[->] (\x+1.35*\s,.32) -- (\x+.12*\s,1.48);
+}}
+\end{tikzpicture}
+\caption{Each proxy value merges two equally likely latent values. The lost sign determines treatment selection even as the distance $2t$ tends to zero.}
+\end{figure}
+
+\noindent\textit{Proof.} For independent fair signs $V,U$, take $X=V+tU$, $W=V$ and $t=\min(r,1/2)$. Then $X$ identifies both signs and $t^2/(1+t^2)\le r$. Averaging Table~\ref{tab} over $U$ eliminates $b$ from the observed law. Yet $b=0$ gives $\theta=1/2$ and $b=1/4$ gives $\theta=2/3$. The midpoint minimizes the larger squared distance, giving $(1/6)^2/4$. The zero estimator has risk at most one, even if we add any experiments on the same alphabet with targets in $[-1,1]$. \hfill$\square$
+
+\noindent The construction permits covariate-dependent error. It makes no claim about independent Gaussian errors. The two theorems show why a budget alone cannot specify a vanishing rate.
+\par\smallskip\hrule\smallskip
+{\small\noindent\textbf{Sources and verification.} Boundless Research, \href{https://github.com/BoundlessResearch/OpenProblems/pull/2008}{A26, proposed formalization}. Related work on measurement error: \href{https://doi.org/10.1002/sim.8073}{Shu and Yi}. Lean 4.36.0 files \texttt{Target304.lean} and \texttt{Full304.lean} verify the bounds locally. OpenAI Codex assisted with derivation, writing and formal verification.}
+\end{document}
