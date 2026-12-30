@@ -764,6 +764,36 @@ For the converse change only the null alignment to $s\in(v,\tau)$. The two succe
 
 Since $\delta\ge v/4$, the null cost matches the lower bound up to absolute factors. With other parameters fixed and $k/c\to\infty$, every fixed design requires audits by Theorem 9, while expected null cost stays bounded at fixed $c$. Lean checks the cutoff, geometric sums and cost bounds.
 \newpage
+\section{An exact high-confidence price threshold}
+Fix the model bounds, positive prices and $0<\varepsilon<g(\tau)-1$. Write $v=\varepsilon/(2+\varepsilon)$, $b=\lambda v$, $d=\lambda^2$. At $P_0=(0,\lambda,\lambda,d)$ let $C_0(\alpha)$ be the infimum expected cost among policies valid uniformly as on page 20. Define
+\[
+ w=\frac{d-1+\sqrt{(1+d)^2+8b^2(1-d)}}2,\quad
+ z_*=\min\{w,d+\rho\},\qquad I_A=-\tfrac12\log(1-v^2),
+\]
+\[
+ F(z)=\frac{1+d}{4}\log\frac{(1+d)^2}{(1+z)^2-4b^2}
+       +\frac{1-d}{2}\log\frac{1-d}{1-z},\qquad I_R=F(z_*).
+\]
+\begin{theorem}[Sharp null cost]
+$\displaystyle \lim_{\alpha\downarrow0}\frac{C_0(\alpha)}{\log(1/\alpha)}
+=\frac{1}{\max\{I_R/c,I_A/k\}}.$
+\end{theorem}
+\paragraph{Proof.}
+Among alternatives $(s,a,a',z)$ with $s\ge v$, both divergences from $P_0$ are minimized at $(v,\lambda,\lambda,z_*)$. For audits this follows from the sign law. For routine records group $(TA,TB)$ by agreement. The divergence equals the binary divergence for agreement probabilities $(1+d)/2,(1+z)/2$, plus
+\[
+ -\frac{1+d}{4}\log\left(1-\frac{s^2(a+a')^2}{(1+z)^2}\right)
+ -\frac{1-d}{4}\log\left(1-\frac{s^2(a-a')^2}{(1-z)^2}\right).
+\]
+Zero alternative cells give infinite divergence. Put $u=d+\rho$. Below $d$, moving to $(v,\lambda,\lambda,d)$ reduces both the binary term and the total penalty. On $[d,u]$ the penalties are minimized at $v,\lambda,\lambda$ for fixed $z$, giving $F(z)$. Above $u$, the binary term increases and $(a+a')^2/(1+z)^2\ge4(z-\rho)/(1+z)^2\ge4d/(1+u)^2$. Thus moving to $u$ with minimal means suffices. The sign of $F'$ is that of $(z-d)(1+z)-2b^2(1-d)$, whose unique root on $[d,1)$ is $w$. The claimed minimizer is feasible.
+
+Apply the truncated test on page 20 from $P_0$ against $(s,\lambda,\lambda,z_*)$ with $s\downarrow v$ from above. This gives $I_R\E_0N+I_A\E_0M\ge K_\alpha$, proving the lower limit.
+
+Choose the source with larger information per cost, of divergence $I$. Draw $n=\lceil(L+L^{3/4})/I\rceil$ records for $L=\log(2/\alpha)$. Report $1+\varepsilon$ if the null likelihood exceeds every likelihood with $s\ge v$ by a factor of at least $\exp L$. Otherwise use fresh audits at error level $\alpha/2$. Under any unsafe model the early error is at most $\exp(-L)$ by likelihood comparison.
+
+Under $P_0$ each empirical cell frequency is within relative error $n^{-1/3}$ with probability tending to one. On this event every normalized log likelihood ratio is at least $(1-n^{-1/3})I-O(n^{-1/3})$, since each cell log ratio is bounded below by the log null mass. Thus the screen passes with probability tending to one. The fallback costs $O(L)$, contributing $o(L)$ in expectation. \hfill$\square$
+
+At $\lambda=0.1$, $\tau=0.4$, $\rho=0.001$, $\varepsilon=0.18$, the break-even ratio $k/c=I_A/I_R$ is about $50.67$. Lean checks the penalty comparison and derivative numerator factorization. The limit is proved on paper.
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
