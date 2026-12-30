@@ -1,0 +1,83 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Testing Balance in Matched Dose Indicators},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Testing Balance in Matched Dose Indicators}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0104}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Testing Balance in Matched Dose Indicators}
+\begin{abstract}
+Given a prespecified imbalance pattern with unknown global direction, when can a balance test outperform random rejection? Conditional on discordance, two biased pairs are necessary and sufficient. We derive the exact minimax sum of errors and solve the fixed-size power problem for two equally biased pairs.
+\end{abstract}
+\section{Conditional design}
+For a multivalued treatment, fix one dose and use the indicator of receiving it [1]. Form disjoint pairs matched exactly on an externally specified candidate score for that dose. Order each pair using a baseline covariate before observing assignments. Assume independent assignments given covariates. For pair $i$ with interior dose probabilities $a_i,b_i$, condition on exactly one member receiving the dose. The indicator $X_i$ that the first member receives it has probability
+\[
+ s_i=\frac{a_i(1-b_i)}{a_i(1-b_i)+b_i(1-a_i)}.
+\]
+It equals $1/2$ precisely when $a_i=b_i$. Conditioning removes information in the number of discordant pairs. We study only the $n$ retained orientations.
+
+Under balance the joint mass $P$ is uniform on binary strings. Specify a vector $s$ in advance. Let $Q$ be its product Bernoulli mass and $R$ the mass for $1-s$. A single reversal acts on the entire pattern. Write $M=(Q+R)/2$.
+
+\begin{theorem}
+Over randomized rejection rules $0\le f\le1$, the minimum of
+\[
+ \E_P f+\max\{\E_Q(1-f),\E_R(1-f)\}
+\]
+equals $L=\sum_x\min\{P(x),M(x)\}$. Rejecting when $M(x)>P(x)$ attains it.
+\end{theorem}
+\begin{proof}
+Replacing the larger miss probability by the average gives a lower bound. At each string, the contribution $Pf+M(1-f)$ is minimized by the stated rule. Complementing all bits exchanges the alternatives and preserves both $P$ and $M$, so the rule has equal miss probabilities.
+\end{proof}
+\newpage
+\section{Power at a prescribed size}
+For distinct $i,j$, the signed product $(2X_i-1)(2X_j-1)$ has mean zero under $P$ and mean $(2s_i-1)(2s_j-1)$ under $M$. Its absolute value is one, so
+\[
+ |(2s_i-1)(2s_j-1)|\le\sum_x|M(x)-P(x)|=2(1-L).
+\]
+Thus two biased pairs imply $L<1$. With at most one biased pair, averaging over the two directions restores the uniform law and $L=1$.
+
+For $0<\alpha<1$, let $u=\E_P f$ for the rule of Theorem 1. The rule
+$g=\alpha+\min(\alpha,1-\alpha)(f-u)$ lies in $[0,1]$, has size $\alpha$, and achieves worst power $\alpha+\min(\alpha,1-\alpha)(1-L)$. Conversely, any level-$\alpha$ rule with both powers above $\alpha$ has sum error below one. This proves the same two-pair criterion at each interior level.
+
+\begin{theorem}
+For $n=2$, $s_1=s_2=s$ and $0\le\alpha\le1/2$, the largest worst-case power at level $\alpha$ is $\alpha[1+(2s-1)^2]$.
+\end{theorem}
+\begin{proof}
+The likelihood ratio $M/P$ is $1+(2s-1)^2$ on equal bits and $1-(2s-1)^2$ elsewhere. Worst power is bounded by average power, hence by size times the larger ratio. Reject with probability $2\alpha$ on equal bits and zero otherwise. This spends the full size and equalizes the powers.
+\end{proof}
+
+\begin{center}
+\begin{tikzpicture}[x=9cm,y=53cm,ink,font=\small]
+\draw[->] (0,.04)--(1.07,.04) node[right] {$s$};
+\draw[->] (0,.04)--(0,.111) node[above] {Power};
+\foreach \y/\lab in {.05/5,.075/7.5,.10/10}{
+\draw[black!15] (0,\y)--(1,\y);
+\node[left] at (0,\y) {\lab\%};}
+\foreach \x in {0,.25,.5,.75,1} \node[below] at (\x,.04) {$\x$};
+\draw[dashed,red!70!black] (0,.05)--(1,.05);
+\draw[very thick] plot[domain=0:1,samples=80] (\x,{.05*(1+(2*\x-1)^2)});
+\fill (.75,.0625) circle(1.6pt) node[above left] {6.25\%};
+\end{tikzpicture}
+
+\small Figure 1. Optimal worst power for two pairs at 5\% size. The dashed line marks random rejection. Even at $s=0.75$, the gain is only 1.25 percentage points.
+\end{center}
+\small\noindent\textbf{Verification.} Bin Huang, assisted by OpenAI Codex. Lean 4.36.0 verifies the conditional test and detectability in \texttt{Full288.lean} and Theorem 2 in \texttt{Two289.lean}. Source problem \href{https://github.com/BoundlessResearch/OpenProblems/pull/1995}{CS-H-CI-0104}, Boundless Research.
+
+\noindent [1] G. W. Imbens (2000). \href{https://doi.org/10.1093/biomet/87.3.706}{The role of the propensity score in estimating dose-response functions}. Biometrika 87, 706--710.
+\end{document}
