@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Group Error Rates in Paired-Feature Anomaly Detection},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Group error rates in anomaly detection}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0047}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Group Error Rates in Paired-Feature\\[3pt] Anomaly Detection}
 \begin{abstract}
@@ -34,6 +34,23 @@ Fair OP-A10 asks for statistical bounds for anomaly detection with imbalanced gr
 
 The relevant quantity is the probability mass of contexts absent from the training sample. Missing mass estimation has its own limits, including the relative-error impossibility result of Mossel and Ohannessian \cite{mo}. We ask which error budgets a detector can guarantee. In an important special case, the optimal rule works without estimating any context frequencies.
 
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=.077cm,y=2.15cm,font=\small]
+\draw[->] (0,0)--(133,0) node[right] {$n$};
+\draw[->] (0,0)--(0,1.15) node[left] {$M_g(n)$};
+\draw[dotted] (0,.1) node[left] {$0.1$}--(125,.1);
+\node[left] at (0,1) {$1$};
+\draw[thick] plot[domain=0:125,samples=100] (\x,{exp(-.19845094*\x)});
+\draw[thick,dashed] plot[domain=0:125,samples=100] (\x,{exp(-.02020271*\x)});
+\foreach \i/\v in {12/.09242,114/.09995}{\fill (\i,\v) circle (1.7pt);\node[below] at (\i,0) {$\i$};}
+\node at (24,.42) {90\% share};
+\draw[->] (13,.42)--(5,.37);
+\node at (80,.66) {10\% share};
+\draw[->] (68,.60)--(46,.40);
+\end{tikzpicture}
+\par\small Figure 1. With five equally likely templates per language, expected missing mass first falls below $0.1$ at 12 and 114 pooled observations, respectively (Section 4).
+\end{center}
 \newpage
 \section{Observation model and exact error region}
 Let $G$ and $K$ be finite sets of groups and cells. A cell represents a context. Its two possible observations have bits zero and one. A fixed, unknown function $\theta:K\to\{0,1\}$ determines which variant is normal. In cell $k$ the normal bit is $\theta_k$ and the anomalous bit is $1-\theta_k$.
