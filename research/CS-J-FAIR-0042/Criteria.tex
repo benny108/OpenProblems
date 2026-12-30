@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Pointwise Compatibility of Seven Binary Fairness Criteria},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Pointwise compatibility of binary fairness criteria}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0042}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Pointwise Compatibility of Seven\\[3pt] Binary Fairness Criteria}
 \begin{abstract}
@@ -34,6 +34,21 @@ We study Fair OP-B5 \cite{op}. The catalogue asks which fairness requirements ca
 
 The result is a classification for any finite number of groups. The proof uses just two groups for the exclusions. A common parameter then constructs witnesses simultaneously for all groups. A second result quantifies how much the exact obstruction for demographic parity and equalized odds weakens when the conditional rates can vary.
 
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=1.7cm,y=.62cm,font=\small]
+\draw[->] (0,0)--(4.6,0) node[right] {$\varepsilon$};
+\draw[->] (0,0)--(0,3.65) node[right] {Minimum selection gap};
+\foreach \i in {1,2,3}{\node[left] at (0,\i) {$0.\i$};}
+\foreach \i in {1,2,3,4}{\node[below] at (\i,0) {$0.\i$};}
+\draw[dotted] (0,1)--(2,1)--(2,0);
+\draw[thick] (0,3)--(2,1)--(4,1) node[right] {$\alpha=0.15$};
+\draw[thick,dashed,orange!75!black] (0,3)--(3,0)--(4,0);
+\node at (3.6,2.3) {$\alpha=0.10$};
+\draw[->] (3.5,2)--(2.65,.45);
+\end{tikzpicture}
+\par\small Figure 1. At prevalence gap $0.6$ and skill floor $0.5$, raising the rate margin from $0.10$ to $0.15$ prevents exact selection parity even as the tolerance grows (Section 5).
+\end{center}
 \newpage
 \section{Population tables and classification}
 In group $i$ let $a,b,c,d$ be the within-group masses of true positives, false positives, false negatives and true negatives. All four entries are positive. The specified prevalence $p_i$ satisfies $a+c=p_i$ and $b+d=1-p_i$. Write $\Delta=\max_i p_i-\min_i p_i$. Each selected criterion requires the corresponding quantity to agree across all groups.
