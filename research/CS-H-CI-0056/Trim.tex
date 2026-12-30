@@ -1,0 +1,94 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Target Drift and Precision after Trimming},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Target Drift and Precision after Trimming}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0056}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Target Drift and Precision after Trimming}
+\begin{abstract}
+Changing weights can reduce sampling variance while moving the target away from the original population. For fixed stratified designs we give a clipped weighting rule, a certificate for minimizing worst-case mean squared error, and finite-sample coverage bounds. In a two-stratum example the variance and risk criteria assign substantially different weights to the noisier group.
+\end{abstract}
+
+\section{The cost of changing populations}
+Let $p$ be the original stratum masses and $q$ the chosen masses. Both are nonnegative and sum to one. Let $y_i\in[-1,1]$ be stratum effects and $\widehat y_i=y_i+Z_i$ unbiased estimates with uncorrelated errors of positive variances $v_i$. We fix the weights before observing the estimation errors and work with finite sampling laws. Write
+\[
+ B(q)=\sum_i|q_i-p_i|,\qquad V(q)=\sum_i v_i q_i^2.
+\]
+The estimator $q^\top\widehat y$ targets $q^\top y$. Its worst absolute drift from $p^\top y$ is $B(q)$, attained by taking $y_i$ equal to the sign of $q_i-p_i$. Hard trimming to retained mass $m>0$ and renormalizing gives $B=2(1-m)$, since both removed and redistributed mass equal $1-m$. Centering and diagonal covariance give the exact worst risk
+\[
+ R(q)=\max_{|y_i|\le1}\E[(q^\top\widehat y-p^\top y)^2]=V(q)+B(q)^2.
+\]
+
+\section{Choosing the weights}
+\begin{theorem}
+For $L\ge0$ choose $a\ge0$ so that the following weights sum to one:
+\[
+ q_i=\max\{a/v_i,\min\{p_i,(a+L)/v_i\}\}.
+\]
+Such an $a$ exists. Every competing probability vector $r$ satisfies
+\[
+ V(r)+L B(r)\ge V(q)+L B(q)+V(r-q).
+\]
+Thus $q$ uniquely minimizes variance under the drift budget $B(r)\le B(q)$.
+\end{theorem}
+\begin{proof}
+The sum is continuous in $a$, at most one at zero and at least one at $a=\sum_i v_i p_i$. For each coordinate, $q_i$ minimizes the convex function $v_i x^2+L|x-p_i|-(2a+L)x$. Subtract its value at $q_i$ and use the supporting line for the absolute value to bound the difference below by $v_i(x-q_i)^2$. Summing cancels the linear term.
+\end{proof}
+\newpage
+At $L=0$ the weights are proportional to inverse variances. When $v_i p_i e_i(1-e_i)$ is constant for interior propensities $e_i$, this recovers the overlap weights studied in [1]. In that case $V(r)=V(q)+V(r-q)$ by direct expansion.
+
+\begin{corollary}
+If the normalized weights of Theorem 1 satisfy $L=2B(q)$, then
+\[
+ R(r)-R(q)\ge V(r-q)+[B(r)-B(q)]^2 .
+\]
+\end{corollary}
+\begin{proof}
+Substitute the penalty into Theorem 1 and complete the square.
+\end{proof}
+
+\section{A two-stratum example}
+Take $p=(1/2,1/2)$, $v=(1,9)$ and $q=(1-x,x)$. Variance is minimized at $x=1/10$. For the original target, the worst mean squared error is
+\[
+ R(q)=(1-x)^2+9x^2+(2x-1)^2
+ =\frac{19}{14}+14\left(x-\frac3{14}\right)^2 .
+\]
+\begin{center}
+\begin{tikzpicture}[x=19cm,y=1.65cm,ink,font=\small]
+\foreach \y in {1,1.5,2,2.5}{\draw[black!15] (0,\y)--(.5,\y);\node[left] at (0,\y) {\y};}
+\draw[->] (0,.65)--(.54,.65) node[right] {$x$};
+\draw[->] (0,.65)--(0,2.8);
+\foreach \x in {0,.1,.2,.3,.4,.5} \node[below] at (\x,.65) {$\x$};
+\draw[very thick] plot[domain=0:.5,samples=90] (\x,{(1-\x)^2+9*\x^2+(2*\x-1)^2});
+\draw[red!70!black,dashed,thick] plot[domain=0:.5,samples=90] (\x,{(1-\x)^2+9*\x^2});
+\fill (.214286,1.35714) circle(1.6pt) node[above=5pt] {Worst risk};
+\fill[red!70!black] (.1,.9) circle(1.6pt) node[above=3pt] {Variance};
+\end{tikzpicture}
+
+\small Figure 1. Increasing the noisy stratum's weight from $0.10$ to $3/14$ raises variance but reduces worst risk from $1.54$ to about $1.36$. The curves coincide at the original weights.
+\end{center}
+
+\section{Coverage for the original population}
+For $t>0$, an interval centered at $q^\top\widehat y$ with radius $B(q)+t$ misses $p^\top y$ with probability at most $V(q)/t^2$. A miss requires $|q^\top Z|>t$, so Chebyshev's inequality applies. Conversely, for the sign vector above, any nonnegative radius strictly below $B(q)-t$ misses whenever $|q^\top Z|<t$, with probability at least $1-V(q)/t^2$.
+
+\small\noindent\textbf{Verification.} Bin Huang, assisted by OpenAI Codex. Lean 4.36.0 checks the weighting and coverage results in \texttt{Full298.lean} and the risk formulas in \texttt{Risk299.lean}. Source problem \href{https://github.com/BoundlessResearch/OpenProblems/pull/1997}{CS-H-CI-0056}, Boundless Research.
+
+\noindent [1] F. Li, K. L. Morgan and A. M. Zaslavsky. \href{https://arxiv.org/abs/1404.1785}{Balancing Covariates via Propensity Score Weighting}. arXiv:1404.1785.
+\end{document}
