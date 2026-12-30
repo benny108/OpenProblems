@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Estimating Sharp Bounds for Principal Effects},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Principal effects under weak overlap}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0030}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Estimating Sharp Bounds for Principal Effects}
 \begin{abstract}
@@ -104,6 +104,25 @@ Consequently $C_D(\widehat x)$ has squared risk at most $16/(n\kappa^2)$. Each e
 
 \paragraph{Why small overlap matters.}
 Even a moderate change in precision for the estimated selection rates can matter when their sum is close to one. If $g$ and $b_+$ are both small, changing $g$ by a constant fraction can change $b_+/g$ by a constant. The construction on the next page realizes this change while keeping the two data laws close.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=1cm,y=1cm]
+\fill[ink!12] (0,1.25) rectangle (7,1.95);
+\fill[ink!12] (4,.35) rectangle (10,1.05);
+\fill[ink!35] (4,.35) rectangle (7,1.95);
+\node at (2,1.6) {$s_a=0.7$};
+\node at (8.5,.7) {$s_b=0.6$};
+\node at (5.5,1.15) {$g=0.3$};
+\draw (0,0)--(10,0);
+\foreach \x/\t in {0/0,4/0.4,7/0.7,10/1} \draw (\x,0)--(\x,-.08) node[below]{$\t$};
+\draw[dotted] (4,0)--(4,1.95) (7,0)--(7,1.95);
+\end{scope}
+
+\end{tikzpicture}
+\caption{Minimal overlap on a unit population. Placing the two selected groups at opposite ends still leaves mass $0.3$ selected in both arms. Other couplings may increase that mass.}
+\end{figure}
 \newpage
 \section{A matching lower bound}
 Write $t=\sqrt{\rho}/8$. We construct two laws $P,Q$ for a single randomized observation. Their upper endpoints differ by at least $t/4$, while $n\chi^2(Q\Vert P)\le1/16$.
