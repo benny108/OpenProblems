@@ -1,0 +1,57 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Logarithmic Sparsity for Planar MaxSim},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Logarithmic Sparsity for Planar MaxSim}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-E-IR-0047}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Logarithmic Sparsity for Planar MaxSim}
+\noindent For lists $U,V$ of $m\ge1$ planar unit-ball vectors, let $S(U,V)=\sum_{u\in U}\max_{v\in V}u^\top v$. A uniform direction grid requires a large document table at high precision. We exploit the straight segments between changes of the maximizing token.
+\begin{theorem}
+For $\varepsilon>0$ set $L=\max(0,\lceil\log_2(m/\varepsilon)\rceil)$. There are separate real feature maps with $|\langle Q(U),D(V)\rangle-S(U,V)|\le\varepsilon$ and
+\[
+ \|Q(U)\|_0\le m(2+L),\qquad \|D(V)\|_0\le8+4(m-1)L.
+\]
+\end{theorem}
+\begin{proof}
+Write each nonzero $u=r a(t)$ with $r=\|u\|_\infty$ and $a(t)$ one of $(\pm1,t),(t,\pm1)$ for $-1\le t\le1$, breaking ties by the first axis. Ignore zero tokens. On each side the function $f(t)=\max_{v\in V}a(t)^\top v$ is a maximum of $m$ affine functions of slopes in $[-1,1]$. Each line is maximal on an interval (possibly empty), so after merging duplicates there are at most $m-1$ interior bends.
+
+Store $f(-1),f(1)$ on each side. For every dyadic interval $I=[b,c]$ of depth $0,\ldots,L-1$ on that side, with midpoint $z$, store the nonzero values of
+\[
+ d_I=f(z)-[f(b)+f(c)]/2.
+\]
+A nonzero value requires a bend strictly inside $I$, giving the document bound. Query weights on the chosen side are $r(1-t)/2,r(1+t)/2$ and $r\psi_I(t)$, where $\psi_I$ is the triangular hat supported on $I$ with peak one at $z$. Sum coincident coordinates. At most one hat per depth contributes per token.
+\begin{center}
+\begin{tikzpicture}[x=1.1cm,y=.79cm,ink]
+\draw[dashed] (0,1.6)--(4,1.6);
+\draw[thick] (0,1.6)--(2,0)--(4,1.6);
+\draw[->] (2,1.6)--node[right]{$d_I$}(2,.12);
+\draw (0,0)--(4,0);
+\draw (6,0)--(10,0);
+\draw[thick] (6,0)--(8,1.6)--(10,0);
+\node[right] at (8,1.65){$\psi_I$};
+\foreach \x in {0,6}{\node[below] at (\x,0){$b$};\node[below] at (\x+2,0){$z$};\node[below] at (\x+4,0){$c$};}
+\end{tikzpicture}
+
+\small Figure 1. For $f(t)=|t|$ on $[-1,1]$, adding $-1$ times the hat to the dashed chord recovers the entire function. All finer corrections vanish.
+\end{center}
+Each correction preserves endpoints and matches the midpoint, so induction gives the linear interpolant at depth $L$. On a final cell of width $h=2^{1-L}$, at relative position $p$, the Lipschitz bound gives error at most $(1-p)ph+p(1-p)h\le2^{-L}$. Summing with weights $r\le1$ proves the claim.
+\end{proof}
+\small\noindent Supplement to \href{https://github.com/BoundlessResearch/OpenProblems/pull/1958}{CS-E-IR-0047}, proposed by ShaoweiWangGZHU following \href{https://arxiv.org/abs/2607.05803}{Killingback et al.} This analytical bound concerns support size, not bit complexity, and is separate from the Lean proof. OpenAI Codex assisted with derivation and writing.
+\end{document}
