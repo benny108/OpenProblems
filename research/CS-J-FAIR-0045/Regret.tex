@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Online and Batch Regret under Group Parity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Online and batch regret under group parity}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0045}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Online and Batch Regret under Group Parity}
 \begin{abstract}
@@ -34,6 +34,17 @@ Fair OP-E2 asks for the additional regret of online decisions relative to batch 
 
 The scalar problems have classical antecedents in sequential binary prediction \cite{cover} and agnostic classification with symmetric voting \cite{kp}. Our comparison rests on a decomposition of the fair action set and on a common source of worst-case labels. The decomposition handles arbitrary finite group counts and arbitrary dependence within a block. The distinction between fairness metrics matters here. For example, Blum et al.\ \cite{blum} analyze preservation of group error criteria in expert aggregation. Our constraint applies directly to the vector of decision probabilities.
 
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=.81cm,y=6cm,font=\small]
+\draw[->] (0,0)--(13,0) node[right] {$n$};
+\draw[->] (0,0)--(0,.43) node[left] {$D_n$};
+\foreach \x in {1,...,12}{\node[below] at (\x,0) {$\x$};}
+\foreach \y/\t in {.125/{1/8},.375/{3/8}}{\draw[dotted] (0,\y) node[left] {$\t$}--(2,\y);}
+\draw[thick] plot[mark=*,mark size=1.5pt] coordinates {(1,0.37500000) (2,0.12500000) (3,0.16298095) (4,0.10048095) (5,0.11694712) (6,0.08569712) (7,0.09538419) (8,0.07585294) (9,0.08240986) (10,0.06873798) (11,0.07355155) (12,0.06329764)};
+\end{tikzpicture}
+\par\small Figure 1. The additional regret $D_n=A_n-B_n$ rises from every even horizon to the next odd one. Points evaluate the formulas in Theorem 1 numerically.
+\end{center}
 \newpage
 \section{A common decision problem}
 Let $G$ be a nonempty finite set of groups, with weights $w_i\ge0$ summing to one. A block gives a label rate $y_i\in[0,1]$ for each group. Put $x_i=2y_i-1$ and write $\bar x=\sum_i w_i x_i$. For a fixed tolerance $d\in[0,1]$ choose a vector of positive prediction probabilities in
