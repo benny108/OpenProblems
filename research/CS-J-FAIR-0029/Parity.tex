@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={The Cost of Deterministic Decisions under Exact Group Parity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Deterministic decisions under exact group parity}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0029}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{The Cost of Deterministic Decisions\\[3pt] under Exact Group Parity}
 \begin{abstract}
@@ -34,6 +34,19 @@ We study Fair OP-E4 \cite{op}. Agarwal and Deshpande \cite{ad} exhibit a two-gro
 
 Two distinct quantities matter. The number of atoms that require randomization can be small even when the best deterministic rule loses almost half the population's weight in accuracy. The obstruction is arithmetic. A requirement of exactly equal rates can prohibit most deterministic selection counts. We give examples for every group count and show why rounding the few fractional decisions can change feasibility.
 
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=2.4cm,y=.46cm,font=\small]
+\foreach \x/\t in {0/Relevant,1/Irrelevant,2/Extra A,3/Extra B}{\node at (\x,1) {\t};}
+\foreach \y/\t in {0/1,-1/2,-2/3}{
+\node[left] at (-.52,\y) {Tag \t};
+\foreach \x in {0,1}{\fill[ink!12] (\x-.48,\y-.45) rectangle (\x+.48,\y+.45);\node at (\x,\y) {50};}}
+\foreach \x/\y in {2/-1,3/-2}{\fill[orange!25] (\x-.48,\y-.45) rectangle (\x+.48,\y+.45);\node at (\x,\y) {1};}
+\node[left] at (-.52,-3.1) {Select};
+\foreach \x/\t in {0/1,1/0,2/{1/2},3/{1/2}}{\node at (\x,-3.1) {$\t$};}
+\end{tikzpicture}
+\par\small Figure 1. The three tags share 100 documents. Each extra belongs to one tag. Selecting each extra with probability $1/2$ keeps all three selection rates at $1/2$ (Section 5).
+\end{center}
 \newpage
 \section{Model and main results}
 Let $X$ be a finite set of atoms with positive weights $w_i$, total weight $W$, and conditional positive label probabilities $p_i\in[0,1]$. There are $k\ge1$ groups indexed by $g$, with membership indicators $A_{gi}\in\{0,1\}$ and masses $M_g=\sum_i A_{gi}w_i>0$. Write $q_i\in[0,1]$ for the probability of selecting atom $i$. The feasible set is
