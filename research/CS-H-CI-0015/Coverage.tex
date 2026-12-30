@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Sample Limits for Sparse Causal Representations},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Recovery of sparse causal factors}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0015}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Sample Limits for Sparse Causal Representations}
 \begin{abstract}
@@ -74,6 +74,24 @@ Choose the parameter uniformly and independently of the latent samples. Conditio
 A nonzero ternary pair $(u,v)$ has $|3u-4v|\in\{1,3,4,7\}$. Hence the first coordinate after rotation is outside $\{-1,0,1\}$, while an identity block stays ternary. Orthogonality preserves zero. Decode each block from its first nonzero observation and use independent fair coins for the remaining blocks. Conditional success is exactly $2^{-m}$ for every parameter.
 \end{proof}
 The proof also covers arbitrary output distributions. In Lean the output index is finite. Thresholding any random matrix gives a distribution on finitely many bit vectors and can only increase the probability of success when one returns their exact matrices.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=1.1cm,y=1.1cm]
+\draw[->] (-1.6,0)--(1.68,0);
+\draw[->] (0,-1.48)--(0,1.55);
+\foreach \x in {-1,0,1} \foreach \y in {-1,0,1}{
+\draw[thick,fill=white] (\x,\y) circle(2.6pt);
+\fill[ink] ({.6*\x-.8*\y},{.8*\x+.6*\y}) circle(1.65pt);}
+\draw[->] (.09,0)--(2.1,-.38) node[right]{Shared origin};
+\draw[thick,fill=white] (2.3,1) circle(2.6pt) node[right=5pt]{$B_0$ (identity)};
+\fill[ink] (2.3,.45) circle(1.65pt) node[right=5pt]{$B_1$ (rotation)};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Possible observations from one block. The two grids intersect only at zero. A nonzero observation identifies the bit, whereas an always-zero block forces a guess under the uniform prior.}
+\end{figure}
 \newpage
 \section{How many samples?}
 Suppose there are $n$ draws, each coordinate active with probability $0<p<1$. At failure tolerance $0<\delta<1$, Theorem 1 gives
