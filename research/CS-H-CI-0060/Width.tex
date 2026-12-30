@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Confidence Intervals for Subgroup Treatment Effects},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Subgroup treatment effects}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0060}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Confidence Intervals for Subgroup Treatment Effects}
 \begin{abstract}
@@ -67,6 +67,24 @@ Take $C=4d\sum_i R_i h(X_i)$. Its expectation is $2dB(h,f)$ and by independence 
  \Pr_f\{|C-T(f)|>(1+t)d\}\le \Pr_f\{|C-\E_f C|>td\}\le\alpha .
 \]
 Thus $[C-(1+t)d,C+(1+t)d]$ works simultaneously in the sense of uniform coverage over $F$. The construction uses the subgroup through $T$, even when no sampled covariate belongs to the subgroup. \hfill$\square$
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=1.25cm,y=1cm]
+\fill[ink!8] (1,0) rectangle (6,1.55);
+\fill[ink!20] (3,0) rectangle (4,1.55);
+\draw[->] (0,0)--(7.4,0) node[right]{$x$};
+\draw[thick] (0,0)--(2,0)--(3,1.45)--(4,1.45)--(5,0)--(7,0);
+\draw[dashed] (0,1.45) node[left]{$r/2$}--(3,1.45);
+\node at (3.5,.65) {$G$};
+\draw[<->] (1,-.36)--node[below]{Averaging block $B$}(6,-.36);
+\node at (5.48,2) {$(r/2-D(x))_+$};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Schematic for a line with $D$ equal to distance from $G$. The lower-bound function is flat on the target and tapers outside it. The estimator can average over a larger block when the distance and mass conditions hold.}
+\end{figure}
 \newpage
 \section{How the region changes the rate}
 With $n\ge1$ and $F=[-1,1]^S$, Cauchy--Schwarz gives $\Omega\le\min(1,(n\mu(G))^{-1/2})$. Equality follows by taking a function constant at this bound on $G$ and zero elsewhere. Smoothness can substantially change the answer for small regions.
