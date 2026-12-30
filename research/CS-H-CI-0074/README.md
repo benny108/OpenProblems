@@ -23,3 +23,9 @@ Index the genuinely compatible candidates by K. Assume |h_k|≤B_k. In each row 
     Pr(any compatible candidate rejected) ≤ Σ_k Σ_z V_kz / (n t²).
 
 Indeed rejection implies a sample mean residual with magnitude above t. Its second moment is at most V_kz/n by expanding the square. Summing the squared residuals bounds the union event, even if the offending contrast is chosen from the data. To set t without knowing K, use upper bounds summed over the entire candidate list. For |Y|≤C and a common bridge bound H one may take V=(C+H)². With J candidate pairs and d rows, t=(C+H)√(Jd/(nα)) suffices for familywise error α when C+H>0. The guarantee concerns false exclusions only. There is no guarantee that surviving proxies are valid.
+
+## Why a surviving pair cannot be certified
+
+Take binary U, Z, W, Y. Let K have diagonal 3/4 and off-diagonal 1/4. Given Z=z the first law assigns (u,w,y) mass K(z,u)K(u,w)/2. In the second law, only for z=1, add 1/64 when u=y and subtract 1/64 otherwise. The smallest initial mass is 1/32, so all cells remain positive.
+
+Summing over y cancels the perturbation, preserving the latent proxy mechanism. Summing over u cancels it as well, preserving the entire observable law of (W,Y) given Z. Both pass the observable bridge equation with constant h=1/2. Yet at U=0 the conditional outcome mean changes from 1/2 at Z=0 to 3/8 at Z=1 in the second law. Thus even an observer with exact population frequencies cannot decide the latent outcome exclusion restriction. Lean theorem `Proxy.Pair.indistinguishable` verifies positivity, normalization, both cancellations, and the impossibility of a universally correct rule on these two laws.

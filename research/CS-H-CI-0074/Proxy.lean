@@ -437,3 +437,46 @@ theorem screen (μ : Ω → ℝ) (pos : ∀ o, 0 ≤ μ o) (hn : 0 < n)
     (fun k z o => empiricalEq w y o k z (h k)) diag off
 end Proxy
 #print axioms Proxy.screen
+namespace Proxy.Pair
+noncomputable def kernel (i j : Bool) : ℝ := if i = j then 3/4 else 1/4
+noncomputable def law (bad z u w y : Bool) : ℝ :=
+  kernel z u * kernel u w / 2 +
+    if bad && z then (if u = y then 1/64 else -1/64) else 0
+noncomputable def obs (bad z w y : Bool) := ∑ u, law bad z u w y
+noncomputable def valid (bad : Bool) : Prop :=
+  ∀ u, ∃ m : ℝ, ∀ z, (∑ w, law bad z u w true) = kernel z u * m
+
+theorem indistinguishable :
+    (∀ b z u w y, 0 < law b z u w y) ∧
+    (∀ b z u w, ∑ y, law b z u w y = kernel z u * kernel u w) ∧
+    (∀ b z, ∑ u, ∑ w, ∑ y, law b z u w y = 1) ∧
+    obs false = obs true ∧ valid false ∧ ¬ valid true ∧
+    ¬ ∃ rule : (Bool → Bool → Bool → ℝ) → Prop, ∀ b, rule (obs b) ↔ valid b := by
+  have eq : obs false = obs true := by
+    funext z w y
+    cases z <;> cases w <;> cases y <;> norm_num [obs, Fintype.sum_bool, law, kernel]
+  have yes : valid false := by
+    intro u
+    refine ⟨1/2, ?_⟩
+    intro z
+    cases z <;> cases u <;> norm_num [Fintype.sum_bool, law, kernel]
+  have no : ¬ valid true := by
+    intro h
+    obtain ⟨m, hm⟩ := h false
+    have h0 := hm false
+    have h1 := hm true
+    norm_num [Fintype.sum_bool, law, kernel] at h0 h1
+    linarith
+  refine ⟨?_, ?_, ?_, eq, yes, no, ?_⟩
+  · intro b z u w y
+    cases b <;> cases z <;> cases u <;> cases w <;> cases y <;> norm_num [law, kernel]
+  · intro b z u w
+    cases b <;> cases z <;> cases u <;> cases w <;> norm_num [Fintype.sum_bool, law, kernel]
+  · intro b z
+    cases b <;> cases z <;> norm_num [Fintype.sum_bool, law, kernel]
+  · rintro ⟨rule, hr⟩
+    have h := (hr false).mpr yes
+    rw [eq] at h
+    exact no ((hr true).mp h)
+#print axioms indistinguishable
+end Proxy.Pair
