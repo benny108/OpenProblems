@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Reward Parity in Preference Optimization: An Exact KL Frontier},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Reward parity in preference optimization}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0036}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Reward Parity in Preference Optimization\\[3pt] An Exact KL Frontier}
 \begin{abstract}
@@ -153,6 +153,20 @@ For $0<\epsilon<q_A$, the binding price is finite. Solving $p_z(A)=\epsilon$ giv
  \frac{\partial\kappa}{\partial\epsilon}=-z.
 \]
 The marginal cost of tightening the tolerance diverges as it approaches zero even though total cost stays finite.
+\vspace{-5pt}\begin{center}
+\begin{tikzpicture}[ink,x=8cm,y=1.95cm,font=\small]
+\draw[->] (0,0)--(1.08,0) node[right] {$\epsilon$};
+\draw[->] (0,0)--(0,.83) node[left] {$\kappa$};
+\draw[thick] (0,.693147) node[left] {$\log 2$}--(.001,.68524) plot[domain=.001:.5,samples=100] (\x,{\x*ln(2*\x)+(1-\x)*ln(2*(1-\x))})--(1,0);
+\fill (0,.693147) circle (1.5pt) (.5,0) circle (1.5pt);
+\node[below] at (0,0) {$0$};
+\node[below] at (.5,0) {$1/2$};
+\node[below] at (1,0) {$1$};
+\node at (.57,.43) {$p_A^*=\min(1/2,\epsilon)$};
+\end{tikzpicture}
+\par\small Figure 1. Minimum KL cost at $q_A=1/2$. The reference is feasible for $\epsilon\ge 1/2$.
+\end{center}
+
 
 \newpage
 \section{Verification and scope}
