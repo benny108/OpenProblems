@@ -8,4 +8,12 @@ For pair propensities a,b in (0,1), the first subject has conditional probabilit
 
 Let P,Q,R be the null and two alternative product masses on orientation strings. Reject where M=(Q+R)/2 exceeds P. For randomized tests the minimum of type I error plus the larger type II error equals the sum of min(P,M) over strings. Averaging the two misses gives a lower bound and global reversal equalizes them for the stated test.
 
-For any two distinct indices i,j the gap below one is at least |(2s_i−1)(2s_j−1)|/2 by the product moment of the signed orientations. The gap is strictly positive exactly when at least two pairs depart from fairness. With at most one such pair the mixture equals P. This criterion gives power exceeding size under both alternatives. It does not assert optimality at a prescribed significance level or for independently unknown directions.
+For any two distinct indices i,j the gap below one is at least |(2s_i−1)(2s_j−1)|/2 by the product moment of the signed orientations. The gap is strictly positive exactly when at least two pairs depart from fairness. With at most one such pair the mixture equals P.
+
+## Prespecified size
+
+For any 0 < α < 1 let f be the minimax sum-error test above, u its null rejection probability, and set
+
+    g(x) = α + min(α,1−α) · (f(x)−u).
+
+This randomized test takes values in [0,1] and has null rejection probability α. Its smaller power against the two alternatives is α plus min(α,1−α) times the gap below one. Conversely, any level-α rule with both powers above α has sum error below one. For interior pair propensities s=1/2 exactly when a=b, and exchanging a,b reverses s. Hence such a rule exists exactly when at least two distinct pairs have unequal within-pair propensities. This is an existence and detectability result, without a claim that g maximizes power among level-α tests. Independent unknown directions per pair lie outside the specified alternative.

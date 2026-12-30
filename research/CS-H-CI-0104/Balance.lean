@@ -199,3 +199,93 @@ theorem boundary (s : Fin n → ℝ) :
     linarith [signal s i j h,abs_pos.mpr (mul_ne_zero a b)]
 #print axioms boundary
 end GPS
+namespace GPS
+variable {X : Type} [Fintype X]
+lemma complement (p f : X → ℝ) (hp : ∑ x, p x = 1) :
+    miss p f = 1 - reject p f := by
+  simp only [miss,mul_sub,mul_one,Finset.sum_sub_distrib,hp,reject]
+
+theorem calibrate (p q r : X → ℝ) (hp : ∑ x, p x = 1)
+    (hq : ∑ x, q x = 1) (hr : ∑ x, r x = 1) (pos : ∀ x, 0 ≤ p x)
+    (α : ℝ) (ha : 0 < α) (hb : α < 1) :
+    (∃ g, rule g ∧ reject p g ≤ α ∧ α < reject q g ∧ α < reject r g) ↔
+    (∃ f, rule f ∧ loss p q r f < 1) := by
+  constructor
+  · rintro ⟨g,hg,h0,h1,h2⟩
+    refine ⟨g,hg,?_⟩
+    rw [loss,complement q g hq,complement r g hr,← lt_sub_iff_add_lt',max_lt_iff]
+    constructor <;> linarith
+  · rintro ⟨f,hf,h⟩
+    let d := min α (1-α)
+    have hd : 0 < d := lt_min ha (sub_pos.mpr hb)
+    let g := fun x => α + d*(f x - reject p f)
+    have e (s : X → ℝ) (hs : ∑ x, s x = 1) :
+        reject s g = α + d*(reject s f - reject p f) := by
+      have aux (x : X) : s x*g x = s x*α + d*(s x*f x - s x*reject p f) := by
+        unfold g;ring
+      unfold reject at *
+      simp only [Finset.sum_add_distrib,Finset.sum_sub_distrib,← Finset.sum_mul,
+        ← Finset.mul_sum,one_mul,hs,aux]
+    have l : 0 ≤ reject p f := Finset.sum_nonneg fun i _ => mul_nonneg (pos i) (hf i).1
+    have u : reject p f ≤ 1 := (Finset.sum_le_sum (s:=Finset.univ) fun i _ =>
+      mul_le_of_le_one_right (pos i) (hf i).2).trans_eq hp
+    refine ⟨g,?_,by rw [e p hp];simp,?_⟩
+    · intro x
+      unfold g
+      have lb : d*(-1) ≤ d*(f x - reject p f) :=
+        mul_le_mul_of_nonneg_left (by linarith [(hf x).1]) hd.le
+      have ub : d*(f x - reject p f) ≤ d*1 :=
+        mul_le_mul_of_nonneg_left (by linarith [(hf x).2]) hd.le
+      have hda : d ≤ α := min_le_left _ _
+      have hdb : d ≤ 1-α := min_le_right _ _
+      constructor <;> linarith
+    · rw [loss,complement q f hq,complement r f hr] at h
+      rw [e q hq,e r hr]
+      constructor <;> apply lt_add_of_pos_right <;> apply mul_pos hd <;> apply sub_pos.mpr <;>
+        linarith [le_max_left (1-reject q f) (1-reject r f),le_max_right (1-reject q f) (1-reject r f)]
+end GPS
+
+namespace GPS
+theorem link (a b : ℝ) (ha : 0 < a ∧ a < 1) (hb : 0 < b ∧ b < 1) :
+    0 < orient a b ∧ orient a b < 1 ∧ orient b a = 1-orient a b ∧
+    (orient a b = 1/2 ↔ a=b) := by
+  have l := mul_pos ha.1 (sub_pos.mpr hb.2)
+  have r := mul_pos hb.1 (sub_pos.mpr ha.2)
+  have d := add_pos l r
+  refine ⟨div_pos l d,(div_lt_iff₀ d).mpr (by linarith),?_,?_⟩
+  · unfold orient
+    rw [add_comm (b*(1-a)),div_eq_iff d.ne',sub_mul,div_mul_cancel₀ _ d.ne']
+    ring
+  · constructor
+    · intro h
+      unfold orient at h
+      rw [div_eq_iff d.ne'] at h
+      linarith
+    · rintro rfl
+      exact balance a ha.1 ha.2
+
+theorem level {n : ℕ} (a b : Fin n → ℝ) (ha : ∀ i, 0 < a i ∧ a i < 1)
+    (hb : ∀ i, 0 < b i ∧ b i < 1) (α : ℝ) (h0 : 0 < α) (h1 : α < 1) :
+    let s := fun i => orient (a i) (b i)
+    (∃ f, rule f ∧ reject (nullLaw n) f ≤ α ∧ α < reject (signs s) f ∧
+      α < reject (reverseLaw s) f) ↔ ∃ i j, i ≠ j ∧ a i ≠ b i ∧ a j ≠ b j := by
+  intro s
+  have pos (x : Fin n → Bool) : 0 ≤ nullLaw n x := by
+    unfold nullLaw signs
+    apply Finset.prod_nonneg
+    intro i _
+    unfold coin
+    split <;> norm_num
+  rw [calibrate (nullLaw n) (signs s) (reverseLaw s) (normalized _) (normalized _) (normalized _) pos α h0 h1]
+  have he : ∀ i, s i = 1/2 ↔ a i = b i := fun i => (link _ _ (ha i) (hb i)).2.2.2
+  have hh := boundary s
+  simp only [ne_eq,he] at hh
+  rw [← hh]
+  obtain ⟨hf,eq,opt⟩ := matched s
+  constructor
+  · rintro ⟨f,hf',lt⟩
+    exact (opt f hf').trans_lt lt
+  · intro lt
+    exact ⟨_,hf,eq.trans_lt lt⟩
+#print axioms level
+end GPS
