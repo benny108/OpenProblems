@@ -818,6 +818,42 @@ Conditionally on the pilot, under $s>v$ each accepted type has probability at mo
 
 Lean checks symmetric feasibility and both cell-product inequalities. The policy and convergence arguments are on paper.
 \newpage
+\section{Which random-assignment law costs the most?}
+Let $\ell=\min Z$, $u=\min\{1,\lambda^2+\rho\}$ and define
+\[
+ X(z)=\sqrt{(1+z)^2-4v^2m(z)^2},\quad
+ S(z)=\frac{X(z)+1-z}{2},\quad q(z)=\frac{X(z)}{2S(z)}.
+\]
+Write $D(p\Vert q)$ for binary relative entropy with the usual extended values at the endpoints.
+\begin{theorem}[Least informative routine law]
+One minimizer is $r_*=\max\{\ell,2q(u)-1\}$ and
+\[
+ I_{\min}=-\log S(u)+D((1+r_*)/2\Vert q(u)).
+\]
+Consequently the largest leading cost coefficient on page 23 is
+$1/\max\{I_{\min}/c,I_A/k\}$.
+\end{theorem}
+\paragraph{Proof.}
+Set $p=(1+r)/2$. With equal proxy means $m(z)$ the four alternative probabilities are $(1+z\pm2vm(z))/4$ and two copies of $(1-z)/4$. Pairing the equal null cells, the divergence from the null to the alternative is
+\[
+ G(r,z)=p\log\frac{2p}{X(z)}+(1-p)\log\frac{2(1-p)}{1-z}
+       =D(p\Vert q(z))-\log S(z).
+\]
+For $z\le u$ the mean is $\lambda$. Here $X$ increases at least as fast as $z$, so $S$ and $q$ are nondecreasing. Also $2q(z)-1\le z$ since $X(z)\le1+z$. Thus the optimal $p$ at fixed $z$ is $q(z)$ clipped from below at $(1+\ell)/2$. The residual divergence decreases weakly as $q(z)$ rises toward that floor and stays zero thereafter. The best left-branch value occurs at $u$.
+
+For $z>u$ we have $u=\lambda^2+\rho$. Rewrite $G$ as
+\[
+ D(p\Vert(1+z)/2)-\frac p2\log\left(1-\frac{4v^2(z-\rho)}{(1+z)^2}\right).
+\]
+The penalty increases weakly with both $z$ and $p$, since $(z-\rho)/(1+z)^2$ has derivative $(1-z+2\rho)/(1+z)^3$. If $r\le u$, decreasing $z$ to $u$ also reduces the binary divergence. If $r>u$, replacing both coordinates by $u$ eliminates that divergence and cannot raise the penalty. This proves the formula, including $u=1$ by the endpoint convention.\hfill$\square$
+
+\paragraph{Computing any individual rate.}
+For fixed $r$ evaluate $G$ at both endpoints of $Z$, at $u$, and at all interior roots on each branch of
+\[
+ (1-r)H(z)-(1+r)(1-z)H'(z)/2=0,\qquad H(z)=X(z)^2 .
+\]
+Take the least value. This equation follows by differentiation and is quadratic on each branch. Thus no grid search is required. Lean checks the left-branch mass and ratio comparisons and the right-branch penalty inequality.
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
