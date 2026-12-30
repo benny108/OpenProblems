@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Generalization under Path-Specific Fairness},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Path-specific fairness}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0031}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Generalization under Path-Specific Fairness}
 \begin{abstract}
@@ -40,6 +40,20 @@ For $n$ independent rows a learner $L$ selects $b=L(s_1,\ldots,s_n)\in K$. Its p
  C_p(b)=\max\{U_p(a_p)-U_p(b),\, |V_p(b)|\}.
 \]
 We seek the smallest worst-case expectation over $p$. Taking the maximum inside the expectation penalizes violations on individual training samples. In particular, fairness errors with opposite signs on different samples cannot cancel.
+
+\begin{center}
+\begin{tikzpicture}[ink,x=6cm,y=3.6cm,font=\small]
+\draw[->] (0,0)--(1.12,0) node[right] {$q$};
+\draw[->] (0,0)--(0,.61) node[left] {Cost};
+\draw[dotted] (0,.16667) node[left] {$1/6$}--(.66667,.16667)--(.66667,0) node[below] {$2/3$};
+\draw[thick] (0,.5) node[left] {$1/2$}--(1,0) node[below] {$1$};
+\draw[thick,dashed] (0,0) node[below] {$0$}--(1,.25);
+\fill (.66667,.16667) circle (1.7pt);
+\node[right] at (.2,.48) {Regret at balance};
+\node[right] at (.88,.34) {Effect magnitude at $\delta=1/4$};
+\end{tikzpicture}
+\par\small Figure 1. In the two-row example of Section 2.2, increasing the score difference $q=b(1)-b(0)$ improves accuracy at balance but increases the path effect under a shifted law.
+\end{center}
 \newpage
 \section{A rate for simultaneous generalization}
 Let $r=r_n$ solve $r\exp(nr^2)=1$. The left side increases strictly from zero to at least one on $[0,1]$. Writing $w=nr^2$ gives $2w+\log w=\log n$. For $n\ge e^2$ we have $w\ge1$ and $\log w\le w$, hence
