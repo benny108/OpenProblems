@@ -1,0 +1,82 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Shapley Contrasts under Heavy Tails},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Shapley Contrasts under Heavy Tails}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0092}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Shapley Contrasts under Heavy Tails}
+\noindent\textbf{Abstract.} A treatment bundle can contribute to several Shapley components with opposite signs. We derive a sampling rule that accounts for cancellation and unequal outcome scales. For any prespecified contrast, truncation attains the minimax mean squared error within a factor of sixteen. A pair of rare-event laws gives the lower bound even if every bundle outcome is revealed in each round.
+
+\section*{From a treatment contrast to sampling probabilities}
+For $d$ treatments, query a subset $S\subseteq[d]$ to observe a fresh outcome with mean $v_S$ and $\E|Y_S|^p\le s_S^p$, where $1<p\le2$ and the positive scales are known. For a uniformly random ordering $\pi$, write $P_i$ for the predecessors of $i$. Fix $a\in\R^d$ before sampling. By linearity,
+\[
+ \theta=\sum_i a_i\,\E_\pi[v_{P_i\cup\{i\}}-v_{P_i}]
+ =\sum_S c_S v_S,\qquad c_S=\theta(e_S),
+\]
+where $e_S$ is the game equal to one only at $S$. Let $B=\sum_S|c_S|s_S$. When $B=0$, return zero. Otherwise draw each subset with probability $q_S=|c_S|s_S/B$. This minimizes the largest scaled importance weight. Indeed, summing $|c_S|s_S\le Lq_S$ gives $B\le L$, and our rule attains equality.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=.78cm,font=\small]
+\definecolor{rust}{RGB}{161,71,30}
+\foreach \x/\t in {0/Bundle,2/Coefficient,4/Scale,8/Draw probability}{
+\node[font=\small\bfseries] at (\x,4.2){\t};}
+\foreach \y/\lab/\coef/\s/\col in {3/{\varnothing}/{-1/2}/1/rust,2/{\{1\}}/{+1/2}/2/ink,1/{\{2\}}/{-1/2}/1/rust,0/{\{1,2\}}/{+1/2}/4/ink}{
+\node at (0,\y){$\lab$};\node[text=\col] at (2,\y){$\coef$};\node at (4,\y){$\s$};
+\fill[\col] (5.4,\y-.24) rectangle (5.4+1.2*\s,\y+.24);
+\node[anchor=west] at (5.4+1.2*\s,\y){$\s/8$};}
+\end{tikzpicture}
+\end{center}
+\noindent{\small\textbf{Figure 1.} Estimating the first Shapley component for two treatments. The two orderings give four coefficients of equal magnitude. Here $B=4$, and the full bundle receives half the draws because its scale is four times the baseline scale.}
+
+\begin{theorem}
+With $n\ge1$ fresh queries and squared loss, the minimax risk $R_n$ of estimating $\theta$ satisfies
+\[
+ \frac18 B^2 n^{-2(p-1)/p}\le R_n\le 2 B^2 n^{-2(p-1)/p}.
+\]
+\end{theorem}
+\newpage
+\section*{Upper bound by truncation}
+For each draw set $X=\mathrm{sign}(c_S)Y_S/s_S$. Then $\E X=\theta/B$ and $\E|X|^p\le1$. Put $T=n^{1/p}$ and $Z=X\ind_{\{|X|\le T\}}$. The estimator is $B\bar Z$, using all $n$ draws in the denominator. The two pointwise bounds
+\[
+ |Z-X|\le T(|X|/T)^p,\qquad Z^2\le T^2(|X|/T)^p
+\]
+follow by separating $|X|\le T$ from its complement. Hence the absolute bias of $\bar Z$ is at most $T/n$ and its variance is at most $T^2/n^2$. Pairwise uncorrelated truncated scores suffice for the variance calculation. Adding squared bias and rescaling gives the stated upper bound.
+
+\section*{Lower bound from two indistinguishable histories}
+Choose a world sign $\sigma\in\{-1,1\}$. On each round draw an independent Bernoulli flag with probability $1/(2n)$. A zero flag sets every outcome to zero. A one flag gives the entire table $Y_S=\sigma\,\mathrm{sign}(c_S)s_ST$, taking the sign of zero as positive. Each cell has absolute $p$th moment $s_S^p/2$. The target equals $\sigma BT/(2n)$.
+\begin{center}
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,rounded corners=2pt,align=center,inner sep=6pt}]
+\node[box] (p) at (0,0.85){World $+$\\$\theta=BT/(2n)$};
+\node[box] (m) at (0,-0.85){World $-$\\$\theta=-BT/(2n)$};
+\node[box] (z) at (5,0){All $n$ tables zero\\Probability $\ge 1/2$};
+\node[box] (g) at (10,0){Same estimate $g$\\for a fixed seed};
+\draw[->,ink,thick] (p.east)--(z.west);
+\draw[->,ink,thick] (m.east)--(z.west);
+\draw[->,ink,thick] (z.east)--(g.west);
+\end{tikzpicture}
+\end{center}
+\noindent{\small\textbf{Figure 2.} On the common event, even complete access to the response tables cannot distinguish the signs. A sequential rule can be replayed by revealing the entry it requests in each table.}
+
+The common event has probability $(1-1/(2n))^n\ge1/2$. For each fixed seed, the average squared error there is $g^2+(BT/(2n))^2$. Integrating over the seed and retaining only this event gives the lower bound on maximum risk.
+
+\noindent\textbf{Scope.} Each coordinate follows by setting $a$ to a unit vector. Simultaneous estimation of a growing vector with one shared allocation remains open here. The query count excludes arithmetic for computing the coefficients.
+
+\small\noindent\textbf{Sources and verification.} Boundless Research, \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0092.json}{C8}. For truncation see \href{https://arxiv.org/abs/1209.1727}{Bubeck, Cesa-Bianchi and Lugosi}. For adaptive coalition selection see \href{https://arxiv.org/abs/2611.07173}{ShapleyOG}. The \href{https://github.com/benny108/OpenProblems/tree/a7a40f4f1e29c990727bfc547a2368d465424024/research/CS-H-CI-0092/}{Lean proof} checks the allocation and both inequalities. The replay argument is given above. OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
