@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Two-Phase Estimation with a Treatment Proxy},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Two-phase estimation with a treatment proxy}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0012}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Two-Phase Estimation with a Treatment Proxy}
 \begin{abstract}
@@ -66,6 +66,21 @@ The exact bias and an upper bound on the second moment are
  \E Z_c^2&\le 4+16rc^2\delta .
 \end{align*}
 For the second line expand the square, drop its nonpositive linear term and use $P(Y=1,V=1,E=1)\le r\delta$. At $c=0$ the squared bias is at most $16\delta^2$ and variance of the average is at most $4/n$. At $c=1/r$ the bias vanishes and the variance is at most $4/n+16\delta/(nr)$. Either choice gives the stated upper bound. The formal proof uses twice the sum of these terms to bound squared error.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\node[box] (a) at (0,0) {All records\\$Y,\widetilde X$};
+\node[box] (b) at (3.9,0) {If $Y=1$\\verify at rate $r$};
+\node[box] (c) at (8,0) {If $nr\delta>1$\\$2W(1-2VE/r)$};
+\node[box] (d) at (3.9,-1.55) {If $Y=0$\\score $0$};
+\node[box] (e) at (8,-1.55) {If $nr\delta\le1$\\score $2W$};
+\draw[->] (a)--(b);\draw[->] (a.south)|-(d.west);
+\draw[->] (b)--(c);\draw[->] (b.east)--(5.85,0)--(5.85,-1.55)--(e.west);
+
+\end{tikzpicture}
+\caption{Contribution to the estimator from one record. Fair assignment lets the estimator use only the $Y=1$ row. The correction uses a verified disagreement $VE$ and never divides by the lower verification rate $b$.}
+\end{figure}
 \newpage
 \section{Two sources of unavoidable error}
 Take $Y$ fair, $W$ a fair sign and $E$ Bernoulli with probability $d\le\delta$, all independent. For $0\le t,u\le1/4$ multiply each full cell probability by
