@@ -530,6 +530,36 @@ The Lean proof avoids evaluating logarithms. It bounds both single-pair affiniti
 Every smaller exponent also violates the three-law inequality. This certifies the necessary count for all routine sample sizes without a floating-point comparison.
 
 \newpage
+\section{A finite chain of alternatives}
+The three-law calculation extends to an ordered family. Instead of retaining only the smallest adjacent affinity, we use their sum.
+
+\begin{theorem}[Finite chain]
+Let $P_0,\ldots,P_k$ be probability masses on a common finite space, with $k\ge1$. Suppose $x_j+\varepsilon<x_{j+1}$ for each adjacent pair, $\varepsilon\ge0$, and a common statistic $G$ belongs to $[x_j,x_j+\varepsilon]$ with probability at least $1-\alpha$ under $P_j$. Write $B_j=\sum_\omega\sqrt{P_j(\omega)P_{j+1}(\omega)}$. For every $c\ge1$,
+\[
+ 2c\sum_{j=0}^{k-1}B_j\le 2k+(c^2-1)(k+1)\alpha .
+\]
+\end{theorem}
+\begin{proof}
+Let $U_j=P_j(G>x_j+\varepsilon)$ and $L_j=P_j(G<x_j)$. For adjacent masses $p,q$, we have $2c\sqrt{pq}\le c^2p+q$ and the reverse assignment of coefficients also holds. At each outcome either $G>x_j+\varepsilon$ or $G<x_{j+1}$. Assign the larger coefficient to the corresponding mass. Summation gives $2cB_j\le2+(c^2-1)(U_j+L_{j+1})$. Across all edges each tail occurs at most once, so $L_j+U_j\le\alpha$ gives the result.
+\end{proof}
+
+\paragraph{A 29-model certificate.}
+Take the same parameters as on page 13, with $k=28$ and $c=4.3$. For $0\le j\le k$ set
+\[
+ x_j=5/3-(k-j)\,0.001000001,\qquad t_j=(x_j-1)/(x_j+1),
+ \qquad a_j=b_j=1/(32t_j).
+\]
+All means lie in $[1/8,0.13]$. Setting $z_j=1/64$ preserves feasibility and makes all routine laws identical. Hence $B_j=A_{j,j+1}^m$ in the notation of page 13. At $m=75{,}703{,}500$, rounding both square-root terms of each affinity and each power operation down to 24 decimal places gives
+\[
+ \sum_{j=0}^{27} A_{j,j+1}^m \ge 12.409418631509892375311523
+ >106721/8600 .
+\]
+The final fraction is the maximum allowed by the theorem. All smaller counts are excluded by monotonicity. Consequently at least \textbf{75,703,501 audited pairs} are necessary. The sufficient count remains $297{,}859{,}062$.
+
+\paragraph{Choice of chain length.}
+With the same spacing and weight, $k=10,20,40$ give respective lower bounds of $73{,}897{,}359$, $75{,}505{,}780$ and $75{,}540{,}076$. Longer chains reduce the endpoint contribution but extend into regions where the audit laws are easier to distinguish. Lean verifies the finite-chain inequality. The accompanying \texttt{Chain.py} checks the model constraints and numerical bounds with rational and integer arithmetic.
+
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
