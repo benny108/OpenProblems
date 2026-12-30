@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={When Is a Treatment Effect Easier to Estimate Than Its Outcome Bridge?},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Outcome bridge and treatment effect risks}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0108}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{When Is a Treatment Effect Easier to\\[3pt] Estimate Than Its Outcome Bridge?}
 \begin{abstract}
@@ -175,6 +175,29 @@ Under independent uniform signs the estimate is the posterior mean. Its Bayes ri
 \paragraph{Same channel, different rates.}
 Take $p=1/4$. In a balanced population the treatment effect risk is $(9/16)4^{-n}$, while the leading term of the bridge risk is $4(3/4)^n$. Changing only the distribution of $Z$ to $m=1/2$ gives limiting ratio $1/64$. A small positive ratio can thus coexist with identical asymptotic orders. The distinction concerns the entire sequence of risks.
 
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=8cm,y=2.65cm]
+\draw[->] (0,0)--(1.08,0) node[right]{$p$};
+\draw[->] (0,0)--(0,1.2) node[above]{$\lim R_\tau/R_h$};
+\draw[dotted] (.5,0)--(.5,1);
+\draw[very thick] (0,0)--(.5,0) (.5,1)--(1,1);
+\draw[thick,dashed,domain=0:.5] plot (\x,{.64*\x*\x});
+\foreach \y in {0,.16,1} \draw[fill=white] (.5,\y) circle(2pt);
+\fill[ink] (.5,.058824) circle(1.6pt);
+\fill[ink] (.5,.209412) circle(1.6pt);
+\node[above] at (.25,.2) {$m=0.8$};
+\node[below] at (.25,0) {$m=0$};
+\node[below] at (.5,0) {$1/2$};
+\node[left] at (0,1) {$1$};
+\node[above] at (.75,1) {Both models};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Limiting risk ratio as proxy strength varies. At $p=1/2$ the filled points give $1/17$ for $m=0$ and $0.89/4.25$ for $m=0.8$. Only the balanced case with $p<1/2$ has a zero limit.}
+\end{figure}
 \newpage
 \section{Extension to dominated experiments}
 The same posterior comparison admits a version for continuous proxies. Suppose each sample law has density $L_u$ relative to a common probability measure $\lambda$. Let $T_u$ belong to a separable real Hilbert space $\mathcal H$ with $\sup_u\|T_u\|\le C<\infty$. An example is a uniformly norm-bounded bridge in a fixed $L^2$ space. For the scalar target assume the standardized contrast is defined and uniformly bounded.
