@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Adaptive Bounds for Robust Policy Values},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Robust policy values}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0087}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Adaptive Bounds for Robust Policy Values}
 \begin{abstract}
@@ -75,6 +75,22 @@ For an unvisited row set $L_i=m$. On the simultaneous event,
 \]
 for each visited row. The first step uses the lower likelihood ratio for positive differences and the upper ratio for negative ones. The second uses the count event. The floor is valid for every probability law. Thus $L_i$ is valid simultaneously for all candidate vectors and thresholds.
 
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\node[box] (a) at (0,0) {Adaptive sampling\\row counts};
+\node[box] (b) at (4,0) {Simultaneous event\\all rows and times};
+\node[box] (c) at (8,0) {Robust lower bound\\$L_{i_s}(w,t_s,m)$};
+\node[box] (d) at (0,-1.85) {Candidate $w$\\policy $\pi$};
+\node[box] (e) at (4,-1.85) {Bellman correction\\$c$};
+\node[box] (f) at (8,-1.85) {Certified values\\$\underline V_s=w_s-c$};
+\draw[->] (a)--(b);\draw[->] (b)--(c);\draw[->] (c.south)--(e.north);
+\draw[->] (d)--(e);\draw[->] (e)--(f);
+
+\end{tikzpicture}
+\caption{From row counts to a value guarantee. The same simultaneous event supports a policy chosen after sampling. The largest Bellman residual determines a common shift for all states.}
+\end{figure}
 \newpage
 \section{A computable policy bound}
 Choose one threshold $t_s$ per state, for example by maximizing the row expression over the entries of $w$. Compute
