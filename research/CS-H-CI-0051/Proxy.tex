@@ -671,6 +671,35 @@ for the routine laws. The event of success under $P$ has probability at least $1
 The right derivative of $D$ at zero is $g'(r_0\tau)$ times
 $1/A_0+\tau\lambda/(2A_0^3)$ if $A_0<1/2$, and times $2$ otherwise. It is finite and positive. Thus $N$ grows as $(\varepsilon-\Delta)^{-2}$ up to constant factors at fixed design and confidence. In the example on page 17, at $90\%$ confidence and $\varepsilon=0.19$, $\eta_*\approx 5.834\times10^{-5}$. At least 129 million records are necessary and 9.63 billion suffice. Lean checks the witness constraints and squared-cell identity. The testing bound is proved here.
 \newpage
+\section{Combining routine records and audits}
+Write $h$ for the maximum absolute difference of the three routine moments between two models and $d$ for their absolute alignment difference. For $0<\varepsilon<g(\tau)-1$ define
+\[
+ \delta=\frac{\varepsilon(1-\tau)^2}{2-\varepsilon(1-\tau)},\qquad
+ e=\begin{cases}0&\varepsilon\le\Delta,\\ \eta_*&\varepsilon>\Delta.\end{cases}
+\]
+\begin{theorem}[Joint separation and sampling]
+Among pairs with odds gap strictly above $\varepsilon$, the infimum of $nh^2+md^2$ is $ne^2+m\delta^2$. For $0<\alpha<1/2$ uniform success requires
+\[
+ 4ne^2+\tfrac23 m\delta^2\ \ge\ (1-2\alpha)\log((1-\alpha)/\alpha).
+\]
+It suffices that $ne^2+m\delta^2\ge16\log(8/\alpha)$.
+\end{theorem}
+\paragraph{Proof.}
+Theorems 9 and 10 give $h\ge e$. At fixed $d$ the largest odds gap is $g(\tau)-g(\tau-d)$, so $d>\delta$. To approach both limits together, put $t=\tau-\delta>0$. Since $D_e\ge\varepsilon$, we have $t\ge(\tau\lambda-e)/A_e$. Choose
+\[
+ B=\min\{A_e,\tau\lambda/t\},\qquad q=\min\{\rho,(B^2-\lambda^2)/2\}.
+\]
+Then $\lambda\le B\le A_e$ and $0\le\tau\lambda-tB\le e$. The pair
+$(t,B,B,B^2-q)$ and $(\tau,\lambda,\lambda,\lambda^2+q)$ has $h\le e$ by the cell argument of Theorem 10. Decreasing $t$ alone by $u\in(0,t)$ makes the gap strict with $h\le e+uB$ and $d=\delta+u$. Sending $u$ to zero proves the infimum.
+
+In this order the routine divergence is at most $4h^2$ as on page 18. The audit divergence is that of signs of means $t-u$ and $\tau$. As a function of the first mean $v$ it vanishes with its first derivative at $\tau$ and has second derivative $1/(1-v^2)\le4/3$. Hence it is at most $2d^2/3$. Add divergences for independent records, apply the same binary test as on page 18 and let $u\downarrow0$.
+
+For sufficiency let $H$ be the maximum routine moment residual from empirical means and $L$ the alignment residual from the audit average of $TU$. Omit the audit term for $m=0$. At the true model, Hoeffding and a union bound give
+$nH^2+mL^2<4\log(8/\alpha)$ with probability at least $1-\alpha$, by bounding each term by half the cutoff. Maximize the odds over the closed region with this cutoff, returning one if empty. On that event the truth and maximizer have $nh^2+md^2<16\log(8/\alpha)$ by applying $(x-y)^2\le2x^2+2y^2$ to the coordinate attaining $h$ and to the audit residual. The infimum excludes a gap above $\varepsilon$.\hfill$\square$
+
+\paragraph{Example.}
+In the page 18 example, even 1,000 audits still require over 64 million routine records. By contrast, 18,221 audits suffice ignoring routine records, since $8\log(20)/\delta^2<18{,}221$ by the two-sided Hoeffding bound. These bounds leave the exact exchange rate open. Lean checks the joint witness constraints and radius inequality.
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
