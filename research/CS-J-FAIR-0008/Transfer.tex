@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Sharp Transfer Bounds for Group Fairness},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Fairness under distribution shift}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0008}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Sharp Transfer Bounds for Group Fairness}
 \begin{abstract}
@@ -44,6 +44,21 @@ For $\delta=q-p$ and $V=p(1-p)$ every shift satisfies
 For any fixed source with binary $y$ and $f$, the right side is the minimum variance for every prescribed $q\in[0,1]$.
 \end{theorem}
 The equality statement allows reweighting the observed inputs only. It does not give the adversary access to an unobserved label.
+
+\begin{center}
+\begin{tikzpicture}[ink,x=7cm,y=1.8cm,small/.style={font=\small}]
+\draw[->] (0,0)--(1.25,0) node[right] {$g$};
+\draw[->] (0,0)--(0,1.18) node[left] {$B$};
+\draw[thin,dotted] (0,1) node[left] {$1$}--(1,1)--(1,0) node[below] {$1$};
+\node[below left] at (0,0) {$0$};
+\draw[thick,domain=0:1,samples=60] plot (\x,{\x*\x});
+\draw[thick,dashed,domain=0:1,samples=60] plot (\x,{.1*\x*\x/(1+.9*\x*\x)});
+\node at (.48,.67) {$m=1$};
+\node at (.85,.31) {$m=1/10$};
+\fill (1,{1/19}) circle (1.6pt) node[above right] {$1/19$};
+\end{tikzpicture}
+\par\small Figure 1. Minimum variance budget per group for a target gap $g$ from equal source rates of $1/2$. A smaller evaluation stratum permits a larger gap at the same budget.
+\end{center}
 \newpage
 \section{Variance cost and its attainment}
 \begin{proof}[Proof of Theorem 1]
