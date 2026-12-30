@@ -1,0 +1,74 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sharp Transport Bounds for Synthetic Treatment Effects},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Synthetic treatment effects}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0100}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sharp Transport Bounds for Synthetic\\Treatment Effects}
+\begin{abstract}
+How much can an estimated treatment effect change when a target population differs from the calibration sample? We give a finite calculation for bounded arm means and a contaminated target distribution. A common target vertex and two budget allocations attain the bound. The example below shows why a small calibration error in a rare stratum can dominate the result.
+\end{abstract}
+\section{A shared target distribution}
+Let $s$ be the calibration distribution over a finite set of strata and $q$ a nominal distribution on a nonempty target group $G$. For $0\le\rho\le1$, allow target weights $w=(1-\rho)q+\rho v$ for any distribution $v$ on $G$. In arm $b\in\{0,1\}$ the true and synthetic means $y_{bi},m_{bi}$ lie in $[0,1]$ and satisfy $\sum_i s_i|y_{bi}-m_{bi}|\le\varepsilon_b$. Put $\theta(w,y)=\sum_i w_i(y_{1i}-y_{0i})$.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}[font=\small]
+\foreach \x/\t/\a/\b in {0/Calibration/0.1/0.9,4/Nominal target/0.4/0.6,8/Shifted target/0.7/0.3}{
+\node at (\x,1.1) {\t};
+\fill[ink!15] (\x-1.5,0) rectangle (\x+1.5,.65);
+\fill[ink] (\x-1.5,0) rectangle (\x-1.5+3*\a,.65);
+\node at (\x,-.38) {$(\a,\b)$};}
+\draw[->,ink] (5.55,.33)--(6.45,.33);
+\end{tikzpicture}
+\caption{Two strata. The dark segment is the first stratum. Contaminating half the nominal target with the first stratum raises its mass to $0.7$. Both arms must use this same distribution.}
+\end{figure}
+\paragraph{Worked example.}
+Take $m_{bi}=1/2$ throughout, $\rho=1/2$, $\varepsilon_1=0.05$ and $\varepsilon_0=0$. In Figure 1 the first stratum has target-to-source ratio $7$. Spending the entire budget there raises its treatment mean to one and the target contrast to $0.35$. No larger increase is possible because every allowed ratio is at most seven. Lowering the mean to zero attains $-0.35$.
+\newpage
+\section{Computing and certifying both endpoints}
+For a budget $\varepsilon$ and capacities $a_i\ge0$, define
+\[
+ H(w,a,\varepsilon)=\min_{r\in R(w)}
+ \left\{r\varepsilon+\sum_i a_i(w_i-rs_i)_+\right\},\quad
+ R(w)=\{0\}\cup\{w_i/s_i:s_i>0\}.
+\]
+\begin{theorem}
+For $w^j=(1-\rho)q+\rho e_j$ with $e_j$ the point mass at $j$, the maximum target contrast equals
+\[
+ \max_{j\in G}\left\{\theta(w^j,m)+H(w^j,1-m_1,\varepsilon_1)
+ +H(w^j,m_0,\varepsilon_0)\right\}.
+\]
+The minimum is the negative of this expression with arms exchanged.
+\end{theorem}
+\paragraph{Proof.}
+For fixed means, every target contrast is a convex combination of the vertex contrasts. It therefore suffices to optimize the means separately at each vertex. Only upward treatment adjustments and downward control adjustments can help. The two arm budgets are independent for this fixed target.
+
+For either adjustment, maximize $\sum_i w_ix_i$ over $0\le x_i\le a_i$, $\sum_i s_ix_i\le\varepsilon$. For every nonnegative price $r$,
+\[
+ \sum_i w_ix_i=r\sum_i s_ix_i+\sum_i(w_i-rs_i)x_i
+ \le r\varepsilon+\sum_i a_i(w_i-rs_i)_+ .
+\]
+Fill all zero-cost coordinates, then fill the remaining coordinates in decreasing order of $w_i/s_i$. At the first capacity that cannot be filled, spend the remaining budget there and use its ratio as $r$. Every strictly positive reduced weight is filled and every negative one is unused. Ties contribute zero reduced weight. If all capacities fit, take $r=0$. In either case equality holds. Combining the two allocations at the maximizing vertex gives the claimed witness. Exchanging arms negates the contrast.\hfill$\square$
+
+For a fixed synthetic estimate $e$, subtract $e$ from both endpoints to obtain the range of $\theta-e$. The calibration budgets and contamination radius are inputs to the guarantee.
+
+\paragraph{Source and verification.}
+\href{https://github.com/BoundlessResearch/OpenProblems/pull/1543}{CS-H-CI-0100, Lean proof \#1543} covers the rational finite model. See also the \href{https://doi.org/10.5281/zenodo.25704006}{platform report}. Boundless Research (contact email: boundlessresearchteam@gmail.com). OpenAI Codex assisted with derivation, formalization and writing.
+\end{document}
