@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Sharp Bounds with Misclassified Treatment},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Misclassification without validation}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0073}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Sharp Bounds with Misclassified Treatment}
 \begin{abstract}
@@ -71,6 +71,23 @@ To see that the interval is nonempty at the first compatible budget, move $|a+b-
 
 \paragraph{Example.}
 Take $h=0.4$, $a=0.32$ and $b=0.23$. The reported treated fraction is $0.55$, so the smallest compatible error budget is $0.05$. Here $C=0.8$ and $s=0.38$. At $\delta=0.10$ the interval is $[0.18,0.58]$. A zero effect first becomes feasible at $\delta=0.19$. This threshold describes sensitivity to reporting errors and requires no verified observations.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=4.5cm,y=.85cm]
+\draw[->] (-.9,0)--(1.03,0) node[right]{$\theta$};
+\foreach \x in {-.6,0,.4,.6,.8} \draw (\x,.06)--(\x,-.06) node[below]{$\x$};
+\foreach \a/\b/\y/\t in {-.6/.6/3/Outcome range,0/.8/2/Error budget,0/.6/1/Sharp interval}{
+\node[anchor=east] at (-.9,\y) {\t};
+\draw[line width=1.5pt] (\a,\y)--(\b,\y);
+\fill[ink] (\a,\y) circle(2pt) (\b,\y) circle(2pt);}
+\draw[dotted] (0,0)--(0,2) (.6,0)--(.6,3) (.8,0)--(.8,2) (-.6,0)--(-.6,3);
+\end{scope}
+
+\end{tikzpicture}
+\caption{Intersecting the outcome and error constraints. For $h=0.3$, $a=b=0.25$ and $\delta=0.2$, the center is $s=0.4$. The outcome range clips the upper endpoint from $0.8$ to $0.6$. Every effect in $[0,0.6]$ is attainable.}
+\end{figure}
 \newpage
 \section{Estimating the two endpoints}
 For $n\ge1$ independent observations of $(Y,W)$, define $\mathcal R_n(\delta)$ as the infimum over estimator pairs of the supremum over compatible laws of the larger of the two endpoint mean squared errors.
