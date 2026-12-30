@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Minimax Width for Two-Phase Causal Audits},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Two-phase causal audits}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0090}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Minimax Width for Two-Phase Causal Audits}
 \begin{abstract}
@@ -85,6 +85,29 @@ For any feasible $a$,
 The proposed design spends exactly $B$ in expectation and attains equality term by term. The common maximizing vector $z^*$ supplies the matching lower bound for every competing design.
 \end{proof}
 
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=1.35cm,y=1cm]
+\fill[ink!70] (0,0) rectangle (2,1.8);
+\fill[ink!30] (2,0) rectangle (3,1.2);
+\draw (0,0) rectangle (2,1.8);
+\draw (2,0) rectangle (4,1.2);
+\draw (4,0) rectangle (6,.6);
+\draw[->] (0,0)--(6.6,0) node[right]{Cost};
+\draw[->] (0,0)--(0,2.12) node[above]{$d_i/c_i$};
+\draw[dashed] (3,0)--(3,1.86) node[above]{$B=3$};
+\foreach \x in {0,2,4,6} \node[below] at (\x,0) {$\x$};
+\node[white] at (1,.9) {$a_1=1$};
+\node at (3,1.48) {};
+\node at (2.5,.6) {$\frac12$};
+\node at (5,.3) {$a_3=0$};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Three records costing two units each, ordered by gain per unit cost. The shaded area is the guaranteed width reduction. A budget of three buys inclusion probabilities $(1,1/2,0)$.}
+\end{figure}
 \newpage
 \section{Implementation and pilot error}
 One Bernoulli draw with success probability $u$ suffices. Always validate the records above the cutoff. On success validate the entire tied group as well. This lottery realizes the optimal marginals. Its cost can exceed $B$ in one draw, so the guarantee requires an expected budget.
