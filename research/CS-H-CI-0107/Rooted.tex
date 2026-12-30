@@ -1,0 +1,78 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Prompt Order and Feedback in Causal Root Search},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Prompt Order and Feedback in Causal Root Search}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0107}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Prompt Order and Feedback in Causal Root Search}
+\begin{abstract}
+A causal root orients every edge of a known tree. We study queries whose reliability depends on the order in which the endpoints appear. With a conditional accuracy margin averaged over orders, private randomization enables recovery. The value of feedback depends on the shape of the tree.
+\end{abstract}
+\section{A conditional guarantee}
+Let $n\ge4$ be the number of edges. Every edge points away from the unknown root. A query names an edge and an order, and its binary answer is recoded to a common orientation. At every history and edge, accuracy averaged over the two orders is at least $1/2+\gamma$, where $0<\gamma\le1/4$. The channel may depend on the history. A batch fixes all its queries before seeing its answers.
+
+\begin{center}
+\begin{tikzpicture}[ink,x=.86cm,y=.86cm,vertex/.style={circle,draw,minimum size=16pt,inner sep=0pt}]
+\foreach \i in {0,1,2,3,4}{\node[vertex] (p\i) at (\i,0) {\i};}
+\draw[->] (p2)--(p1);\draw[->] (p1)--(p0);\draw[->] (p2)--(p3);\draw[->] (p3)--(p4);
+\node[vertex] (c) at (9,0) {0};
+\foreach \x/\y/\i in {-1/1/1,1/1/2,-1/-1/3,1/-1/4}{\node[vertex] (s\i) at (9+\x,\y) {\i};}
+\draw[->] (s2)--(c);\foreach \i in {1,3,4}{\draw[->] (c)--(s\i);}
+\node at (2,-1.65) {Path};
+\node at (9,-1.65) {Star};
+\end{tikzpicture}
+\par\small Figure 1. Both roots are vertex 2. A path query splits the candidates at a threshold. A star query separates one leaf from all other candidates.
+\end{center}
+
+\section{Minimax calls}
+Let $T$ be the smallest worst-branch budget guaranteeing success at least $3/4$ for every root and admissible channel. Write $L=\lfloor\log_2 n\rfloor$, $J=\lfloor\log_2 L\rfloor$ and $d=\lfloor\sqrt n\rfloor$. Each entry gives a scale $A$ satisfying
+$A/65536\le\gamma^2 T\le512A$.
+\begin{center}
+\begin{tabular}{lccc}\toprule
+Tree & One batch & Two batches & Full feedback\\\midrule
+Path & $n$ & $d$ & $L$\\
+Star & $nL$ & $n(1+J)$ & $n$\\\bottomrule
+\end{tabular}
+\end{center}
+With only the canonical order, a channel can guess fairly on every call and answer perfectly in reverse order. Average accuracy is $3/4$, yet the observed transcript has the same law under all roots. No finite budget suffices.
+\newpage
+\section{Why feedback helps}
+\paragraph{Upper bound construction.}
+Draw independent private order bits. Conditional on the past, a fresh order bit gives error probability at most $1/2-\gamma$. To see the resulting contraction, give each candidate a multiplicative score, multiplying by $1+\gamma$ on agreement and $1-\gamma$ otherwise. On an edge separating a rival from the true root the expected multiplier of their score ratio is at most
+\[
+ (\tfrac12+\gamma)\frac{1-\gamma}{1+\gamma}
+ +(\tfrac12-\gamma)\frac{1+\gamma}{1-\gamma}
+ =1-\frac{2\gamma^2}{1-\gamma^2}.
+\]
+Other edges leave this ratio unchanged. This calculation conditions on earlier responses only and needs no independent error model.
+
+On a path, equal repetitions on all edges make the error bound decay geometrically with distance from the root. Two batches first resolve a grid and then search a selected block. With full feedback, querying both sides of a weighted median separates at least half the rival weight on each round.
+
+On a star, every leaf needs its own evidence. One batch must suppress the sum of all rival scores. Two batches first screen by score share, which limits the number of survivors even on unlikely histories. Repeated screening with a geometrically decreasing capacity and accumulated scores gives the linear scale.
+
+\paragraph{Lower bound argument.}
+It suffices to consider independent answers of accuracy $1/2+\gamma$. Adjacent roots differ on just one edge. A change of law between them charges order $\gamma^{-2}$ calls to that edge. With a fixed batch these charges add. On a star they also add under feedback by comparing every leaf to the same center. For two path batches, partition the path into blocks and compare the first transcript within a block to a common reference root. A lightly queried block still requires a second search. The star lower bound instead uses second moments to control how many leaves can receive enough confirmation after screening. The companion proof gives the finite inequalities for all six budgets.
+
+\paragraph{Noiseless benchmark.}
+Intervening on vertices reveals all incident orientations. A vertex cover suffices and is necessary by adjacent roots. Disjoint edges and alternating vertices give path cost $\lfloor(n+1)/2\rfloor$. The star center alone suffices. These query bounds assume a known skeleton and do not establish a runtime for general graph discovery or a margin for any particular language model.
+
+\small\paragraph{Source and credit}
+\href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0107.json}{Boundless Research, CS-H-CI-0107} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with analysis, writing and formalization. The companion Lean 4 proof checks the curated statement under the assumptions above.
+\end{document}
