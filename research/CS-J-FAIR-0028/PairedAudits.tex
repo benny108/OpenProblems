@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Joint Power of Anytime Fairness Audits with Paired Scores},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Joint power of anytime fairness audits}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0028}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Joint Power of Anytime Fairness Audits\\[3pt] with Paired Scores}
 \begin{abstract}
@@ -124,17 +124,23 @@ Conversely, take $x=4u/3$, $y=0$ and final entries $(1-x,x,0,0)$ in the same ord
 
 The best final power is $9/16$ if the audit can wait. Requiring the highest first-look power $3/8$ lowers the best final power to $3/8$. The individually optimal tests cannot share one stopping rule.
 
-\begin{center}\small
-\begin{tabular}{@{}lccc@{}}
-\toprule
-First-look target $u$ & $x$ & Best power by look two & Gain after look one\\
-\midrule
-$0$   & $0$   & $9/16$ & $9/16$\\
-$1/4$ & $1/3$ & $7/16$ & $3/16$\\
-$3/8$ & $1/2$ & $3/8$  & $0$\\
-\bottomrule
-\end{tabular}
+
+\begin{center}
+\begin{tikzpicture}[ink,x=1cm,y=.235cm,font=\small]
+\fill[ink!10] (0,0)--(0,9)--(6,6)--(6,0)--cycle;
+\draw[->] (0,0)--(7,0) node[right] {First-look target $u$};
+\draw[->] (0,0)--(0,11) node[right] {Power by look two $v$};
+\draw[thick] (0,9)--(6,6);
+\draw[densely dashed] (0,7) node[left] {$7/16$}--(4,7)--(4,0) node[below] {$1/4$};
+\draw[dotted] (0,6) node[left,yshift=-4pt] {$3/8$}--(6,6)--(6,0) node[below] {$3/8$};
+\node[left] at (0,9) {$9/16$};
+\node[below] at (0,0) {$0$};
+\node at (2,3) {Feasible};
+\foreach \x/\y in {0/9,4/7,6/6}{\fill (\x,\y) circle (1.6pt);}
+\end{tikzpicture}
+\par\small Figure 1. With $p=1/2$, $q=3/4$ and $\alpha=1/4$, requiring power $1/4$ at the first look reduces the best final power from $9/16$ to $7/16$.
 \end{center}
+
 For continuous text scores the rule is equally explicit. Interpolation gives $R_1=xZ_1$ and $R_2=Z_1[x+(1-2x)Z_2]$. Comparing both with the same uniform seed implements the audit. The extra probability of rejection at the second look, conditional on the recorded score history and averaged over the seed, is $(1-2x)Z_1Z_2$.
 
 \newpage
