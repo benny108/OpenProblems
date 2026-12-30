@@ -700,6 +700,34 @@ $nH^2+mL^2<4\log(8/\alpha)$ with probability at least $1-\alpha$, by bounding ea
 \paragraph{Example.}
 In the page 18 example, even 1,000 audits still require over 64 million routine records. By contrast, 18,221 audits suffice ignoring routine records, since $8\log(20)/\delta^2<18{,}221$ by the two-sided Hoeffding bound. These bounds leave the exact exchange rate open. Lean checks the joint witness constraints and radius inequality.
 \newpage
+\section{Can adaptive sampling reduce worst-case cost?}
+Allow a policy to choose a fresh routine record or a fresh audit after each history, or to stop and report. It may randomize and must stop almost surely under every model. Write $N,M$ for the two counts. This extension permits either count to be zero. Keep the error range and notation of Theorem 11.
+
+\begin{theorem}[One fixed model for all precisions]
+Let $Q=(\tau,\lambda,\lambda,w)$ with $w=\min\{1/4,\lambda^2+\rho\}$. Every uniformly successful policy satisfies
+\[
+ 4e^2\E_Q N+\tfrac23\delta^2\E_Q M\ge K_\alpha,\qquad
+ K_\alpha=(1-2\alpha)\log((1-\alpha)/\alpha),
+\]
+for finite expected counts at $Q$. For positive prices $c,k$ per routine record and audit, let $C_*$ be the infimum over successful policies of the worst-case expected cost $c\E N+k\E M$. Then
+\[
+ J=\max\{e^2/c,\delta^2/k\},\qquad
+ \frac{K_\alpha}{4J}\le C_*\le\frac{9\log(6/\alpha)}{J}.
+\]
+\end{theorem}
+\paragraph{Proof.}
+Keep $t,B$ from page 19 and take $P_u=(t-u,B,B,z)$ for $0<u<t$, with $z=\max\{w,B^2-\rho\}$. We have $|z-B^2|\le\rho$ since $w\le\lambda^2+\rho$. Also $0\le z-w\le e$ since $B^2\le\min\{1/4,\lambda^2+2\rho+e\}$. Both product moments lie in $[0,1/4]$. Thus the models are feasible with disjoint success intervals. Under $P_u$ each routine sign-pair cell has mass at least $3/16$ because $(t-u)B\le\tau\lambda$ and $z\le1/4$. The bounds on pages 18--19 now apply in the reverse direction, from $Q$ to $P_u$, with $h\le e+uB$ and $d=\delta+u$.
+
+Truncate the history at step $L$, padding after stopping. Record the binary event of having stopped and reported in the success interval of $Q$. Conditional on a history, the policy uses the same decision probabilities under either model. In the log likelihood ratio these factors cancel. Summing conditional expected increments therefore bounds the divergence of this history by
+\[
+ 4(e+uB)^2\E_Q N+\tfrac23(\delta+u)^2\E_Q M .
+\]
+The event has probability at least $1-\alpha-Q(N+M>L)$ under $Q$ and at most $\alpha$ under $P_u$. Apply the binary log-sum bound for large $L$, then let $L\to\infty$ and $u\downarrow0$. This proves the count inequality. Its left side is at most $4J$ times expected cost at $Q$.
+
+For the upper bound choose the source attaining $J$. For routine records use Theorem 10. For audits take $\lceil8\log(2/\alpha)/\delta^2\rceil$ records and maximize odds within $\delta/2$ of the empirical alignment on the alignment scale, using the usual fallback. Hoeffding gives the guarantee. As $e,\delta\le1$, rounding fits the displayed bound.\hfill$\square$
+
+For $\alpha\le1/4$ the cost ratio is bounded by an absolute constant. Adaptation may still save cost on easier models. Lean checks the anchor inequalities, a finite positive chain-rule step and the cost comparison. The stopping argument is on paper.
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
