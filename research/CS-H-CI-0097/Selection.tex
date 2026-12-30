@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Sharp Risk Bounds under Outcome Sampling},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Outcome sampling and confounding}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0097}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Sharp Risk Bounds under Outcome Sampling}
 \begin{abstract}
@@ -79,6 +79,26 @@ Both intervals contain zero, so their union fills $[L,U]$. Subtraction gives the
 \end{proof}
 
 For example, if $m_0=0.1$ and $m_1=0.7$, raising coverage from $0.5$ to $0.9$ reduces model 1 width from $1.30$ to $1.06$. Even a census leaves width one because each individual reveals only one response.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=8cm,y=2.7cm]
+\draw[->] (0,0)--(1.08,0) node[right]{$r$};
+\draw[->] (0,0)--(0,1.18) node[above]{Width};
+\draw[thick,dashed] (0,1) node[left]{$2$}--(1,0);
+\draw[very thick] (0,.6) node[left]{$1.6$}--(1,0);
+\draw[dotted] (.5,0) node[below]{$0.5$}--(.5,.5);
+\draw[dotted] (.9,0) node[below]{$0.9$}--(.9,.1);
+\fill[ink] (.5,.3) circle(2pt) (.9,.06) circle(2pt);
+\draw (0,0) node[left]{$1$} (1,0) node[below]{$1$};
+\node at (.63,.81) {Unrestricted selection};
+\node at (.22,.2) {Outcome only};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Width versus coverage for $m_0=0.1$ and $m_1=0.7$. The solid line has width $1.30$ at half coverage and $1.06$ at $90\%$. Both models retain width one at full coverage.}
+\end{figure}
 \newpage
 \section{Estimating the endpoints}
 Observe $n\ge1$ independent selected records. For $0<\kappa\le1/2$ restrict $p_Y(y)\ge\kappa$ for both outcomes. Let $\mathcal R$ be the infimum over estimator pairs of the supremum over such $p$ of the larger of the two endpoint mean squared errors.
