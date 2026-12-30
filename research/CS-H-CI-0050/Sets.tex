@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Finite-Sample Hausdorff Risk for Partially Identified Sets},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Hausdorff risk for partially identified sets}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0050}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Finite-Sample Hausdorff Risk for\\[3pt] Partially Identified Sets}
 \begin{abstract}
@@ -147,6 +147,29 @@ Cross & $qa$ & $qa$ & $qa$\\
 
 In the cross experiment an adversary who maximizes one coordinate has no variation left in the other. This accounts for the gap even though the separate risks agree. When $q=1$, the formulas still describe the decision game with four targets. That endpoint no longer gives four distinct observable laws.
 
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\foreach \s/\lab in {0/Corner,5.7/Cross}{
+\begin{scope}[shift={(\s,0)},x=1.22cm,y=1.15cm]
+\node at (0,2.91) {\lab};
+\draw[->] (-1.35,0)--(1.4,0) node[right]{$c$};
+\draw[->] (0,-.2)--(0,2.32) node[right]{$d$};
+\draw[dashed] (-1,0) rectangle (1,2);
+\draw[fill=white] (0,1) circle(2.2pt);
+\node[below] at (-1,0) {$-a$};\node[below] at (1,0) {$a$};
+\node[left] at (-1.04,2) {$2a$};
+\ifdim \s pt=0pt
+\foreach \x in {-1,1} \foreach \y in {0,2} \fill[ink] (\x,\y) circle(2.5pt);
+\else
+\foreach \x/\y in {-1/1,1/1,0/0,0/2} \fill[ink] (\x,\y) circle(2.5pt);
+\fi
+\end{scope}}
+
+\end{tikzpicture}
+\caption{Each filled point represents an interval by centre and radius. From the open circle $(0,a)$ the largest sum of coordinate errors is $2a$ on the left and $a$ on the right.}
+\end{figure}
 \newpage
 \section{Application to incompletely labelled text}
 Suppose treatment is randomized and the two arms supply fixed sample sizes $n_0,n_1$. Each text receives one of three codes. A resolved positive or negative is correct, and an unresolved outcome may have either true label. In arm $a$ let $p_a$ and $u_a$ be the population fractions of resolved positives and unresolved outcomes. Allow any conditional distribution of the true outcome among unresolved records in each arm. The arm mean ranges over $[p_a,p_a+u_a]$. The identified treatment effect interval has
