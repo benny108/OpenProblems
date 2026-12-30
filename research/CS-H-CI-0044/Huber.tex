@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Overlap and Contamination in Causal Estimation},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Overlap and contamination}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0044}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Overlap and Contamination in Causal Estimation}
 \begin{abstract}
@@ -76,6 +76,26 @@ All factors lie in $[0,1]$. Splitting the product difference into two terms give
  \le2\E(\hat f_x-f_x)^2+2\E(\hat m_{xa}-m_{xa})^2\le80R.
 \]
 Each target uses at most four products with coefficients of absolute value at most one. Squaring their sum and applying Cauchy--Schwarz proves the bound $16\cdot80R$. No independence between the fitted frequencies and conditional means is required.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=4.6cm,y=2.55cm]
+\draw[->] (0,0)--(1.88,0) node[right]{$\epsilon/\kappa$};
+\draw[->] (0,0)--(0,1.23);
+\draw[dotted] (0,1) node[left]{$1$}--(1,1)--(1,0) node[below]{$1$};
+\draw[thick,dashed] (0,.25) node[left]{$1/4$}--(1.72,.25);
+\draw[very thick,domain=0:1,samples=41] plot (\x,{\x*\x});
+\draw[very thick] (1,1)--(1.72,1);
+\fill[ink] (.5,.25) circle(2pt);
+\draw[dotted] (.5,.25)--(.5,0) node[below]{$1/2$};
+\node at (1.36,.78) {Contamination};
+\node at (1.36,.42) {Sampling};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Contributions to the risk scale $R$ for $n\kappa=4$. The contamination term equals the sampling term at $\epsilon=\kappa/2$ and saturates at $\epsilon=\kappa$.}
+\end{figure}
 \newpage
 \section{Two lower bounds from the same rare cell}
 Choose a cell $i=(x_*,a_*)$ with coefficient $+1$ before population weighting. For conditional effects choose the requested stratum and treatment one. For policy value choose $a_*=\pi(x_*)$. Give each stratum mass $1/2$. Within each stratum assign joint mass $\kappa$ to arm $a_*$ and $1/2-\kappa$ to the other arm. Under $P_t$ set all response means to $1/2$ except in cell $i$, where the mean is $1/2+t$. The chosen target changes by at least $t/2$ from its value at zero.
