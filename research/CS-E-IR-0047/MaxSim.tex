@@ -1,0 +1,78 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Sparse Inner Products for Bounded MaxSim},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Sparse Inner Products for Bounded MaxSim}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-E-IR-0047}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Sparse Inner Products for Bounded MaxSim}
+\begin{abstract}
+For a fixed embedding dimension, bounded tokens and a fixed query length, a finite table suffices to approximate MaxSim uniformly by an inner product. We give a Lean proof using one query coordinate and a finite document table. A second construction shares coordinates across query positions. It uses at most $m$ query entries and, for fixed dimension $d$, $O_d((m/\varepsilon)^{d-1})$ document entries when $0<\varepsilon\le m$.
+\end{abstract}
+\section{A uniform approximation}
+Killingback et al.\ [1, p.~18] ask about approximating late-interaction scores with sparse inner products. We address the bounded additive formulation of [2]. For a nonempty document list $V$, put
+\[
+ h_V(u)=\max_{v\in V}\langle u,v\rangle,\qquad S(U,V)=\sum_{i=1}^m h_V(u_i).
+\]
+Every token has Euclidean norm at most one. Repeated query tokens count with multiplicity. The feature maps are separate and share a fixed coordinate system.
+
+\begin{theorem}
+For integers $d,m\ge1$ and $\varepsilon>0$, there are maps to finitely supported real sequences with a common finite support-size bound such that
+$|\langle\phi_Q(U),\phi_D(V)\rangle-S(U,V)|\le\varepsilon$
+for every pair of length-$m$ lists in the unit ball of $\R^d$.
+\end{theorem}
+\begin{proof}
+Set $r=\varepsilon/(md)$. Cover the compact cube $[-1,1]^{m\times d}$ by finitely many open sup-norm balls of radius $r$ with centers $C_1,\ldots,C_N$. Choose the first covering center $C_j$ for $U$. Set $\phi_Q(U)=e_j$ and $\phi_D(V)_i=S(C_i,V)$ for $1\le i\le N$, extending both by zero. Inputs outside the required domain can be mapped to zero.
+
+Each coordinate of a document token has absolute value at most one. Thus replacing a query token by the corresponding center token changes every dot product by at most $dr$. Taking the maximum preserves this bound, even when the maximizing token changes. Summing gives $mdr=\varepsilon$. The inner product reads exactly $S(C_j,V)$. Both supports have size at most $N$.
+\end{proof}
+The Lean proof uses an arbitrary covering center and the common bound $N+1$ to handle default inputs. It verifies the list folds, distinct coordinate indices and lookup directly. The argument permits a large document table.
+\newpage
+\section{Sharing directions across tokens}
+A smaller table follows from positive homogeneity. This section gives a separate analytical bound. Write $\rho=\min(1,\varepsilon/m)$ and choose a maximal set $A$ of unit directions at pairwise distances greater than $\rho$. The open balls of radius $\rho/2$ around the directions are disjoint and lie in a spherical shell. Comparing volumes gives
+\[
+ |A|\le\frac{(1+\rho/2)^d-(1-\rho/2)^d}{(\rho/2)^d}
+ \le 2d(3/\rho)^{d-1}.
+\]
+Indeed the numerator is at most $d\rho(1+\rho/2)^{d-1}$. This bound on every finite packing forces greedy addition to terminate. Maximality gives coverage within $\rho$.
+
+For each nonzero $u_i$ choose a nearest direction $a_i\in A$ to $u_i/\|u_i\|_2$. Ignore zero tokens. Use the coordinates
+\[
+ Q_a=\sum_{i:a_i=a}\|u_i\|_2,\qquad D_a=h_V(a).
+\]
+\begin{center}
+\begin{tikzpicture}[ink,font=\small]
+\node (x) at (0,.65) {$\|u_1\|=0.8$};
+\node (y) at (0,-.15) {$\|u_2\|=0.5$};
+\node (z) at (0,-1) {$\|u_3\|=0.6$};
+\node[draw,rounded corners] (a) at (4,.25) {$Q_a=1.3$};
+\node[draw,rounded corners] (b) at (4,-1) {$Q_b=0.6$};
+\draw[->] (x)--(a);\draw[->] (y)--(a);\draw[->] (z)--(b);
+\node (s) at (8,.25) {$1.3\,h_V(a)$};
+\node (t) at (8,-1) {$0.6\,h_V(b)$};
+\draw[->] (a)--(s);\draw[->] (b)--(t);
+\end{tikzpicture}
+\par\small Figure 1. Two tokens use direction $a$. Adding their lengths preserves both contributions while using a single query coordinate.
+\end{center}
+For any $x,y$, Cauchy--Schwarz gives $|h_V(x)-h_V(y)|\le\|x-y\|_2$. Since $h_V(ca)=c h_V(a)$ for $c\ge0$, the total error is at most $\rho\sum_i\|u_i\|_2\le\varepsilon$. The query uses at most $\min(m,|A|)$ entries. The document uses at most $|A|$, independently of its length. For $d=1$, the two directions give exact scores. In higher dimensions the bound can grow exponentially with dimension. No claim of practical retrieval speed follows.
+\par\small
+\paragraph{References and credit}
+[1] J. Killingback, V. Ingale, H. Zamani and C. Musco. \href{https://arxiv.org/abs/2607.05803}{Quantifying and Expanding the Theoretical Capacity of Late-Interaction Retrieval Models} (2026).\\
+{[2]} \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-E-IR-0047.json}{Boundless Research, CS-E-IR-0047}, proposed by \href{https://github.com/BoundlessResearch/OpenProblems/pull/1802}{ShaoweiWangGZHU}. We acknowledge Boundless Research (boundlessresearchteam@gmail.com). OpenAI Codex assisted with proofs, formalization and writing.
+\end{document}
