@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Bias Thresholds for Orthogonal Causal Scores},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Contamination of orthogonal scores}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0045}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Bias Thresholds for Orthogonal Causal Scores}
 \begin{abstract}
@@ -71,6 +71,26 @@ taking a ratio with zero denominator as $+\infty$. The crossing set is $(\epsilo
 
 \paragraph{Example.}
 Suppose assignment is fair, the two binary outcome means are both $1/2$, and both fits are correct for the average effect. The score is $2(2A-1)(Y-1/2)$ and has equal mass at $-1$ and $1$. At $n=400$ the clean standard error is $0.05$. A contaminant concentrated on a record of score one produces bias $0.05$ at five percent contamination. Every larger fraction permits bias strictly above one standard error.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=7cm,y=1.3cm]
+\fill[ink!7] (0,-1) rectangle (1,1);
+\draw[->] (0,0)--(1.1,0) node[right]{$\epsilon$};
+\draw[->] (0,-1.45)--(0,1.65) node[above]{Bias};
+\draw[dashed] (0,1) node[left]{$s$}--(1,1);
+\draw[dashed] (0,-1) node[left]{$-s$}--(1,-1);
+\draw[thick] (0,.2) node[left]{$r$}--(1,1.4) node[right]{upper};
+\draw[thick] (0,.2)--(1,-.8) node[right]{lower};
+\draw[dotted] (.66667,1)--(.66667,0) node[below]{$2/3$};
+\draw[fill=white] (.66667,1) circle (2pt);
+\node[below] at (1,0) {$1$};
+\end{scope}
+
+\end{tikzpicture}
+\caption{For $s=1$, $r=0.2$, $u-\mu=1.2$ and $\mu-\ell=1$, the upper endpoint reaches $s$ at $\epsilon=2/3$. Breakdown requires a strict crossing.}
+\end{figure}
 \newpage
 \section{A confidence interval under contamination}
 Assume $\epsilon<1$ and a supplied bound $|r|\le b$. One can take $b=0$ if either fit is correct. More generally, Cauchy--Schwarz permits the product of valid upper bounds on the two clean root mean squared nuisance errors. For $0<\alpha<1$ define
