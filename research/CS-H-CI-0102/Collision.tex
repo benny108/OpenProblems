@@ -1,0 +1,76 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Testing Text Representations with Paired Audits},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Testing Text Representations with Paired Audits}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0102}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Testing Text Representations with Paired Audits}
+\begin{abstract}
+Can one label per pair expose a feature that a text representation discards? Independent directions of error make even unit gaps undetectable. A shared direction within each block changes the answer. We derive the exact testing risk for specified gaps and finite bounds for lower-bounded gaps.
+\end{abstract}
+\section{What the audit observes}
+Freeze $n\ge1$ pairs of distinct texts before labelling. Two texts have the same representation precisely when they belong to the same pair. Independent fair bits $X_i$ choose one text per pair. Given these choices, independent binary labels $Y_i$ have means $p_{iX_i}$. The null says that these means factor through the representation on the panel. This holds exactly when every difference $\Delta_i=p_{i1}-p_{i0}$ vanishes, since a common value on each pair defines the required function.
+
+Set $Z_i=1$ for agreement of $X_i$ and $Y_i$, and $-1$ otherwise. Then
+\[
+ \E Z_i=\tfrac12(2p_{i1}-1)+\tfrac12(1-2p_{i0})=\Delta_i .
+\]
+Thus the independent signs retain the differences without the pair baselines. Prespecify blocks $b(i)$ and gaps $0<\delta_i\le1$. Within each block the differences share a sign.
+\begin{center}
+\begin{tikzpicture}[x=1.12cm,y=.77cm,ink]
+\foreach \x/\t in {0/1,1/2,2/3,4/4,5/5,7/6}{
+\node[draw,circle,inner sep=3pt] at (\x,0) {$Z_{\t}$};}
+\draw (0,.25) to[bend left=35] (1,.25) (1,.25) to[bend left=35] (2,.25) (0,-.25) to[bend right=30] (2,-.25) (4,.25) to[bend left=35] (5,.25);
+\node at (1,-1.15) {3 products};
+\node at (4.5,-1.15) {1 product};
+\node at (7,-1.15) {none};
+\end{tikzpicture}
+\par\small Figure 1. Blocks of sizes 3, 2 and 1 give four comparisons. For equal gaps, $I=4\delta^4$.
+\end{center}
+\section{Exact risk}
+Minimize the sum of worst null rejection and worst alternative acceptance over randomized tests. For $\Delta_i=s_{b(i)}\delta_i$ with unknown signs $s$, let $Q$ denote uniform signs on the panel and $P$ the uniform mixture of the alternative sign laws. The minimax sum is
+\[
+ \sum_z\min\{Q(z),P(z)\},\qquad
+ P(z)=2^{-n}\E_s\prod_i(1+z_i s_{b(i)}\delta_i).
+\]
+\newpage
+\begin{proof}
+Choose centered means $p_{ix}=(1+(2x-1)\Delta_i)/2$. For each assignment the conditional sign distribution is identical, so the assignments provide no extra information. Comparing the centered null with the centered mixture lower-bounds the worst-case sum by the displayed overlap, by minimizing separately at each $z$.
+
+Conversely, reject where $P(z)>Q(z)$. Flipping every sign in any block preserves both densities and carries one direction assignment into another. Hence acceptance is constant over alternatives with these exact magnitudes. Since the sign law depends only on the differences, arbitrary baselines leave both errors unchanged.
+\end{proof}
+Singleton blocks give $P=Q$ by independent averaging. This subfamily also lies in the unrestricted alternative of any failure of factorization. The constant acceptance rule attains risk one in both cases.
+\section{When only lower bounds are known}
+Suppose $|\Delta_i|\ge\delta_i$. Sum over $i<j$ in a common block and define
+\[
+ I=\sum_{i\sim j}\delta_i^2\delta_j^2,\qquad
+ U=\sum_{i\sim j}\delta_i\delta_j Z_i Z_j .
+\]
+\paragraph{Weak signals.}
+The exact alternatives still provide a lower bound. Squaring their mixture likelihood under $Q$ gives
+$1+\chi^2(P,Q)=\E_s\prod_i(1+s_{b(i)}\delta_i^2)$.
+For a block with weights $a_i=\delta_i^2$, averaging keeps only even subsets. Each even subset of size $2k$ occurs in the expansion of $(\sum_{i<j}a_i a_j)^k/k!$ at least once. Multiplying the exponential bounds gives $\chi^2\le e^I-1\le2I$ for $I\le1/16$. Thus the overlap is at least $1-\sqrt{2I}/2\ge3/4$.
+
+\paragraph{Strong signals.}
+Reject when $2U\ge I$. Under the null the variance is $I$ and the mean is zero. Under the alternative $\mu=\E U\ge I$. Disjoint products are independent. Two products sharing $i$ have covariance at most $\delta_i^2\delta_j\delta_k\Delta_j\Delta_k$. In each block the mass $M=\sum\delta_i^2$ satisfies $M^2\le M+2I$, hence $M\le I/40$ for $I\ge4096$. Summing both orders gives $\operatorname{Var}(U)\le 2I+I\mu/20$. Chebyshev bounds the error sum by $4/I+8/I+1/5<1/4$. For equal gaps the detection scale is the inverse fourth root of the number of within-block pairs.
+
+\small\paragraph{Source and credit}
+\href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0102.json}{Boundless Research, CS-H-CI-0102} (boundlessresearchteam@gmail.com). OpenAI Codex assisted with analysis, writing and formalization. The companion Lean 4 proof checks the curated statement under the assumptions above.
+\end{document}
