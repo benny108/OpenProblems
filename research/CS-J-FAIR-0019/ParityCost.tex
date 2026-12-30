@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Joint Error under Demographic Parity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Finite-sample cost of demographic parity}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0019}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Joint Error under Demographic Parity}
 \begin{abstract}
@@ -39,6 +39,20 @@ The learner knows the family and receives $n$ independent rows from $D_u$ on a f
  \sum_s L_u(s)J_u(x_s)\le R_u
 \]
 for every $u$. We impose population parity on each supported history, with $e_u=0$ for exact parity. The risk budget averages over training data. This choice differs from guarantees allowing a positive probability of fairness failure [2].
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=1.55cm,y=3.7cm,font=\small]
+\draw[->] (-.35,.18)--(5.5,.18) node[right] {$n$};
+\draw[->] (-.35,.18)--(-.35,.86) node[right] {Joint error};
+\draw[dashed] (-.35,.25) node[left] {$1/4$}--(5,.25);
+\draw[thick] plot[domain=0:5,samples=6,mark=*] (\x,{.25+.5*pow(.25,\x)});
+\foreach \i in {0,...,5}{\node[below] at (\i,.18) {$\i$};}
+\node[right] at (0,.75) {$3/4$};
+\node[right] at (1,.45) {$3/8$};
+\node at (3.5,.64) {$d+(1-2d)d^n$};
+\end{tikzpicture}
+\par\small Figure 1. For $d=1/4$ in Section 3, the first observation halves the optimal joint error. The dashed line marks the population lower bound.
+\end{center}
 \newpage
 \section{A test using only the population tables}
 Let $N=|S|^n|K|$. Form rows $(A_i,b_i)$ with columns $(s,k)$. A risk row for $u$ has
