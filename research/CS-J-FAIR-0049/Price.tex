@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={The Accuracy Cost of Adding False Positive Parity},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape The accuracy cost of adding false positive parity}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-J-FAIR-0049}\par\vspace{4pt}{\small December 29, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{The Accuracy Cost of Adding\\[3pt] False Positive Parity}
 \begin{abstract}
@@ -35,6 +35,24 @@ We address the population accuracy alternative in Fair OP-E1 \cite{op}. The ques
 
 We separate two questions. Given the attainable rates of a particular scoring system, we reduce both accuracy calculations to a search over the common true positive rate. Given only population masses, we determine the smallest accuracy allowance that suffices for \emph{every} such scoring system. A two-valued score witnesses the worst case even if more complicated scores are permitted.
 
+
+\vspace{-6pt}\begin{center}
+\begin{tikzpicture}[ink,x=8cm,y=.071cm,font=\small]
+\draw[->] (0,0)--(1.09,0) node[right] {$e$};
+\draw[->] (0,0)--(0,31) node[right] {Accuracy loss (percentage points)};
+\draw[thick] (0,{900/35})--({3/49},{60*(3/7-3/49)});
+\draw[thick,domain=.06122449:.33333333,samples=80] plot (\x,{100*(sqrt(.3)-sqrt(.1*\x))^2});
+\draw[thick] ({1/3},{40/3})--(1,0);
+\foreach \x/\y in {0/25.7143,.1/20.04555,.5/10,1/0}{
+\fill (\x,\y) circle (1.7pt);}
+\draw[dotted] (0,10) node[left] {$10$}--(.5,10)--(.5,0) node[below] {$0.5$};
+\node[left] at (0,25.7143) {$25.7$};
+\node[below] at (0,0) {$0$};
+\node[below] at (1,0) {$1$};
+\node at (.72,20) {FPR tolerance $e$};
+\end{tikzpicture}
+\par\small Figure 1. Section 5. The worst loss falls from $25.7$ to $10$ points as $e$ rises from $0$ to $0.5$.
+\end{center}
 \newpage
 \section{The cost for a fixed scoring system}
 Let $G$ be a nonempty finite set of groups. All groups have positive mass in both classes. Write $P$ for the total mass of positives and $n_i=\Pr(G_{\rm obs}=i,Y=0)$ for the joint mass of negatives in group $i$. Put $N=\sum_i n_i=1-P$ and $m=\min_i n_i$.
