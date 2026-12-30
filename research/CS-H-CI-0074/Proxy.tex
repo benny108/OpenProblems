@@ -1,0 +1,84 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={Screening Negative Controls with Finite Bridges},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Screening Negative Controls with Finite Bridges}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0074}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{Screening Negative Controls with Finite Bridges}
+\begin{abstract}
+We give a contrast test for ruling out candidate negative controls. It accommodates uncertainty in observed moments and provides simultaneous control of false exclusions. Two strictly positive binary models show why even exact population data cannot certify latent mean exclusion.
+\end{abstract}
+\section{Which proxy pairs can be ruled out?}
+Fix treatment and baseline covariates. Following the outcome bridge formulation in [1], let $Z,W$ denote candidate proxies, $U$ a hidden confounder, and $Y$ the outcome. On supported rows write $P_{zw}=\Pr(W=w\mid Z=z)$ and $b_z=\E[Y\mid Z=z]$. Suppose $U\mid Z$ has kernel $L$, $W\mid U,Z$ has kernel $R$ depending only on $U$, and $\E[Y\mid U,Z]=m(U)$. If $m=Rh$ for a bridge $h$, then $b=Lm=LRh=Ph$.
+
+\begin{theorem}
+For finite alphabets and nonnegative tolerances $r$ and caps $B$, a bridge satisfying $|b-Ph|\le r$ and $|h|\le B$ coordinatewise exists exactly when every signed contrast $c$ satisfies
+\[
+ |c^\top b|\le \sum_z r_z|c_z|+\sum_w B_w|(P^\top c)_w|.
+\]
+Without caps, test only $P^\top c=0$ and omit the second sum.
+\end{theorem}
+\begin{proof}
+The feasible means form the sum of the image of the bridge box under $P$ and the error box. Maximizing a linear functional over each box gives the two sums. The set is closed, convex and symmetric, so separation proves sufficiency. Without caps the image becomes a linear subspace. Its sum with the compact error box remains closed and its support is finite only on the annihilator.
+\end{proof}
+\begin{center}
+\begin{tikzpicture}[x=3.5cm,y=3.5cm,ink]
+\draw[->] (0,0)--(1.15,0) node[right] {$b_0$};
+\draw[->] (0,0)--(0,1.12) node[above] {$b_1$};
+\filldraw[fill=blue!10] (0,0)--(.1,0)--(1,.9)--(1,1)--(.9,1)--(0,.1)--cycle;
+\draw[dashed] (0,0)--(1,1);
+\fill (.5,.54) circle(1.7pt) node[above left] {\small $A$};
+\fill[red!70!black] (.75,.30) circle(1.7pt) node[right] {\small $B$};
+\node[anchor=west,text width=8cm,align=left] at (1.45,.54) {\small\textbf{Figure 1.} Identical rows of $P$ force equal fitted means. With $r_0=r_1=0.05$, the shaded band is $|b_0-b_1|\le0.10$ inside the unit square. Pair $A=(0.50,0.54)$ survives. Contrast $(1,-1)$ excludes $B=(0.75,0.30)$ by a margin of $0.35$.};
+\end{tikzpicture}
+\end{center}
+\newpage
+\section{Screening several pairs at once}
+Given empirical rows $Q$ and means $y$, reject a candidate if some contrast violates Theorem 1 with $(Q,y)$ in place of $(P,b)$. If $|y-b|\le d$ and $|P-Q|\le D$, any exact bridge under cap $B$ survives with $r=d+DB$, since $|y-Qh|\le |y-b|+|(P-Q)h|$.
+
+\begin{theorem}
+Let $K$ index the compatible candidates in a fixed list. For each $k,z$ take $n>0$ observations and write $X_i=Y_i-h_k(W_i)$ within that row. Assume $\E X_i^2\le V_{kz}$ and $\E X_iX_j=0$ for distinct draws. With the correct caps and common tolerance $t>0$,
+\[
+\Pr(\text{at least one rejection in } K)\le
+\frac{\sum_{k\in K,z}V_{kz}}{nt^2}.
+\]
+\end{theorem}
+\begin{proof}
+Rejection entails $|\bar X|>t$ in some row, since otherwise the true bridge witnesses empirical feasibility. Expanding the square gives $\E\bar X^2\le V_{kz}/n$. Apply Markov's inequality and sum over rows and candidates.
+\end{proof}
+For $J$ pairs with $d$ rows each, $|Y|\le C$ and common cap $H$, take $t=(C+H)\sqrt{Jd/(n\alpha)}$ when $C+H>0$ and $0<\alpha<1$. This controls false exclusions at level $\alpha$ even with shared observations across pairs. It gives no guarantee of power.
+
+\section{A limit of population screening}
+Take binary variables and let $M$ have diagonal $3/4$ and off-diagonal $1/4$. Given $Z=z$, set $p_0(u,w,y)=M_{zu}M_{uw}/2$. For $z=1$ only, perturb each fixed-$w$ slice by the matrix below, with rows $u$ and columns $y$ in order $0,1$.
+\[
+p_1-p_0=\frac1{64}\begin{pmatrix}1&-1\\-1&1\end{pmatrix}
+\qquad
+\begin{array}{c|cc}
+\E[Y\mid U=0,Z]&Z=0&Z=1\\ \hline
+p_0&1/2&1/2\\
+p_1&1/2&3/8
+\end{array}
+\]
+Every original cell has mass at least $1/32$. Row sums preserve $(U,W)$ and column sums preserve $(W,Y)$ conditional on $Z$. Both models admit the observable constant bridge $1/2$, yet only the first satisfies latent mean exclusion. A rule using the observable law must return the same decision for both.
+
+\small\noindent\textbf{Verification and credit.} Bin Huang, with OpenAI Codex assistance. Problem \href{https://github.com/BoundlessResearch/OpenProblems/pull/1972}{CS-H-CI-0074} from Boundless Research. Lean 4.36.0 checks the finite statements in \texttt{Target275.lean} via \texttt{Full275.lean}, using elimination for separation and finite sample spaces for Theorem 2.
+
+\noindent [1] Y. Cui et al. \href{https://arxiv.org/abs/2011.08411}{Semiparametric proximal causal inference}. arXiv:2011.08411.
+\end{document}
