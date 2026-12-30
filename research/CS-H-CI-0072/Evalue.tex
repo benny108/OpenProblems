@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
 \definecolor{ink}{RGB}{24,55,88}
 \hypersetup{pdftitle={Estimating E-Values and Risk-Ratio Bounds},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
 \pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape E-values and risk-ratio bounds}\fancyhead[R]{\small Bin Huang}
@@ -19,7 +19,7 @@
 \newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
 {\LARGE\bfseries #1\par}\vspace{12pt}
 {\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
-{\small December 29, 2026}\end{center}\vspace{4pt}}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0072}\par\vspace{4pt}{\small December 30, 2026}\end{center}\vspace{4pt}}
 \begin{document}
 \paperstart{Estimating E-Values and Risk-Ratio Bounds}
 \begin{abstract}
@@ -71,6 +71,28 @@ For the converse compare independent coordinates of risks $(1/2,1/2)$ with $(1/2
 
 The E-value increases from one to $1+2t+\sqrt{(1+2t)2t}$, so $\Delta^2\ge2t$. The denominator of $L_B$ is at most $3/2$, and its numerator increases by at least $t$. The numerator of $U_B$ increases by at least $t$ and its denominator is at most one. Hence either endpoint has $\Delta\ge t/2$, proving the lower bounds.
 \end{proof}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,fill=ink!3,rounded corners=3pt,align=center,inner sep=6pt},every path/.style={draw=ink}]
+
+\begin{scope}[x=1cm,y=1cm]
+\foreach \x/\t in {0/1,2/1.04,4/1.08,6/1.12,8/1.16}
+  \draw (\x,0)--(\x,-.08) node[below]{$\t$};
+\foreach \y/\t in {0/1,1/1.2,2/1.4,3/1.6}
+  \draw[ink!20] (8,\y)--(0,\y) node[left,text=ink]{$\t$};
+\draw[->] (0,0)--(8.65,0) node[right]{$r$};
+\draw[->] (0,0)--(0,3.4);
+\draw[very thick,domain=0:.4,samples=65,variable=\t] plot ({50*\t*\t},{5*(\t*\t+\t*sqrt(1+\t*\t))});
+\node[right] at (8,2.96) {$E(r)$};
+\draw[thick,dashed] (0,0)--(8,.8) node[right]{$r$};
+\draw[dotted] (2,.2)--(2,1.2198);
+\fill[ink] (2,1.2198) circle(2pt) (2,.2) circle(2pt);
+\node[right] at (2.15,.93) {$E(1.04)\approx1.244$};
+\end{scope}
+
+\end{tikzpicture}
+\caption{Near equal risks, a change of $0.04$ in the risk ratio raises the E-value by about $0.244$. The dashed line gives the ratio itself. The square-root term amplifies small deviations from equality.}
+\end{figure}
 \newpage
 \section{Inference across bias factors}
 For a single target with certified mean squared error at most $R$, Markov's inequality gives an interval $\widehat T\pm\sqrt{R/\alpha}$ with coverage at least $1-\alpha$. The Lean proof also verifies a joint alternative that exploits the two-dimensional parameter space.
