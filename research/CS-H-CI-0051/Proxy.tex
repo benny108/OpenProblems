@@ -728,6 +728,42 @@ For the upper bound choose the source attaining $J$. For routine records use The
 
 For $\alpha\le1/4$ the cost ratio is bounded by an absolute constant. Adaptation may still save cost on easier models. Lean checks the anchor inequalities, a finite positive chain-rule step and the cost comparison. The stopping argument is on paper.
 \newpage
+\section{Stopping early near random assignment}
+Suppose $0<\varepsilon\le\Delta$ and $0<\alpha\le1/4$. Put
+$v=\varepsilon/(2+\varepsilon)$, $b=\lambda v$, $p=\alpha/4$ and
+\[
+ n_0=\lceil32\log(1/p)/b^2\rceil,\qquad
+ m_0=\lceil8\log(1/p)/\delta^2\rceil,\qquad C=cn_0,\quad D=km_0 .
+\]
+\begin{theorem}[Local savings with a worst-case guarantee]
+A uniformly successful policy costs at most $2D$ on every path. When $\mu=\E[TA]=ta\le b/4$, its expected cost is at most $3C$ and direct auditing costs $D$ when $D\le C$. At the null model $(0,\lambda,\lambda,\lambda^2)$ every uniformly successful policy with finite expected counts satisfies
+\[
+ 4b^2\E N+\tfrac23 v^2\E M\ge K_\alpha .
+\]
+\end{theorem}
+\begin{center}
+\begin{tikzpicture}[font=\small,box/.style={draw=blue!45!black,rounded corners=2pt,align=center,fill=blue!3,inner sep=5pt}]
+\node[box] (a) at (0,0) {Append $n_0$ triples\\at stage $j$};
+\node[box] (b) at (4,0) {Cumulative mean\\$\overline{TA}\le b/2$?};
+\node[box] (c) at (8,0) {Stop and report\\$1+\varepsilon$};
+\node[box] (d) at (8,-1.45) {Use $m_0$ fresh audits};
+\draw[->] (a)--(b);
+\draw[->] (b)--node[above]{yes}(c);
+\draw[->] (b.south) |- node[pos=.72,above]{no, $j=R$}(d.west);
+\draw[->] (b.south) -- (4,-1.45) --node[above]{no, $j<R$}(0,-1.45)--(a.south);
+\end{tikzpicture}
+\end{center}
+\noindent\textbf{Screening rule.} If $D\le C$, use the audit rule of page 20 directly with $m_0$ audits. Otherwise take the least $R$ with $2^RC\ge D$ and follow the diagram starting at $j=1$. Since $R\le2^{R-1}<D/C$, even the longest path costs less than $2D$.
+
+\paragraph{Proof.}
+The early report succeeds exactly when $t\le v$. Otherwise $\mu>b$, so the probability of stopping at stage $j$ is at most $p^j$ by Hoeffding on the first $jn_0$ potential triples. No conditioning on reaching the stage is needed. The sum is at most $2p$. The audit fallback fails with probability at most $2p$, giving total error at most $\alpha$.
+
+If $\mu\le b/4$, the probability of continuing past screen $j$ is at most $\exp(-jn_0b^2/32)\le p^j$. Thus for $D>C$ expected cost is at most $C\sum_{j=0}^{R-1}p^j+Dp^R\le3C$.
+
+For the converse change only the null alignment to $s\in(v,\tau)$. The two success intervals are disjoint. The routine moment changes are $(s\lambda,s\lambda,0)$ and all alternative sign-pair cells have mass at least $3/16$. Pages 18--20 bound the routine and audit divergences by $4s^2\lambda^2$ and $2s^2/3$. Apply the truncated test and send $s\downarrow v$.\hfill$\square$
+
+Since $\delta\ge v/4$, the null cost matches the lower bound up to absolute factors. With other parameters fixed and $k/c\to\infty$, every fixed design requires audits by Theorem 9, while expected null cost stays bounded at fixed $c$. Lean checks the cutoff, geometric sums and cost bounds.
+\newpage
 \paragraph{Design implications.}
 With no audits and fixed positive tolerance, the worst-case width stays of order $\min\{\tau,\tau\rho/\lambda^2\}$ as $n$ grows. For example, $\lambda=0.1$, $\tau=0.4$ and $\rho=0.001$ give a dependence term of $0.04$ on the alignment scale. This calculation compares rate terms. The audit term falls below that scale when $m>625$. By contrast, near $t=0$ the pointwise upper bound has no dependence term proportional to $\rho$. These conclusions require both samples to represent the same population and the audit labels to measure $U$ correctly.
 
