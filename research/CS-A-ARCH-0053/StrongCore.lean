@@ -2617,3 +2617,116 @@ theorem candidate_run (t : Triples) (i j k : Fin (3*t.m))
   exact ⟨_,by omega,sumTest_run _ _ _ _ _ _⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def push (x y z : Word) : Code :=
+  .atom fun h => ![x ++ keep h 0,y ++ keep h 1,z ++ keep h 2]
+
+theorem push_run (x y z r a b : Word) :
+    Runs (push x y z) ![r,a,b] ![x ++ r,y ++ a,z ++ b] 1 := by
+  have e : applyTop (fun h => ![x ++ keep h 0,y ++ keep h 1,z ++ keep h 2]) ![r,a,b] =
+      ![x ++ r,y ++ a,z ++ b] := by
+    funext i
+    fin_cases i <;> cases r <;> cases a <;> cases b <;> simp [applyTop,keep,heads]
+  exact e ▸ Runs.atom _ _
+
+def marks (aux : Bool) : Code :=
+  .loop (fun h => h 1 == some true) (.atom fun h =>
+    ![if aux then keep h 0 else true :: keep h 0,[],
+      if aux then true :: keep h 2 else keep h 2])
+
+theorem marks_run (aux : Bool) (n : ℕ) (r a b : Word) :
+    Runs (marks aux) ![r,unary n ++ a,b]
+      ![if aux then r else List.replicate n true ++ r,false :: a,
+        if aux then List.replicate n true ++ b else b] (2*n+1) := by
+  induction n generalizing r b with
+  | zero => cases aux <;> exact Runs.stop rfl
+  | succ n ih =>
+    rw [show 2*(n+1)+1 = 1+1+(2*n+1) by omega]
+    unfold marks
+    apply Runs.more (by simp [heads,unary,List.replicate_succ]) (Runs.atom _ _)
+    have e : applyTop (fun h => ![if aux then keep h 0 else true :: keep h 0,[],
+        if aux then true :: keep h 2 else keep h 2]) ![r,unary (n+1) ++ a,b] =
+        ![if aux then r else true :: r,unary n ++ a,if aux then true :: b else b] := by
+      funext i
+      fin_cases i
+      · cases aux <;> cases r <;> rfl
+      · simp [applyTop,unary,List.replicate_succ]
+      · cases aux <;> cases b <;> rfl
+    rw [e]
+    cases aux <;> simp only [List.replicate_succ',List.append_assoc] <;> apply ih
+
+def stageItem (d : ℕ) := Code.seq (push [] (List.replicate (d+2) true) [])
+  (.seq lookup (.seq (push [false] [] []) (.seq (marks false)
+    (.atom fun h => ![keep h 0,[],keep h 2]))))
+
+def raw (t : Triples) := t.m :: t.target :: List.ofFn t.item
+def dataWord (t : Triples) := (raw t).flatMap unary
+
+theorem stage_run (t : Triples) (i : Fin (3*t.m)) (xs : List ℕ) (a : Word) :
+    let w := xs.flatMap unary ++ dataWord t
+    ∃ n ≤ 5*w.length + 2*t.item i + 4,
+      Runs (stageItem xs.length) ![w,unary i.val ++ a,[]]
+        ![unary (t.item i) ++ w,a,[]] n := by
+  let l := xs ++ raw t
+  have h : xs.length + (i.val+2) < l.length := by
+    simp only [l,raw,List.length_append,List.length_cons,List.length_ofFn];omega
+  obtain ⟨k,b,r⟩ := lookup_list l _ h a
+  have e : l[xs.length+(i.val+2)] = t.item i := by
+    simp [l,List.getElem_append_right,raw]
+  rw [e] at r
+  simp only [l,List.flatMap_append] at r b
+  have add : List.replicate (xs.length+2) true ++ (unary i.val ++ a) =
+      unary (xs.length+(i.val+2)) ++ a := by
+    rw [show xs.length+(i.val+2)=xs.length+2+i.val by omega]
+    simp only [unary,List.replicate_add,List.append_assoc]
+  dsimp only [dataWord]
+  refine ⟨1+(k+(1+(2*t.item i+1+1))),by omega,?_⟩
+  refine Runs.seq (push_run _ _ _ _ _ _) ?_
+  simp only [List.nil_append,add]
+  refine Runs.seq r (Runs.seq (push_run _ _ _ _ _ _) (Runs.seq (marks_run false _ _ _ _) ?_))
+  have pop (u : Word) : applyTop (fun h => ![keep h 0,[],keep h 2]) ![u,false :: a,[]] =
+      ![u,a,[]] := by funext j;fin_cases j <;> cases u <;> rfl
+  simp only [Bool.false_eq_true,ite_false,List.cons_append,List.nil_append]
+  simp only [unary,List.append_assoc,List.cons_append,List.nil_append]
+  exact pop _ ▸ Runs.atom _ _
+
+def stageTarget := Code.seq (push [] (unary 4) [])
+  (.seq lookup (.seq (push [] [] [false]) (marks true)))
+
+theorem target_run (t : Triples) (x y z : ℕ) (a : Word) :
+    let w := unary x ++ (unary y ++ (unary z ++ dataWord t))
+    ∃ n ≤ 5*w.length + 2*t.target + 3,
+      Runs stageTarget ![w,a,[]] ![w,false :: a,unary t.target] n := by
+  obtain ⟨k,b,r⟩ := lookup_list (x :: y :: z :: raw t) 4 (by simp [raw]) a
+  simp only [raw,List.flatMap_cons,List.getElem_cons_succ,List.getElem_cons_zero] at b r
+  dsimp only [dataWord,raw,List.flatMap_cons]
+  refine ⟨1+(k+(1+(2*t.target+1))),by simp only [List.flatMap_cons];omega,?_⟩
+  refine Runs.seq (push_run _ _ _ _ _ _) (Runs.seq r (Runs.seq (push_run _ _ _ _ _ _) ?_))
+  exact marks_run true _ _ _ _
+
+def testIndices := Code.seq (stageItem 0) (.seq (stageItem 1)
+  (.seq (stageItem 2) (.seq stageTarget sumTest)))
+
+theorem testIndices_run (t : Triples) (i j k : Fin (3*t.m))
+    (ij : i ≠ j) (ik : i ≠ k) (jk : j ≠ k) (a : Word) :
+    ∃ n ≤ 46*(dataWord t).length+55,
+      Runs testIndices ![dataWord t,unary k.val ++ (unary j.val ++ (unary i.val ++ a)),[]]
+        ![decide ({i,j,k} ∈ t.candidates) :: dataWord t,a,[]] n := by
+  obtain ⟨u,hu,ru⟩ := stage_run t k [] (unary j.val ++ (unary i.val ++ a))
+  obtain ⟨v,hv,rv⟩ := stage_run t j [t.item k] (unary i.val ++ a)
+  obtain ⟨w,hw,rw'⟩ := stage_run t i [t.item j,t.item k] a
+  obtain ⟨d,hd,rd⟩ := target_run t (t.item i) (t.item j) (t.item k) a
+  obtain ⟨e,he,re⟩ := candidate_run t i j k ij ik jk (dataWord t) a
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.nil_append,List.append_assoc] at *
+  refine ⟨_,?_,Runs.seq ru (Runs.seq rv (Runs.seq rw' (Runs.seq rd re)))⟩
+  have l (m : ℕ) : (unary m).length = m+1 := by simp [unary]
+  have ht : t.target ≤ (dataWord t).length := by
+    simp only [dataWord,raw,List.flatMap_cons,List.length_append,l];omega
+  have hi := (t.size i).2
+  have hj := (t.size j).2
+  have hk := (t.size k).2
+  simp only [List.length_append,l] at hv hw hd
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

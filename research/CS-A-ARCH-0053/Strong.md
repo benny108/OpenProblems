@@ -268,3 +268,13 @@ two suffixes and empties stack 2. With S = x+y+z the exact cost is
 2S + 2 max(S,T) + 10, at most 6T + 10 by the item bounds. Index
 enumeration, distinctness checks and staging the fields from indexed
 reads are separate from this cost.
+
+`StackCode.testIndices_run` now includes all four indexed reads and
+field staging. For three distinct in-range indices, stack 1 starts
+with unary(k), unary(j), unary(i) and an arbitrary suffix. Stack 0
+holds the original input of L bits and stack 2 is empty. Each retrieved
+weight is prepended to stack 0, so the next read increases its offset
+by one. The target is then field 4 (zero-based). Within 46L + 55
+transitions the program returns the candidate bit above the original
+input, leaves only the suffix on stack 1 and empties stack 2. This
+bound covers one query, excluding generation of the index stream.
