@@ -1,0 +1,767 @@
+import Mathlib.LinearAlgebra.Matrix.SchurComplement
+import Mathlib.Analysis.Real.Sqrt
+
+/- CS-A-ARCH-0053, OP-AR1720. Synchronous sorted waves and maximum reduction.
+Bin Huang (@benny108), assisted by OpenAI Codex. -/
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+
+structure Batch where
+  B : ℕ
+  W : ℕ
+  L : Fin B → ℕ
+  batchPos : 0 < B
+  widthPos : 0 < W
+  lengthsPos : ∀ i, 0 < L i
+  sorted : Antitone L
+
+abbrev Plan (b : Batch) := ∀ i : Fin b.B, Fin (b.L i)
+
+def count {b : Batch} (p : Plan b) (i : Fin b.B) := (p i).val + 1
+
+def ceilQ (a d : ℕ) := (a+d-1)/d
+
+-- At level t count the waves with maximum tile height strictly above t.
+def layer (b : Batch) (p : Plan b) (t : ℕ) :=
+  ceilQ (∑ i, if t * count p i < b.L i then count p i else 0) b.W
+
+def heightSum (b : Batch) (p : Plan b) :=
+  ∑ t ∈ range (∑ i,b.L i), layer b p t
+
+def fan (b : Batch) (p : Plan b) := univ.sup (count p)
+
+structure Hardware where
+  launch : ℝ
+  stream : ℝ
+  slope : ℝ
+  positive : 0 < launch ∧ 0 < stream ∧ 0 < slope
+
+noncomputable def cost (b : Batch) (g : ℝ) (h : Hardware) (p : Plan b) : ℝ :=
+  h.launch * layer b p 0 + h.stream * heightSum b p +
+  if 1 < fan b p then g + h.slope * fan b p else 0
+
+-- Finite control, three binary stacks. Each transition reads and
+-- replaces just the top symbol of each stack by a fixed finite word.
+abbrev Word := List Bool
+abbrev Stacks := Fin 3 → Word
+structure Machine where
+  states : ℕ
+  start : Fin states
+  halt : Fin states
+  step : Fin states → (Fin 3 → Option Bool) → Fin states × Stacks
+
+def tick (m : Machine) (s : Fin m.states × Stacks) : Fin m.states × Stacks :=
+  if s.1 = m.halt then s else
+    let t := m.step s.1 (fun i => (s.2 i).head?)
+    (t.1, fun i => t.2 i ++ (s.2 i).tail)
+
+def computes (m : Machine) (d : ℕ) (input output : Word) : Prop :=
+  let init : Fin m.states × Stacks := (m.start,fun i => if i = 0 then input else [])
+  let last := (tick m)^[((input.length + 2)^d)] init
+  last.1 = m.halt ∧ last.2 0 = output
+
+def unary (n : ℕ) : Word := List.replicate n true ++ [false]
+def binary (n : ℕ) : Word := unary n.bits.length ++ n.bits
+
+structure Instance where
+  b : Batch
+  a : ℚ
+  v : ℚ
+  g : ℚ
+  d : ℚ
+  M : ℚ
+  pos : 0 < a ∧ 0 < v ∧ 0 < g ∧ 0 < d ∧ 0 < M
+
+def encode (code : ℕ → Word) (x : Instance) : Word :=
+  code x.b.B ++ code x.b.W ++ ((List.ofFn x.b.L).flatMap code) ++
+  [x.a,x.v,x.g,x.d,x.M].flatMap (fun r => code r.num.natAbs ++ code r.den)
+
+noncomputable def time (x : Instance) (p : Plan x.b) : ℝ :=
+  cost x.b x.g ⟨x.a,x.v,x.d,by
+    exact_mod_cast And.intro x.pos.1 (And.intro x.pos.2.1 x.pos.2.2.2.1)⟩ p
+
+def feasible (x : Instance) := ∃ p, time x p ≤ x.M
+
+-- Unary three-partition, with labelled occurrences.
+structure Triples where
+  m : ℕ
+  target : ℕ
+  item : Fin (3*m) → ℕ
+  many : 0 < m
+  size : ∀ i, target < 4*item i ∧ 2*item i < target
+  total : ∑ i,item i = m*target
+
+def packs (t : Triples) : Prop :=
+  ∃ f : Fin (3*t.m) → Fin t.m, ∀ j, ∑ i, (if f i = j then t.item i else 0) = t.target
+
+def StrongHard : Prop :=
+  ∃ (m : Machine) (d : ℕ), ∀ t : Triples, ∃ x : Instance,
+    computes m d (unary t.m ++ unary t.target ++ (List.ofFn t.item).flatMap unary)
+      (encode unary x) ∧ (packs t ↔ feasible x)
+
+def PseudoPoly : Prop :=
+  ∃ (m : Machine) (d : ℕ), ∀ x : Instance, ∃ y : Bool,
+    computes m d (encode unary x) [y] ∧ (y = true ↔ feasible x)
+
+-- A constant gap on binary inputs also rules out exact polynomial
+-- optimization and approximation schemes under the usual P versus NP assumption.
+def Gap : Prop :=
+  ∀ ρ : ℚ, 1 ≤ ρ → 8*ρ < 9 →
+    ∃ (m : Machine) (d : ℕ), ∀ (n A : ℕ) (a : Fin n → ℕ),
+      0 < n → (∀ i, 0 < a i) → (∑ i,a i) = 2*A →
+      ∃ x : Instance,
+        computes m d (binary n ++ binary A ++ (List.ofFn a).flatMap binary) (encode binary x) ∧
+        let yes := ∃ s : Finset (Fin n), (∑ i ∈ s,a i) = A
+        (yes → feasible x) ∧ (¬yes → ∀ p, (ρ:ℝ)*x.M < time x p)
+
+-- Each internal node chooses one legal split vector on the target batch.
+inductive Policy (b : Batch) : ℕ → Type where
+  | output (p : Plan b) : Policy b 0
+  | ask {n : ℕ} (p : Plan b) (next : ℝ → Policy b n) : Policy b (n+1)
+
+noncomputable def run {b : Batch} (g : ℝ) (h : Hardware) :
+    {n : ℕ} → Policy b n → Plan b
+  | _, .output p => p
+  | _, .ask p next => run g h (next (cost b g h p))
+
+def works (b : Batch) (g ε : ℝ) (n : ℕ) (S : Set Hardware) : Prop :=
+  ∃ f : Policy b n, ∀ h ∈ S, ∀ p : Plan b,
+    cost b g h (run g h f) ≤ (1+ε) * cost b g h p
+
+def noSplit (b : Batch) : Plan b := fun i => ⟨0,b.lengthsPos i⟩
+
+def ZeroRatio : Prop :=
+  ∀ (b : Batch) (g ε : ℝ), 0 < g → 0 ≤ ε →
+    (works b g ε 0 Set.univ ↔
+      (heightSum b (noSplit b) : ℝ) ≤ (1+ε) * ceilQ (∑ i,b.L i) b.W)
+
+-- A finite adversary criterion for every tolerance and probe budget.
+def ProbeCount : Prop :=
+  (∀ (b : Batch) (g ε : ℝ), 0 < g → 0 ≤ ε →
+    works b g ε 3 Set.univ ∧
+    ∀ n : ℕ, (works b g ε n Set.univ ↔
+      ∀ S : Finset Hardware, S.card ≤ (∏ i,b.L i)^(n+1) → works b g ε n (S : Set Hardware))) ∧
+  (∀ g ε : ℝ, 0 < g → 0 ≤ ε → 240*ε ≤ 1 →
+    ∃ b : Batch, ¬ works b g ε 2 Set.univ)
+
+def OpenProblem : Prop :=
+  (StrongHard ∨ PseudoPoly) ∧ Gap ∧ ZeroRatio ∧ ProbeCount
+
+end Boundless.Curated.CS_A_ARCH_0053
+
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+theorem finiteFailure (b : Batch) (g ε : ℝ) (n : ℕ) (S : Set Hardware)
+    (bad : ¬ works b g ε n S) :
+    ∃ T : Finset Hardware, ↑T ⊆ S ∧ T.card ≤ (∏ i,b.L i)^(n+1) ∧
+      ¬ works b g ε n ↑T := by
+  classical
+  have plans : Fintype.card (Plan b) = ∏ i,b.L i := by
+    simp [Plan,Fintype.card_pi]
+  induction n generalizing S with
+  | zero =>
+    have counter (p : Plan b) : ∃ h ∈ S, ∃ q : Plan b,
+        (1+ε)*cost b g h q < cost b g h p := by
+      by_contra! c
+      exact bad ⟨.output p,fun h hs q => c h hs q⟩
+    choose h hs q hq using counter
+    refine ⟨univ.image h,?_,?_,?_⟩
+    · intro v hv
+      obtain ⟨p,_,rfl⟩ := mem_image.mp hv
+      exact hs p
+    · simpa [plans] using (card_image_le (s:=univ) (f:=h))
+    · rintro ⟨f,hf⟩
+      cases f with
+      | output p => exact (hq p).not_ge (hf (h p) (mem_image_of_mem h (mem_univ p)) (q p))
+  | succ n ih =>
+    let fiber (p : Plan b) (t : ℝ) := {h ∈ S | cost b g h p = t}
+    have branch (p : Plan b) : ∃ t, ¬ works b g ε n (fiber p t) := by
+      by_contra! c
+      unfold works at c
+      choose f hf using c
+      exact bad ⟨.ask p f,fun h hs q => hf (cost b g h p) h ⟨hs,rfl⟩ q⟩
+    choose t ht using branch
+    choose T sub size fail using fun p => ih (fiber p (t p)) (ht p)
+    refine ⟨univ.biUnion T,?_,?_,?_⟩
+    · intro v hv
+      obtain ⟨p,_,hp⟩ := mem_biUnion.mp hv
+      exact (sub p hp).1
+    · apply le_trans card_biUnion_le
+      have h := sum_le_sum (s:=univ) fun p _ => size p
+      rw [sum_const,card_univ,plans,smul_eq_mul,mul_comm,← pow_succ] at h
+      exact h
+    · rintro ⟨f,hf⟩
+      cases f with
+      | ask p next =>
+        apply fail p
+        refine ⟨next (t p),?_⟩
+        intro h hh q
+        have r := hf h (mem_biUnion.mpr ⟨p,mem_univ _,hh⟩) q
+        simp only [run,(sub p hh).2] at r
+        exact r
+
+theorem finiteTest (b : Batch) (g ε : ℝ) (n : ℕ) :
+    works b g ε n Set.univ ↔ ∀ S : Finset Hardware,
+      S.card ≤ (∏ i,b.L i)^(n+1) → works b g ε n ↑S := by
+  constructor
+  · rintro ⟨f,hf⟩ S _
+    exact ⟨f,fun h _ q => hf h (Set.mem_univ h) q⟩
+  · intro h
+    by_contra bad
+    obtain ⟨S,_,size,no⟩ := finiteFailure b g ε n Set.univ bad
+    exact no (h S size)
+end Boundless.Curated.CS_A_ARCH_0053
+
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+theorem ceilSpec {d : ℕ} (hd : 0 < d) (a m : ℕ) :
+    ceilQ a d ≤ m ↔ a ≤ m*d := by
+  unfold ceilQ
+  rw [← Nat.lt_succ_iff,Nat.div_lt_iff_lt_mul hd,Nat.succ_mul]
+  omega
+
+theorem volume (L k N : ℕ) (hk : 0 < k) (h : L ≤ N) :
+    L ≤ ∑ t ∈ range N, if t*k < L then k else 0 := by
+  have u : ceilQ L k ≤ N := (ceilSpec hk _ _).mpr (by nlinarith)
+  apply le_trans _ (sum_le_sum_of_subset (range_mono u))
+  have e (t : ℕ) (ht : t ∈ range (ceilQ L k)) : t*k < L := by
+    by_contra! z
+    exact (mem_range.mp ht).not_ge ((ceilSpec hk _ _).mpr z)
+  rw [sum_congr rfl (g:=fun _ => k) (fun t ht => by simp [e t ht]),sum_const,
+    card_range,smul_eq_mul]
+  exact (ceilSpec hk _ _).mp le_rfl
+
+theorem floorHeight (b : Batch) (p : Plan b) :
+    ceilQ (∑ i,b.L i) b.W ≤ heightSum b p := by
+  apply (ceilSpec b.widthPos _ _).mpr
+  unfold heightSum
+  rw [sum_mul]
+  have u := sum_le_sum (s:=univ) fun i _ => volume (b.L i) (count p i) (∑ j,b.L j)
+    (Nat.succ_pos _) (single_le_sum (fun j _ => Nat.zero_le (b.L j)) (mem_univ i))
+  rw [sum_comm] at u
+  exact u.trans (sum_le_sum fun t _ => (ceilSpec b.widthPos _ _).mp le_rfl)
+
+def tiled (b : Batch) : Plan b := fun i => ⟨b.L i-1,by have := b.lengthsPos i;omega⟩
+
+theorem tiledHeight (b : Batch) :
+    heightSum b (tiled b) = ceilQ (∑ i,b.L i) b.W := by
+  have c (i) : count (tiled b) i = b.L i := Nat.sub_add_cancel (b.lengthsPos i)
+  have a : Fin b.B := ⟨0,b.batchPos⟩
+  have pos := lt_of_lt_of_le (b.lengthsPos a)
+    (single_le_sum (f:=b.L) (fun _ _ => Nat.zero_le _) (mem_univ a))
+  unfold heightSum
+  rw [sum_eq_single_of_mem 0 (mem_range.mpr pos)]
+  · simp [layer,c,b.lengthsPos]
+  intro t _ ht
+  have neg (i) : ¬ t*b.L i < b.L i := by
+    have : 1 ≤ t := by omega
+    nlinarith
+  simp only [layer,c,neg,↓reduceIte,sum_const_zero]
+  exact Nat.eq_zero_of_le_zero ((ceilSpec b.widthPos _ _).mpr (by simp))
+
+theorem launchMin (b : Batch) (p : Plan b) :
+    layer b (noSplit b) 0 ≤ layer b p 0 := by
+  unfold layer
+  simp only [zero_mul,b.lengthsPos,↓reduceIte]
+  apply (ceilSpec b.widthPos _ _).mpr
+  apply le_trans _ ((ceilSpec b.widthPos _ _).mp le_rfl)
+  exact sum_le_sum fun i _ => Nat.succ_le_succ (Nat.zero_le (p i).val)
+
+theorem noCharge (b : Batch) : ¬ 1 < fan b (noSplit b) :=
+  not_lt.mpr (Finset.sup_le fun _ _ => le_rfl)
+
+theorem splitCharge (b : Batch) (p : Plan b) (ne : p ≠ noSplit b) :
+    1 < fan b p := by
+  by_contra! h
+  apply ne
+  funext i
+  apply Fin.ext
+  have u : count p i ≤ 1 := (le_sup (f:=count p) (mem_univ i)).trans h
+  change (p i).val = 0
+  unfold count at u
+  omega
+
+theorem compareSlope (a b c d : ℝ) (h : ∀ t : ℝ, 0 < t → a*t+c ≤ b*t+d) : a ≤ b := by
+  by_contra! u
+  let t := (|d-c|+1)/(a-b)
+  have p : 0 < a-b := by linarith
+  have ht : 0 < t := by unfold t;positivity
+  have e : (a-b)*t = |d-c|+1 := mul_div_cancel₀ _ p.ne'
+  linarith [h t ht,le_abs_self (d-c)]
+
+theorem onlyUnsplit (b : Batch) (g R : ℝ) (p : Plan b)
+    (h : ∀ h : Hardware, ∀ q : Plan b, cost b g h p ≤ R * cost b g h q) :
+    p = noSplit b := by
+  by_contra ne
+  have c := splitCharge b p ne
+  have z : (fan b p : ℝ) ≤ 0 := by
+    apply compareSlope _ _ ((layer b p 0:ℝ) + heightSum b p + g)
+      (R*((layer b (noSplit b) 0:ℝ)+heightSum b (noSplit b)))
+    intro t ht
+    have v := h ⟨1,1,t,one_pos,one_pos,ht⟩ (noSplit b)
+    simp only [cost,c,noCharge,↓reduceIte,one_mul] at v
+    linarith
+  have : (1:ℝ) < fan b p := by exact_mod_cast c
+  linarith
+
+theorem zeroSharp : ZeroRatio := by
+  intro b g ε hg he
+  constructor
+  · rintro ⟨f,hf⟩
+    cases f with
+    | output p =>
+      have h (h : Hardware) (q : Plan b) : cost b g h p ≤ (1+ε)*cost b g h q :=
+        hf h (Set.mem_univ _) q
+      have eq := onlyUnsplit b g (1+ε) p h
+      subst p
+      let c : ℝ := if 1 < fan b (tiled b) then g + fan b (tiled b) else 0
+      apply compareSlope _ _ (layer b (noSplit b) 0) ((1+ε)*((layer b (tiled b) 0:ℝ)+c))
+      intro t ht
+      have v := h ⟨1,t,1,one_pos,ht,one_pos⟩ (tiled b)
+      simp only [cost,noCharge,↓reduceIte,one_mul,tiledHeight] at v
+      unfold c
+      linarith
+  · intro bound
+    refine ⟨.output (noSplit b),?_⟩
+    intro h _ q
+    change cost b g h (noSplit b) ≤ _
+    have a : (layer b (noSplit b) 0:ℝ) ≤ (1+ε)*layer b q 0 := by
+      have z : (layer b (noSplit b) 0:ℝ) ≤ layer b q 0 := by exact_mod_cast launchMin b q
+      nlinarith [mul_nonneg he (Nat.cast_nonneg (α:=ℝ) (layer b q 0))]
+    have v : (heightSum b (noSplit b):ℝ) ≤ (1+ε)*heightSum b q :=
+      bound.trans (mul_le_mul_of_nonneg_left (Nat.cast_le.mpr (floorHeight b q)) (by linarith))
+    have d : 0 ≤ (1+ε)*(if 1 < fan b q then g + h.slope * fan b q else 0) := by
+      have := h.positive.2.2
+      split <;> positivity
+    simp only [cost,noCharge,↓reduceIte]
+    linarith [mul_le_mul_of_nonneg_left a h.positive.1.le,
+      mul_le_mul_of_nonneg_left v h.positive.2.1.le]
+end Boundless.Curated.CS_A_ARCH_0053
+
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+noncomputable def row (b : Batch) (p : Plan b) : Fin 3 → ℝ :=
+  ![layer b p 0, heightSum b p, if 1 < fan b p then (fan b p:ℝ) else 0]
+
+noncomputable def params (h : Hardware) : Fin 3 → ℝ :=
+  ![h.launch,h.stream,h.slope]
+
+theorem linearTime (b : Batch) (g : ℝ) (h : Hardware) (p : Plan b) :
+    cost b g h p = row b p ⬝ᵥ params h + if 1 < fan b p then g else 0 := by
+  simp [cost,row,params,dotProduct,Fin.sum_univ_succ]
+  split <;> ring
+
+theorem basisPlans (b : Batch) (g : ℝ) :
+    ∃ Q : Fin 3 → Plan b, ∀ h h' : Hardware,
+      (∀ i, cost b g h (Q i) = cost b g h' (Q i)) →
+      ∀ p, cost b g h p = cost b g h' p := by
+  classical
+  obtain ⟨S,sub,span,ind⟩ := exists_linearIndependent ℝ (Set.range (row b))
+  let := ind.finite
+  let := Fintype.ofFinite S
+  have hcard : Fintype.card S ≤ Fintype.card (Fin 3) := by
+    simpa only [Module.finrank_pi] using ind.fintype_card_le_finrank
+  let e : S ↪ Fin 3 := (Function.Embedding.nonempty_of_card_le hcard).some
+  have pre (v : S) : ∃ p, row b p = v.val := sub v.property
+  choose f hf using pre
+  let Q := Function.extend e f (fun _ => noSplit b)
+  refine ⟨Q,?_⟩
+  intro h h' eq p
+  simp only [linearTime,add_left_inj] at eq ⊢
+  have mem : row b p ∈ Submodule.span ℝ S := by
+    rw [span]
+    exact Submodule.subset_span (Set.mem_range_self p)
+  generalize row b p = v at mem ⊢
+  induction mem using Submodule.span_induction with
+  | mem x hx =>
+    let v : S := ⟨x,hx⟩
+    have z := eq (e v)
+    unfold Q at z
+    rw [e.injective.extend_apply,hf] at z
+    exact z
+  | zero => simp
+  | add x y _ _ a c => rw [add_dotProduct,add_dotProduct,a,c]
+  | smul t x _ a => rw [smul_dotProduct,smul_dotProduct,a]
+
+theorem sameBatchThree (b : Batch) (g ε : ℝ) (hg : 0 < g) (he : 0 ≤ ε) :
+    works b g ε 3 Set.univ := by
+  classical
+  obtain ⟨Q,sep⟩ := basisPlans b g
+  let answer (h : Hardware) := fun i => cost b g h (Q i)
+  have pick (v : Fin 3 → ℝ) : ∃ p, ∀ h, answer h = v → ∀ q, cost b g h p ≤ cost b g h q := by
+    by_cases h : ∃ h, answer h = v
+    · obtain ⟨h,eq⟩ := h
+      obtain ⟨p,_,best⟩ := exists_min_image univ (cost b g h) ⟨noSplit b,mem_univ _⟩
+      refine ⟨p,?_⟩
+      intro u hu q
+      have z := sep u h (fun i => congrFun (hu.trans eq.symm) i)
+      rw [z,z]
+      exact best q (mem_univ _)
+    exact ⟨noSplit b,fun u hu => (h ⟨u,hu⟩).elim⟩
+  choose f hf using pick
+  refine ⟨.ask (Q 0) (fun a => .ask (Q 1) (fun c => .ask (Q 2)
+    (fun d => .output (f ![a,c,d])))),?_⟩
+  intro h _ q
+  have eq : answer h = ![answer h 0,answer h 1,answer h 2] := by
+    funext i;fin_cases i <;> rfl
+  apply le_trans (hf _ h eq q)
+  have pos : 0 ≤ cost b g h q := by
+    obtain ⟨u,v,w⟩ := h.positive
+    unfold cost
+    split <;> positivity
+  nlinarith
+end Boundless.Curated.CS_A_ARCH_0053
+
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+def demo : Batch where
+  B := 2
+  W := 3
+  L := ![19,4]
+  batchPos := by decide
+  widthPos := by decide
+  lengthsPos := by decide
+  sorted := by
+    intro i j
+    fin_cases i <;> fin_cases j <;> decide
+
+def demoPlan (i : Fin 19) (j : Fin 4) : Plan demo := by
+  exact fun t => Fin.cases (motive := fun i : Fin 2 => Fin (demo.L i)) i
+    (fun w => Fin.cases (motive := fun z : Fin 1 => Fin (demo.L z.succ)) j
+      (fun z => Fin.elim0 z) w) t
+
+def info (p : Plan demo) : ℕ × ℕ × ℕ :=
+  (layer demo p 0, heightSum demo p, if 1 < fan demo p then fan demo p else 0)
+
+def center (p : Plan demo) : ℕ :=
+  let f := info p
+  f.1 + 2*f.2.1 + (if f.2.2 = 0 then 0 else 16+f.2.2)
+
+theorem demoRows :
+    info (demoPlan 0 0) = (1,19,0) ∧ info (demoPlan 1 0) = (1,10,2) ∧
+    info (demoPlan 4 0) = (2,8,5) ∧ info (demoPlan 2 2) = (2,9,3) := by decide
+
+theorem demoFloor (p : Plan demo) : 39 ≤ center p := by
+  have all : ∀ i : Fin 19, ∀ j : Fin 4, 39 ≤ center (demoPlan i j) := by decide
+  have eq : p = demoPlan (p (0 : Fin 2)) (p (1 : Fin 2)) := by
+    funext i
+    change Fin 2 at i
+    fin_cases i <;> rfl
+  rw [eq];exact all (p (0 : Fin 2)) (p (1 : Fin 2))
+noncomputable def slope (p : Plan demo) (x y z : ℝ) : ℝ :=
+  let f := info p
+  f.1*x + f.2.1*y + f.2.2*z
+
+def good (c : Plan demo → ℝ) (v : ℝ) := ∀ p, 240*v ≤ 241*c p
+
+theorem narrow (x y z u v : ℝ) (huv : 78 ≤ u+v)
+    (hp : good (fun p => center p + slope p x y z) u)
+    (hm : good (fun p => center p - slope p x y z) v) :
+    -1/2 < x ∧ x < 1/2 ∧ -1/2 < y ∧ y < 1/2 ∧ -1/2 < z ∧ z < 1/2 := by
+  have bound (p q : Plan demo) (w : center q = 39) (b : center p = 39) :
+      -78 ≤ 241*(slope p x y z - slope q x y z) ∧
+      241*(slope p x y z - slope q x y z) ≤ 78 := by
+    have a := hp p
+    have c := hm p
+    have d := hp q
+    have e := hm q
+    dsimp only at a c d e
+    rw [b] at a c
+    rw [w] at d e
+    push_cast at a c d e
+    constructor <;> linarith
+  have a := bound (demoPlan 1 0) (demoPlan 0 0) (by decide) (by decide)
+  have b := bound (demoPlan 4 0) (demoPlan 0 0) (by decide) (by decide)
+  have c := bound (demoPlan 2 2) (demoPlan 0 0) (by decide) (by decide)
+  have h := bound (demoPlan 2 2) (demoPlan 1 0) (by decide) (by decide)
+  have j := bound (demoPlan 2 2) (demoPlan 4 0) (by decide) (by decide)
+  obtain ⟨d,e,f,g⟩ := demoRows
+  simp only [slope,d,e,f,g] at a b c h j
+  push_cast at a b c h j
+  constructor
+  · linarith
+  repeat' first | constructor | linarith
+
+structure Query where
+  a : ℝ
+  b : ℝ
+  c : ℝ
+  offset : ℝ
+  pos : 0 < a
+
+noncomputable def readout (p : Query) (x y z : ℝ) := p.offset + (p.a*x + p.b*y + p.c*z)
+
+theorem blind (p q : Query) :
+    ∃ x y z : ℝ, p.a*x+p.b*y+p.c*z = 0 ∧ q.a*x+q.b*y+q.c*z = 0 ∧
+      max |x| (max |y| |z|) = 1/2 := by
+  let b := p.a*q.b-q.a*p.b
+  let c := p.a*q.c-q.a*p.c
+  obtain ⟨u,v,h,nz⟩ : ∃ u v : ℝ, b*u+c*v = 0 ∧ (u ≠ 0 ∨ v ≠ 0) := by
+    by_cases t : b = 0
+    · exact ⟨1,0,by simp [t],Or.inl one_ne_zero⟩
+    exact ⟨c,-b,by ring,Or.inr (neg_ne_zero.mpr t)⟩
+  let X := -(p.b*u+p.c*v)
+  let Y := p.a*u
+  let Z := p.a*v
+  let M := max |X| (max |Y| |Z|)
+  have m : 0 < M := by
+    unfold M
+    apply lt_of_lt_of_le _ (le_max_right _ _)
+    rcases nz with t|t
+    · exact lt_of_lt_of_le (abs_pos.mpr (mul_ne_zero p.pos.ne' t)) (le_max_left _ _)
+    · exact lt_of_lt_of_le (abs_pos.mpr (mul_ne_zero p.pos.ne' t)) (le_max_right _ _)
+  refine ⟨X/(2*M),Y/(2*M),Z/(2*M),?_,?_,?_⟩
+  · unfold X Y Z
+    ring
+  · rw [← mul_div_assoc,← mul_div_assoc,← mul_div_assoc,← add_div,← add_div]
+    have t : q.a*X+q.b*Y+q.c*Z = 0 := by
+      unfold X Y Z
+      unfold b c at h
+      linarith
+    rw [t,zero_div]
+  · have d : 0 < 2*M := by positivity
+    simp only [abs_div,abs_of_pos d]
+    have f (a b : ℝ) : max (a/(2*M)) (b/(2*M)) = max a b / (2*M) := by
+      rcases le_total a b with t|t
+      · rw [max_eq_right t,max_eq_right (div_le_div_of_nonneg_right t d.le)]
+      rw [max_eq_left t,max_eq_left (div_le_div_of_nonneg_right t d.le)]
+    rw [f,f]
+    change M/(2*M) = _
+    field_simp
+
+
+noncomputable def query (p : Plan demo) : Query :=
+  ⟨(info p).1,(info p).2.1,(info p).2.2,center p,by
+    change (0:ℝ) < layer demo p 0
+    have t : 0 < layer demo p 0 := by
+      unfold layer
+      by_contra! u
+      have b := (ceilSpec demo.widthPos _ _).mp u
+      have l := single_le_sum (s:=univ) (f:=fun i => if 0*count p i < demo.L i then count p i else 0)
+        (fun _ _ => Nat.zero_le _) (mem_univ (0 : Fin 2))
+      simp only [zero_mul,demo.lengthsPos,↓reduceIte] at b l
+      have z : 0 < count p (0 : Fin 2) := Nat.succ_pos _
+      exact z.not_ge (l.trans b)
+    exact_mod_cast t⟩
+
+noncomputable def world (s x y z : ℝ) (hs : 0 < s)
+    (hx : 0 < 1+x) (hy : 0 < 2+y) (hz : 0 < 1+z) : Hardware :=
+  ⟨s*(1+x),s*(2+y),s*(1+z),mul_pos hs hx,mul_pos hs hy,mul_pos hs hz⟩
+
+theorem worldTime (s x y z : ℝ) (hs : 0 < s)
+    (hx : 0 < 1+x) (hy : 0 < 2+y) (hz : 0 < 1+z) (p : Plan demo) :
+    cost demo (16*s) (world s x y z hs hx hy hz) p =
+      s*((center p:ℝ)+slope p x y z) := by
+  simp only [cost,world,center,slope,info]
+  have algebra (a b f : ℕ) :
+      s*(1+x)*a + s*(2+y)*b + (if 1 < f then 16*s+s*(1+z)*f else 0) =
+        s*((↑(a+2*b+(if (if 1 < f then f else 0) = 0 then 0 else 16+(if 1 < f then f else 0))) : ℝ)
+        + (a*x+b*y+↑(if 1 < f then f else 0)*z)) := by
+    by_cases t : 1 < f
+    · have ne : f ≠ 0 := by omega
+      simp [t,ne]
+      ring
+    simp [t]
+    ring
+  exact algebra _ _ _
+
+theorem shrink (g ε s : ℝ) (hs : 0 < s) (he : 240*ε ≤ 1) (hg : 0 < g)
+    (h : Hardware) (c : Plan demo → ℝ) (eq : ∀ p, cost demo g h p = s*c p)
+    (p : Plan demo) (ok : ∀ q, cost demo g h p ≤ (1+ε)*cost demo g h q) :
+    good c (c p) := by
+  intro q
+  have pos : 0 ≤ cost demo g h q := by
+    obtain ⟨a,b,d⟩ := h.positive
+    unfold cost
+    split <;> positivity
+  apply le_of_mul_le_mul_left _ hs
+  have t := mul_le_mul_of_nonneg_right he pos
+  have k := ok q
+  rw [eq] at t
+  rw [eq,eq] at k
+  linarith
+
+theorem sameBatchLower (g ε : ℝ) (hg : 0 < g) (he : 240*ε ≤ 1) :
+    ¬ works demo g ε 2 Set.univ := by
+  obtain ⟨s,hs,rfl⟩ : ∃ s : ℝ, 0 < s ∧ g = 16*s := ⟨g/16,by positivity,by ring⟩
+  rintro ⟨f,hf⟩
+  cases f with
+  | ask p next =>
+    let u := s*(center p:ℝ)
+    obtain ⟨q,out,eq⟩ : ∃ q out, next u = Policy.ask q out := by
+      cases next u with
+      | ask q out => exact ⟨q,out,rfl⟩
+    obtain ⟨x,y,z,b,c,m⟩ := blind (query p) (query q)
+    change slope p x y z = 0 at b
+    change slope q x y z = 0 at c
+    have t : max |x| (max |y| |z|) ≤ 1/2 := m.le
+    simp only [max_le_iff,abs_le] at t
+    let plus := world s x y z hs (by linarith) (by linarith) (by linarith)
+    let minus := world s (-x) (-y) (-z) hs (by linarith) (by linarith) (by linarith)
+    have pp (j) : cost demo (16*s) plus j = s*((center j:ℝ)+slope j x y z) :=
+      worldTime _ _ _ _ _ _ _ _ _
+    have mm (j) : cost demo (16*s) minus j = s*((center j:ℝ)-slope j x y z) := by
+      unfold minus
+      rw [worldTime]
+      unfold slope
+      ring
+    have agree (h : Hardware) (a : cost demo (16*s) h p = u)
+        (d : cost demo (16*s) h q = s*(center q:ℝ)) :
+        ∀ j, cost demo (16*s) h (run (16*s) h (out (s*center q))) ≤
+          (1+ε)*cost demo (16*s) h j := by
+      intro j
+      have w := hf h (Set.mem_univ _) j
+      simp only [run,a,eq,d] at w
+      exact w
+    obtain ⟨j,ej⟩ : ∃ j, out (s*center q) = Policy.output j := by
+      cases out (s*center q) with
+      | output j => exact ⟨j,rfl⟩
+    have hp := agree plus (by rw [pp,b,add_zero]) (by rw [pp,c,add_zero])
+    have hm := agree minus (by rw [mm,b,sub_zero]) (by rw [mm,c,sub_zero])
+    rw [ej] at hp hm
+    have a := shrink _ _ _ hs he hg plus _ pp j hp
+    have d := shrink _ _ _ hs he hg minus _ mm j hm
+    have fl : (39:ℝ) ≤ center j := by exact_mod_cast demoFloor j
+    obtain ⟨l,r,k,w,o,i⟩ := narrow x y z _ _ (by linarith) a d
+    have bad : max |x| (max |y| |z|) < 1/2 := by
+      simp only [max_lt_iff,abs_lt]
+      constructor <;> repeat' first | constructor | linarith
+    exact m.not_lt bad
+
+theorem onlineAnswer : ZeroRatio ∧ ProbeCount :=
+  ⟨zeroSharp,fun b g ε hg he => ⟨sameBatchThree b g ε hg he,finiteTest b g ε⟩,
+    fun g ε hg _ he => ⟨demo,sameBatchLower g ε hg he⟩⟩
+end Boundless.Curated.CS_A_ARCH_0053
+
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+
+theorem exactVolume (L k N : ℕ) (hk : 0 < k) (h : L ≤ N) :
+    (∑ t ∈ range N, if t*k < L then k else 0) = ceilQ L k * k := by
+  have u : ceilQ L k ≤ N := (ceilSpec hk _ _).mpr (by nlinarith)
+  have sets : (range N).filter (fun t => t*k < L) = range (ceilQ L k) := by
+    ext t
+    simp only [mem_filter,mem_range]
+    have := ceilSpec hk L t
+    omega
+  rw [← sum_filter,sets,sum_const,card_range,smul_eq_mul]
+
+def above (b : Batch) (p : Plan b) (t : ℕ) :=
+  ∑ i, if t*count p i < b.L i then count p i else 0
+
+theorem saturated (b : Batch) (p : Plan b)
+    (tight : heightSum b p * b.W ≤ ∑ i,b.L i) :
+    (∀ i, ceilQ (b.L i) (count p i) * count p i = b.L i) ∧
+    (∀ t, above b p t = layer b p t * b.W) := by
+  let N := ∑ i,b.L i
+  have item (i) : b.L i ≤ ceilQ (b.L i) (count p i) * count p i :=
+    (ceilSpec (show 0 < count p i from Nat.succ_pos _) _ _).mp le_rfl
+  have cap (t) : above b p t ≤ layer b p t * b.W :=
+    (ceilSpec b.widthPos _ _).mp le_rfl
+  have eq : (∑ t ∈ range N, above b p t) =
+      ∑ i, ceilQ (b.L i) (count p i) * count p i := by
+    unfold above
+    rw [sum_comm]
+    exact sum_congr rfl fun i _ => exactVolume _ _ _ (Nat.succ_pos _)
+      (single_le_sum (fun _ _ => Nat.zero_le _) (mem_univ i))
+  unfold heightSum at tight
+  rw [sum_mul] at tight
+  have v := sum_le_sum (s:=univ) fun i _ => item i
+  have w := sum_le_sum (s:=range N) fun t _ => cap t
+  change (∑ t ∈ range N,layer b p t*b.W) ≤ N at tight
+  change N ≤ _ at v
+  constructor
+  · intro i
+    by_contra ne
+    have z := sum_lt_sum (s:=univ) (fun j _ => item j)
+      ⟨i,mem_univ _,lt_of_le_of_ne (item i) (Ne.symm ne)⟩
+    exact z.not_ge (eq ▸ w.trans tight)
+  intro t
+  by_cases ht : t ∈ range N
+  · by_contra ne
+    have z := sum_lt_sum (s:=range N) (fun j _ => cap j)
+      ⟨t,ht,lt_of_le_of_ne (cap t) ne⟩
+    rw [eq] at z
+    exact z.not_ge (tight.trans v)
+  have ge : N ≤ t := le_of_not_gt (fun h => ht (mem_range.mpr h))
+  have zero : above b p t = 0 := by
+    apply sum_eq_zero
+    intro i _
+    have h : b.L i ≤ N := single_le_sum (fun _ _ => Nat.zero_le _) (mem_univ i)
+    have h' : 1 ≤ count p i := Nat.succ_pos _
+    have z : ¬ t*count p i < b.L i := by nlinarith
+    simp [z]
+  change above b p t = ceilQ (above b p t) b.W * b.W
+  rw [zero,Nat.eq_zero_of_le_zero ((ceilSpec b.widthPos 0 0).mpr (by simp)),zero_mul]
+
+def blocksAt (b : Batch) (p : Plan b) (t : ℕ) :=
+  ∑ i, if ceilQ (b.L i) (count p i) = t+1 then count p i else 0
+
+theorem fullBins (b : Batch) (p : Plan b)
+    (tight : heightSum b p * b.W ≤ ∑ i,b.L i) (t : ℕ) :
+    b.W ∣ blocksAt b p t := by
+  have eq : blocksAt b p t + above b p (t+1) = above b p t := by
+    unfold blocksAt above
+    rw [← sum_add_distrib]
+    apply sum_congr rfl
+    intro i _
+    have pos : 0 < count p i := Nat.succ_pos _
+    have a := ceilSpec pos (b.L i) t
+    have d := ceilSpec pos (b.L i) (t+1)
+    split_ifs <;> omega
+  rw [(saturated b p tight).2,(saturated b p tight).2] at eq
+  exact (Nat.dvd_add_iff_left (dvd_mul_left b.W (layer b p (t+1)))).mpr
+    (eq.symm ▸ dvd_mul_left b.W (layer b p t))
+
+theorem deadlineForces (b : Batch) (p : Plan b) (K H m : ℕ)
+    (vol : ∑ i,b.L i = H*b.W)
+    (bound : cost b 1 ⟨K+2,((m:ℝ)+2)*(K+2),1,by
+      exact ⟨by positivity,by positivity,one_pos⟩⟩ p ≤
+      ((m:ℝ)+2)*(K+2)*H + (m+1:ℝ)*(K+2)+K+1) :
+    heightSum b p = H ∧ layer b p 0 ≤ m+1 := by
+  have lo := (ceilSpec b.widthPos _ _).mp (floorHeight b p)
+  rw [vol] at lo
+  have hlo := Nat.le_of_mul_le_mul_right lo b.widthPos
+  have non : 0 ≤ (if 1 < fan b p then (1:ℝ)+1*fan b p else 0) := by split <;> positivity
+  simp only [cost] at bound
+  have hhi : heightSum b p ≤ H := by
+    by_contra! bad
+    have a : (H:ℝ)+1 ≤ heightSum b p := by exact_mod_cast bad
+    have u := mul_le_mul_of_nonneg_left a (show 0 ≤ ((m:ℝ)+2)*(K+2) by positivity)
+    have v : 0 ≤ ((K:ℝ)+2)*layer b p 0 := by positivity
+    linarith
+  have eq := le_antisymm hhi hlo
+  refine ⟨eq,?_⟩
+  rw [eq] at bound
+  by_contra! bad
+  have a : (m:ℝ)+1+1 ≤ layer b p 0 := by exact_mod_cast bad
+  linarith [mul_le_mul_of_nonneg_left a (show 0 ≤ (K:ℝ)+2 by positivity)]
+
+theorem anchorCount {m W : ℕ} (p r : Fin (m+1) → ℕ)
+    (large : ∀ i, W < p i * r i)
+    (load : Fin (m+1) → ℕ) (spare : ℕ)
+    (full : ∀ i, W ∣ load i)
+    (missing : ∑ i, (if load i = 0 then p i * r i else 0) ≤ spare)
+    (cap : (∑ i,load i) + spare ≤ (m+1)*W) :
+    spare = 0 ∧ ∀ i, load i = W := by
+  let f := fun i => if load i = 0 then p i*r i else 0
+  have floorLoad (i) : W ≤ load i + f i := by
+    unfold f
+    split
+    · exact (large i).le.trans (Nat.le_add_left _ _)
+    next h => simpa using Nat.le_of_dvd (Nat.pos_of_ne_zero h) (full i)
+  have le : (∑ i,(load i + f i)) ≤ ∑ _ : Fin (m+1),W := by
+    rw [sum_add_distrib,sum_const,card_univ,Fintype.card_fin,smul_eq_mul]
+    exact (Nat.add_le_add_left missing _).trans cap
+  have eq (i) : load i = W := by
+    have same : W = load i + f i := by
+      by_contra ne
+      exact (sum_lt_sum (s:=univ) (fun j _ => floorLoad j)
+        ⟨i,mem_univ _,lt_of_le_of_ne (floorLoad i) ne⟩).not_ge le
+    unfold f at same
+    split at same
+    · have := large i;omega
+    omega
+  simp only [eq,sum_const,card_univ,Fintype.card_fin,smul_eq_mul] at cap
+  exact ⟨by omega,eq⟩
+end Boundless.Curated.CS_A_ARCH_0053

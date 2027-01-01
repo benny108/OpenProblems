@@ -1,6 +1,15 @@
 # Split-KV scheduling by height and fan-in
 Bin Huang (@benny108), ORCID 0009-0003-6759-8393. Assisted by OpenAI Codex.
 
+## Offline complexity
+
+[Strong hardness reduction](Strong.md) gives a written proof of strong
+NP-completeness for synchronous sorted waves with maximum reduction.
+It includes a [constructive compiler](strong.py), [unit checks](test_strong.py)
+and [Lean proofs of saturation and counting steps](StrongCore.lean).
+The separate binary gap reduction below addresses approximation.
+Neither reduction has yet been compiled into the formal stack machine.
+
 ## Online classification in the proposed formal model
 
 [Online.lean](Online.lean) is a standalone proof of
@@ -112,7 +121,7 @@ sort lengths.
 
 **Claim.** Unless P = NP, for any fixed ratio 1 ≤ ρ < 9/8 there is no
 deterministic polynomial-time ρ-approximation. This excludes a PTAS and
-an FPTAS for variable binary W. The reduction does not establish strong
+an FPTAS for variable binary W. This binary gap reduction alone does not establish strong
 NP-hardness, address dynamic LPT or other reduction scheduling, or settle
 the profiling question by itself.
 

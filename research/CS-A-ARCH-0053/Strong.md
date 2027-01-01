@@ -1,0 +1,149 @@
+# Strong hardness of synchronous Split-KV waves
+
+Bin Huang (@benny108), ORCID 0009-0003-6759-8393. Assisted by OpenAI Codex.
+
+**Claim.** For the sorted synchronous-wave, maximum-reduction model of
+[CS-A-ARCH-0053](https://boundlessresearch.github.io/OpenProblems/data/p/CS-A-ARCH-0053.json)
+with variable batch size and wave width, deadline feasibility is strongly
+NP-complete. This is a written reduction with some machine-checked steps.
+It does not analyze dynamic LPT. The construction is for complexity
+classification, not a realistic benchmark.
+
+For a split k of an integer length L, k blocks of height ceil(L/k) are
+formed. Write Q for the number of waves, Y for the sum of their maxima
+in tile units and R for the maximum split count. Sorting blocks by
+nonincreasing height minimizes Y, as the blocks above each level occupy
+the fewest possible waves. The cost used below is αQ + βY plus 1+R if
+R>1 and zero extra otherwise. A binary split vector certifies membership
+in NP. Sort the sequence heights and accumulate multiplicities. For
+a group of equal height with preceding and ending counts u and v, charge
+that height ceil(v/W)−ceil(u/W) times. Neither blocks nor tiles need
+to be expanded. All arithmetic has polynomial bit complexity.
+
+## 1. Reduce the occurrence degree
+
+Start with unary 3-PARTITION, using distinct labels even for equal
+weights. See [Garey and Johnson, SIAM J. Comput. 1975](https://doi.org/10.1137/0204035)
+and Garey and Johnson, *Computers and Intractability*, problem SP15.
+The 3m positive weights sum to mT and lie strictly between T/4 and T/2.
+List every triple of labels summing to T. A partition is exactly an
+exact cover by these triples. If any label is absent, return the fixed
+no instance of one tile, one slot, all coefficients one and deadline one.
+
+For a label occurring d times, give each occurrence a separate clone
+v₁,...,v_d. Replace that label in each original triple by its clone.
+For every consecutive pair v_i,v_{i+1}, create two fresh elements a_i,b_i
+and the two triples {v_i,a_i,b_i}, {v_{i+1},a_i,b_i}. Exactly one triple
+per pair must be selected. They consume d−1 distinct clones and leave
+exactly one for an original triple. Conversely, to leave clone j free,
+choose the left clone for i<j and the right clone otherwise. Thus
+feasibility is unchanged. Every element now occurs one to three times,
+and the universe size stays divisible by three since d−1 extra clones
+and 2(d−1) fresh elements were added. Call the new triples E₁,...,E_s.
+
+## 2. Encode incidence by divisibility
+
+Choose distinct primes p₁,...,p_s larger than 4s, and a separate sink
+height 3. Give each element v one positive length w_v. For each triple
+create a dummy sequence of length D_j = Σ_{v in E_j} w_v. We require
+
+* w_v ≡ 1 mod 3, and p_j divides w_v exactly for incident triples.
+* D_j is divisible by 3 and p_j but by no other chosen prime.
+
+Assign elements in any fixed order. Let F be the product of incident
+primes, at most three factors. Try w_v = F(c+3t), where c is 1 or 2
+chosen for residue 1 modulo 3, and t runs from 0 through 4s. Exclude
+nonincident prime divisors of w_v. For each ordered pair j,i with j≠i, enforce D_j ≠ 0 mod p_i
+when assigning the **last element of E_j outside E_i**. This element
+exists since the triples are distinct (the two alternatives of a
+clone link differ, and different links have different fresh pairs).
+All later elements of E_j are incident to i, so their contributions
+modulo p_i are zero. The current element is nonincident to i, hence
+3F is invertible modulo p_i. Each check forbids at most one candidate
+because the 4s+1 consecutive t values are distinct modulo p_i. The
+same holds for the single-element nonincidence checks. There are at
+most s single checks and 3s dummy checks at this step. At least one
+choice survives. The positive divisibilities follow by summing the
+three incident lengths. This argument also covers overlapping triples.
+
+## 3. Fill all but prescribed capacities
+
+Use s+1 target heights, the primes p_j and 3. Let
+
+    C_j = D_j/p_j,       C_sink = (Σ_v w_v)/3,
+    W = 3 max_j C_j + 1,       H = 3 + Σ_j p_j,
+
+where the maximum includes the sink. The sink quotient is integral
+by the universe size and the residues. For each target height h add
+W−C_h separate anchor sequences of length h, using C_h for the
+corresponding capacity. Preserve all element and dummy sequences.
+Sort the lengths. The total tile volume is WH because the removed
+anchor volume is exactly the combined volume of the elements and dummies.
+
+Let K be the longest sequence. Set both reduction coefficients to one,
+
+    α = K+2,     β = (s+2)α,     M = βH + (s+1)α + K+1.
+
+Any feasible schedule must have Y ≥ H by volume. Since M < β(H+1),
+it has Y = H. Since K+1 < α it has Q ≤ s+1. Equality in the volume
+inequalities
+
+    WH = Σ L_i ≤ Σ k_i ceil(L_i/k_i) ≤ WY = WH
+
+forces every split to divide its length exactly and every wave to be
+full at one common height. In particular, every nonempty height bin
+contains a positive multiple of W blocks.
+
+An anchor of prime length h can only produce one height-h block or
+h unit-height blocks. If a target height h is missing, its anchors
+produce h(W−C_h) > W unit-height blocks, since h ≥ 3 and C_h < W/3.
+For d missing heights this needs strictly more than d waves when d>0,
+in addition to at least s+1−d present target waves. This contradicts
+the wave budget. Thus each target height gets exactly one wave and
+there are no other heights. All anchors stay unsplit.
+
+## 4. Equivalence
+
+An exact cover fills each chosen triple's free capacity with its three
+elements, and the other triples with their own dummies. Send chosen
+dummies to the sink. Their combined length equals the sum of all element
+lengths. Assigning length L to height h uses k=L/h blocks, which is a
+legal split in each case. Thus every wave fills, and reduction costs
+at most K+1, meeting the deadline.
+
+Conversely, the divisibilities restrict each element to one incident
+triple and each dummy to its own triple or the sink. In a triple bin
+the dummy alone would fill the remaining capacity. When it goes to the
+sink, all three elements are necessary since their positive lengths
+sum to exactly the required amount. The triples sending dummies to
+the sink therefore form an exact cover. Projecting back through the
+clone links recovers a 3-partition.
+
+## 5. Polynomial size and verification scope
+
+There are polynomially many triples and clones. Polynomially bounded
+primes suffice. For an elementary bound take N=64(s+1)². The central
+binomial coefficient C(2N,N) is at least 2^N by its product formula.
+The exponent of any prime p in it is a sum of floor differences, each
+zero or one, with at most floor(log_p(2N)) terms. Hence each prime
+contributes a factor at most 2N, so there are at least N/log₂(2N)
+primes up to 2N. This exceeds 5s since log₂(2N) ≤ 7+2s. Trial division
+suffices. Each length uses at most three primes and a linear multiplier
+or is the sum of three such lengths. W, the number of anchors, all
+coefficients, H and M are polynomially bounded. Expanding the lengths
+and writing unary integers therefore takes polynomial time. This
+proves strong hardness, without a claim that the construction is small.
+
+[strong.py](strong.py) computes the reduction, retains anchor multiplicities
+and converts witnesses in both directions. The compressed checker uses
+a common split within each anchor row, justified for feasible schedules
+by the proof above. Run python3 test_strong.py for exact consistency checks.
+The negative examples test source structure, not an exhaustive search of
+all schedules.
+
+[StrongCore.lean](StrongCore.lean) includes the proposed model. Theorems
+deadlineForces, saturated and fullBins verify the two budget bounds,
+item divisibility and exact height-bin multiples. The abstract counting
+step anchorCount rules out missing heights given their unit-block charges.
+The gadgets, construction of the stack machine and its polynomial running
+time are not formalized. This is not a Lean proof of StrongHard.
