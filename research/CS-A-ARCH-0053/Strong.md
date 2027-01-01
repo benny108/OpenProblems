@@ -235,3 +235,16 @@ The fixed negative instance takes exactly 26 bits.
 The enumeration bound counts tuples. It does not bound the cost of
 deduplication or verify a uniform three-stack machine and its running
 time. The full `StrongHard` proposition remains open in Lean.
+
+## Verified machine components
+
+`StackCode.compile` translates top-symbol actions, sequencing and
+guarded loops into the specified three-stack machine. Each action
+and each guard test costs one transition, including the final false
+test. Sequencing uses the next instruction as the exit address.
+`StackCode.correct` proves that a terminating run within the input
+budget satisfies the original fixed-clock predicate, since the halt
+state preserves all stacks. `StackCode.readField_run` consumes one
+unary field, pushes its n marks onto stack 1 and preserves stack 2
+and the input suffix in exactly 2n + 2 transitions. The remaining
+reduction program and its total transition bound are still required.

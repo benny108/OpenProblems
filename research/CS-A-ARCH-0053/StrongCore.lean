@@ -2195,3 +2195,167 @@ theorem boundedOutput :
 
 end Triples
 end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053
+namespace StackCode
+abbrev Heads := Fin 3 → Option Bool
+def heads (s : Stacks) : Heads := fun i => (s i).head?
+def applyTop (f : Heads → Stacks) (s : Stacks) : Stacks :=
+  fun i => f (heads s) i ++ (s i).tail
+def keep (h : Heads) : Stacks := fun i => (h i).toList
+@[simp] theorem unchanged (s : Stacks) : applyTop keep s = s := by
+  funext i
+  simp only [applyTop,keep,heads]
+  cases s i <;> rfl
+
+inductive Code
+| atom (f : Heads → Stacks)
+| seq (a b : Code)
+| loop (guard : Heads → Bool) (body : Code)
+
+inductive Runs : Code → Stacks → Stacks → ℕ → Prop
+| atom (f s) : Runs (.atom f) s (applyTop f s) 1
+| seq {a b s t u n k} : Runs a s t n → Runs b t u k → Runs (.seq a b) s u (n+k)
+| stop {g : Heads → Bool} {a s} : g (heads s) = false → Runs (.loop g a) s s 1
+| more {g : Heads → Bool} {a s t u n k} : g (heads s) = true →
+    Runs a s t n → Runs (.loop g a) t u k → Runs (.loop g a) s u (1+n+k)
+
+def size : Code → ℕ
+| .atom _ => 1
+| .seq a b => size a + size b
+| .loop _ a => 1 + size a
+
+abbrev Table := ℕ → Heads → ℕ × Stacks
+def assemble : Code → ℕ → ℕ → Table
+| .atom f, _, exit => fun _ h => (exit,f h)
+| .seq a b, pc, exit => fun i =>
+    if i < pc + size a then assemble a pc (pc + size a) i
+    else assemble b (pc + size a) exit i
+| .loop g a, pc, exit => fun i =>
+    if i = pc then fun h => (if g h then pc+1 else exit, keep h)
+    else assemble a (pc+1) pc i
+
+def step (T : Table) (q : ℕ × Stacks) : ℕ × Stacks :=
+  let r := T q.1 (heads q.2)
+  (r.1,fun i => r.2 i ++ (q.2 i).tail)
+
+def Fits (T : Table) (a : Code) (pc exit : ℕ) :=
+  ∀ i, pc ≤ i → i < pc + size a → T i = assemble a pc exit i
+
+theorem run {a s t n} (r : Runs a s t n) (T : Table) (pc exit : ℕ)
+    (fit : Fits T a pc exit) : (step T)^[n] (pc,s) = (exit,t) := by
+  induction r generalizing pc exit with
+  | atom f s =>
+    have h := fit pc le_rfl (by simp [size])
+    simp only [Function.iterate_one,step,h,assemble]
+    rfl
+  | @seq a b s t u n k _ _ ia ib =>
+    simp only [Fits,size] at fit
+    rw [add_comm n,Function.iterate_add_apply,ia pc (pc+size a) (by
+      intro i l h
+      rw [fit i l (by omega)];simp [assemble,h])]
+    apply ib
+    intro i l h
+    rw [fit i (by omega) (by omega)];simp [assemble,show ¬ i < pc + size a by omega]
+  | stop z =>
+    have h := fit pc le_rfl (by simp [size])
+    simp only [Function.iterate_one,step,h,assemble,ite_true,z,Bool.false_eq_true,ite_false]
+    exact congrArg (fun w => (exit,w)) (unchanged _)
+  | @more g a s t u n k z _ _ ia ib =>
+    have h := fit pc le_rfl (by simp [size])
+    have start : step T (pc,s) = (pc+1,s) := by
+      simp only [step,h,assemble,ite_true,z]
+      exact congrArg (fun w => (pc+1,w)) (unchanged _)
+    rw [add_comm (1+n),Function.iterate_add_apply,add_comm 1,
+      Function.iterate_add_apply,Function.iterate_one,start,ia (pc+1) pc (by
+        intro i l hi
+        rw [fit i (by omega) (by simp only [size];omega)];simp [assemble,show i ≠ pc by omega])]
+    exact ib pc exit fit
+
+def addr (a : Code) (i : ℕ) : Fin (size a + 1) := ⟨min i (size a),by omega⟩
+
+def table (a : Code) : Table := fun i h =>
+  if i < size a then assemble a 0 (size a) i h else (size a,keep h)
+
+def compile (a : Code) : Machine :=
+  ⟨size a+1,addr a 0,addr a (size a),fun i h =>
+    let r := table a i.val h
+    (addr a r.1,r.2)⟩
+
+def project (a : Code) (q : ℕ × Stacks) : Fin (compile a).states × Stacks :=
+  (addr a q.1,q.2)
+
+theorem simulate (a : Code) :
+    Function.Semiconj (project a) (step (table a)) (tick (compile a)) := by
+  rintro ⟨i,s⟩
+  by_cases l : i < size a
+  · have ne : addr a i ≠ addr a (size a) := by
+      intro eq
+      have := congrArg Fin.val eq
+      simp [addr] at this
+      omega
+    have v : (addr a i).val = i := min_eq_left l.le
+    simp only [project,step,tick,compile,ne,ite_false,v]
+    rfl
+  · have eq : addr a i = addr a (size a) := Fin.ext (by simp [addr];omega)
+    simp only [project,step,tick,compile,eq,ite_true,table,l,ite_false]
+    exact congrArg (fun w => (addr a (size a),w)) (unchanged s)
+
+theorem correct (a : Code) (d : ℕ) (input : Word) (out : Stacks) (n : ℕ)
+    (r : Runs a (fun i => if i = 0 then input else []) out n)
+    (bound : n ≤ (input.length+2)^d) :
+    computes (compile a) d input (out 0) := by
+  let init : Stacks := fun i => if i = 0 then input else []
+  have fit : Fits (table a) a 0 (size a) := by
+    intro i _ h
+    simp only [zero_add] at h
+    funext u
+    simp [table,h]
+  have e := (simulate a).iterate_right n (0,init)
+  rw [show (step (table a))^[n] (0,init) = (size a,out) from run r _ _ _ fit] at e
+  have fixed : tick (compile a) (project a (size a,out)) = project a (size a,out) := by
+    simp [tick,project,compile]
+  change ((tick (compile a))^[((input.length+2)^d)] (project a (0,init))).1 = _ ∧
+    ((tick (compile a))^[((input.length+2)^d)] (project a (0,init))).2 0 = _
+  obtain ⟨k,hk⟩ := Nat.exists_eq_add_of_le bound
+  rw [hk,add_comm n,Function.iterate_add_apply,← e,Function.iterate_fixed fixed]
+  exact ⟨rfl,rfl⟩
+
+def readField : Code :=
+  .seq (.loop (fun h => h 0 == some true)
+    (.atom (fun h => ![[],true :: keep h 1,keep h 2])))
+    (.atom (fun h => ![[],keep h 1,keep h 2]))
+
+theorem readField_run (n : ℕ) (rest acc aux : Word) :
+    Runs readField ![unary n ++ rest,acc,aux]
+      ![rest,List.replicate n true ++ acc,aux] (2*n+2) := by
+  have scan (k : ℕ) (a : Word) :
+      Runs (.loop (fun h => h 0 == some true)
+        (.atom (fun h => ![[],true :: keep h 1,keep h 2])))
+        ![unary k ++ rest,a,aux] ![false :: rest,List.replicate k true ++ a,aux] (2*k+1) := by
+    induction k generalizing a with
+    | zero => exact Runs.stop rfl
+    | succ k ih =>
+      rw [show 2*(k+1)+1 = 1+1+(2*k+1) by omega]
+      apply Runs.more (by simp [heads,unary,List.replicate_succ]) (Runs.atom _ _)
+      have stepEq : applyTop (fun h => ![[],true :: keep h 1,keep h 2])
+          ![unary (k+1) ++ rest,a,aux] = ![unary k ++ rest,true :: a,aux] := by
+        funext i
+        fin_cases i
+        · simp [applyTop,unary,List.replicate_succ]
+        · cases a <;> rfl
+        · cases aux <;> rfl
+      rw [stepEq,List.replicate_succ',List.append_assoc]
+      exact ih (true :: a)
+  refine Runs.seq (k:=1) (scan n acc) ?_
+  generalize List.replicate n true ++ acc = w
+  have e : applyTop (fun h => ![[],keep h 1,keep h 2]) ![false :: rest,w,aux] =
+      ![rest,w,aux] := by
+    funext i
+    fin_cases i
+    · rfl
+    · cases w <;> rfl
+    · cases aux <;> rfl
+  exact e ▸ Runs.atom _ _
+
+end StackCode
+end Boundless.Curated.CS_A_ARCH_0053
