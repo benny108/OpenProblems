@@ -60,3 +60,37 @@ The search is exponential. The toy example achieves two ticks at one tag
 and one slot, one tick with either resource doubled. The action summaries
 are illustrative inputs, not measurements. Lean covers the two equivalences,
 not Python execution or generation of the game from hardware.
+
+## From mapped FIFO instructions to a game
+
+Run python3 fifo.py. A control location may encode pending pipeline operations,
+tile state and a round monitor. Each issue rule checks FIFO heads, removes
+the requested words, then dispatches a finite list of multicast messages.
+All destinations must have space on every possible branch. A rejected
+issue has no effect. Only the chosen action costs a cycle. State exploration
+terminates for finite control, finite alphabet and bounded queues. The
+scheduler sees the state, but dispatch decoding sees only the declared
+context and tag. Identity in the FIFO denotes the semantic payload after
+routing. Head predicates must be observable in the modeled hardware.
+
+Three families isolate the resource assumptions.
+
+* A producer writes n words before yielding to a drain of n single reads.
+  Depth below n blocks the producer before the drain is enabled. At n the
+  unique repeating schedule completes in 2n ticks. No spill or bypass.
+* A dispatch has n possible outcomes on a common context with distinct
+  target queues. The decoder requires n distinct labels. At n labels each
+  outcome can be consumed on the next tick with unit depth.
+* For n distinct destinations, suppose the decoder observes a send slot
+  and tag, with enough parallel lanes, no observable lane index, one word
+  per destination and a final simultaneous join. Slots.lean proves that
+  h send slots with t tags suffice exactly when n ≤ h*t. For positive t
+  send identity i at slot floor(i/t) with tag i mod t, then join after
+  ceil(n/t) slots. Unit depth suffices. The final join adds one tick.
+  This is a tight family under stated bandwidth and observation assumptions,
+  not a universal latency formula for other mappings.
+
+The executable checks the first two families for n=1 through 8 and resource
+budgets 0 through 9, the parallel and serialized two-word schedules, a
+head mismatch and an overflowing multicast branch. It models abstract
+instructions rather than the full Ariadne implementation.
