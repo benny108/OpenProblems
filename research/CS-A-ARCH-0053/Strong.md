@@ -651,3 +651,23 @@ empty, consumes every vertex record and leaves the work table intact.
 The transition bound is `rawProductCost`. A bound solely in the raw
 input length, the greedy weight selection and the final scheduling
 instance encoding still require proofs.
+
+### Polynomial-time output of the incident products
+
+Let L be the unary input length. On positive-degree instances,
+`tableEnvelope` bounds the work table, the number of vertices and
+the prime limit by B = (L + 2)^32. It uses the candidate bound,
+the exact unary field sizes and the bound on each selected prime.
+Substitution into the full transition count, including table
+restoration for each vertex, gives rawProductCost ≤ (B + 2)^50
+≤ (L + 2)^1650.
+
+The output routine erases the working table and reads the framed
+records from the third stack. It prepends one ordinary unary field
+per record. This second reversal restores vertex order, preserving
+both entries of every private pair. The compiled machine theorem
+`productMachine_computed` proves the repository's computes predicate
+with exponent 1651 for the entire input-to-product-list computation.
+This loose exponent certifies polynomial time only. It gives neither
+a practical runtime estimate nor a clock for the remaining weight
+selection and scheduling-instance construction.

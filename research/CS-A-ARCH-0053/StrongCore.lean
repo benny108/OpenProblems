@@ -7062,3 +7062,255 @@ theorem rawProducts_run (h : 0 ∉ counts t) :
   exact ⟨_,by unfold rawProductCost;omega,Runs.seq q (Runs.seq f u)⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+theorem primeTape_bound (s : ℕ) :
+    ((primeList s).flatMap unary).length ≤ s*(primeLimit s+1) := by
+  have aux (xs : List ℕ) (h : ∀ p ∈ xs,p ≤ primeLimit s) :
+      (xs.flatMap unary).length ≤ xs.length*(primeLimit s+1) := by
+    induction xs with
+    | nil => simp
+    | cons p xs ih =>
+      have a := h p (by simp)
+      have b := ih (fun y e => h y (List.mem_cons_of_mem _ e))
+      rw [List.flatMap_cons,List.length_append,List.length_cons,add_mul,one_mul]
+      have l : (unary p).length = p+1 := by simp [unary]
+      omega
+  simpa only [primeList_length] using aux (primeList s)
+    (fun p hp => ((primeList_spec s).2 p (List.mem_toFinset.mpr hp)).2.2.2)
+
+theorem sumDegree_le (t : Triples) : (counts t).sum ≤ (degreeWord t).length := by
+  have aux (xs : List ℕ) : xs.sum ≤ (xs.flatMap unary).length := by
+    induction xs with
+    | nil => simp
+    | cons x xs ih =>
+      rw [List.sum_cons,List.flatMap_cons,List.length_append]
+      have e : (unary x).length = x+1 := by simp [unary]
+      omega
+  have e : (counts t).flatMap unary = degreeWord t := by simp [counts,degreeWord,List.flatMap_map]
+  rw [← e];exact aux _
+
+theorem vertices_le (t : Triples) :
+    (vertexOrder t).length ≤ 3*t.m*(3*(3*t.m)^3+1) := by
+  have q := flatBound (List.finRange (3*t.m)) (rowVertices t) (3*(3*t.m)^3+1) (by
+    intro v
+    have e := flatBound (List.finRange (links t v))
+      (fun j => [Sum.inr (α:=Σ u, Fin (links t u+1)) ((⟨v,j⟩ : Bridge t),false),
+        Sum.inr ((⟨v,j⟩ : Bridge t),true)]) 2 (fun _ => le_rfl)
+    have z : links t v ≤ (3*t.m)^3 := (Nat.sub_le _ _).trans
+      ((Finset.card_filter_le t.candidates _).trans t.candidateBound)
+    rw [rowVertices,List.length_append,List.length_map,List.length_finRange]
+    rw [List.length_finRange] at e
+    omega)
+  simpa [vertexOrder] using q
+
+def envelope (t : Triples) := ((dataWord t).length+2)^32
+
+theorem tableEnvelope (h : 0 ∉ counts t) :
+    let B := envelope t
+    (workTable t).length ≤ B ∧ (productTable t).length ≤ B ∧ (primeOutput t).length ≤ B ∧
+    (labelWord t).length ≤ B ∧ (degreeWord t).length ≤ B ∧ (counts t).sum ≤ B ∧
+    (deck t []).length ≤ B ∧ (canonical t).length ≤ B ∧ (vertexOrder t).length ≤ B ∧
+    labelsNeeded t ≤ B ∧ primeLimit (labelsNeeded t) ≤ B ∧ 3*t.m ≤ B ∧
+    (dataWord t).length ≤ B := by
+  let L := (dataWord t).length
+  let n := 3*t.m
+  let s := labelsNeeded t
+  have hm := raw_size t
+  have hs : s ≤ 7*n^3 := (Nat.sub_le _ _).trans (Nat.mul_le_mul_left _ t.candidateBound)
+  have z := primeTape_bound s
+  have hg : s*(primeLimit s+1) ≤ 7*n^3*(primeLimit (7*n^3)+1) := by
+    unfold primeLimit;gcongr
+  have hp : primeLimit s ≤ primeLimit (7*n^3) := by unfold primeLimit;gcongr
+  let F := fun x : ℕ => (7*x^3+1)*(primeLimit (7*x^3)+1) +
+    10*(x*(3*x^3+1)+7*x^3+x+2+2*x^3+L+1)
+  have env : F n ≤ envelope t := by
+    have e : F n ≤ F (3*L) := by
+      have le : n ≤ 3*L := Nat.mul_le_mul_left _ hm
+      unfold F primeLimit;gcongr
+    apply e.trans
+    change F (3*L) ≤ (L+2)^32
+    unfold F primeLimit
+    ring_nf
+    omega
+  have eq : (deck t (dataWord t)).length = (deck t []).length + L := by
+    simp [deck,flagged,L];omega
+  have ew : (workTable t).length = (deck t []).length + (productTable t).length := by
+    simp [workTable,deck,flagged];omega
+  have ep : (primeOutput t).length = ((primeList s).flatMap unary).length +
+      ((labelWord t).length+(deck t (dataWord t)).length) := by
+    simp [primeOutput,h,liveOutput,s]
+  have et : (productTable t).length = (degreeWord t).length+1+(s+1)+(primeOutput t).length := by
+    simp [productTable,s,unary];omega
+  have el : (labelWord t).length = s+1+(degreeWord t).length := by simp [labelWord,s,unary];omega
+  have d := degreeWord_bound t
+  have c := canonical_count t
+  have k := deckSize t
+  have a := vertices_le t
+  have u := sumDegree_le t
+  unfold F at env
+  rw [add_mul (7*n^3) 1,one_mul] at env
+  have aux : n*(n^3+1) ≤ n*(3*n^3+1) := by gcongr;omega
+  dsimp only
+  unfold n s L at *
+  omega
+
+def enumUpper (B : ℕ) :=
+  3*(2*B+3*B+1)+4+1+(3*B+4*B+1)+(2*B+1)+1+(B*(rowBudget (B+B)+2)+2)
+def tableUpper (B : ℕ) :=
+  B+(4*B+2+(9*(B+2)^30+3)+(2*B+4*B+6))
+def workUpper (B : ℕ) :=
+  B+(10*B+4*B+16+(2*B+3*B+2*B+5+(9*tableUpper B+3+(4*B+2))))
+def emitUpper (B : ℕ) :=
+  let step := 1+(5*(B^3+1+B*(B+1))+(2*B+3+mulCost B (B^3)))
+  let prod := 3*(2*B+3*B+1)+4+(4*B+3*B+6+
+    (2*B+B+2+(B*(4*B+9)+3+(3*(step+2)+1))))
+  6*B+17*B^3+26+loadCost B+(13*B^3+12)+1+prod+10+(1+(2*B^3+1+1))
+def rawUpper (B : ℕ) :=
+  let batch := 1+9*(9*(8*B+5)+3+9*(emitUpper B+(2*B+1))+2)
+  9*(8*B+5)+3+9*(tableUpper B+enumUpper B+(2*B+1))+2+
+    (9*workUpper B+3+(B*(batch+1)+1))
+
+theorem rawUpper_bound (B : ℕ) : rawUpper B ≤ (B+2)^50 := by
+  unfold rawUpper tableUpper enumUpper workUpper
+  unfold emitUpper rowBudget tableUpper loadCost compareCost maskCost nestCost mulCost
+  dsimp only
+  ring_nf
+  omega
+
+theorem rawUpper_ok (h : 0 ∉ counts t) : rawProductCost t ≤ rawUpper (envelope t) := by
+  obtain ⟨w,p,q,l,d,s,f,c,v,j,z,n,r⟩ := tableEnvelope h
+  have m : t.m ≤ envelope t := (raw_size t).trans r
+  have len : (counts t).length ≤ envelope t := by simpa [counts] using n
+  have route : routeCost t.m (dataWord t).length ≤ envelope t := by
+    apply (Nat.le_add_right _ _).trans (routeClock _ _ (raw_size t)) |>.trans
+    exact Nat.pow_le_pow_right (by omega) (by decide : 16 ≤ 32)
+  have scanB : scanCost t.m (dataWord t).length ≤ envelope t := by
+    unfold routeCost preCost censusCost at route
+    dsimp only at route
+    omega
+  have primeB : primeCost (labelsNeeded t) ≤ (envelope t+2)^30 := by
+    apply (primeClock _).trans;gcongr
+  have e : enumCost t ≤ enumUpper (envelope t) := by
+    unfold enumCost enumUpper rowTime vertexBudget rowBudget
+    gcongr
+  have tb : tableCost t ≤ tableUpper (envelope t) := by
+    unfold tableCost tableUpper;gcongr
+  have wb : workCost t ≤ workUpper (envelope t) := by
+    unfold workCost workUpper;gcongr
+  have eb : emitBudget t ≤ emitUpper (envelope t) := by
+    unfold emitBudget vertexCost productCost rowTime emitUpper stepCost mulCost
+    unfold loadCost compareCost maskCost nestCost
+    dsimp only
+    gcongr
+  unfold rawProductCost rawUpper batchBudget
+  dsimp only
+  gcongr
+
+theorem rawProductClock (h : 0 ∉ counts t) :
+    rawProductCost t ≤ ((dataWord t).length+2)^1650 := by
+  apply (rawUpper_ok h).trans
+  apply (rawUpper_bound _).trans
+  have b : 2 ≤ envelope t := by
+    have e := Nat.pow_le_pow_right (n:=(dataWord t).length+2) (by omega) (by decide : 1 ≤ 32)
+    rw [pow_one] at e
+    exact (show 2 ≤ (dataWord t).length+2 by omega).trans e
+  have x : envelope t+2 ≤ ((dataWord t).length+2)^33 := by
+    rw [pow_succ _ 32]
+    apply (show envelope t+2 ≤ envelope t*2 by omega).trans
+    exact Nat.mul_le_mul_left _ (by omega)
+  exact (Nat.pow_le_pow_left x 50).trans (by rw [← pow_mul])
+
+def readPairs := Code.loop (fun h => h 2 == some true)
+  (.seq peel (.atom fun h => ![if h 2 == some true then true :: keep h 0 else keep h 0,[],[]]))
+
+theorem readPairs_run (n : ℕ) (r b : Word) :
+    Runs readPairs ![false :: r,[],wrap b (unary n)]
+      ![unary n ++ r,[],false :: true :: b] (3*n+4) := by
+  have pop (x : Bool) (a c : Word) : Runs peel ![a,[],x :: c] ![a,[],c] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases a <;> rfl
+  suffices aux : ∀ a : Word, Runs readPairs ![a,[],wrap b (unary n)]
+      ![List.replicate n true ++ a,[],false :: true :: b] (3*n+4) by
+    simpa [unary] using aux (false :: r)
+  induction n with
+  | zero =>
+    intro a
+    refine Runs.more (n:=1+1) (k:=1) rfl (Runs.seq (pop true a (false :: false :: true :: b))
+      (atomEq ?_)) (Runs.stop rfl)
+    funext i;fin_cases i <;> cases a <;> rfl
+  | succ n ih =>
+    intro a
+    have e : wrap b (unary (n+1)) = true :: true :: wrap b (unary n) := by
+      simp [wrap,frameAux,unary,List.replicate_succ]
+    rw [e,List.replicate_succ',List.append_assoc,show 3*(n+1)+4 = 1+(1+1)+(3*n+4) by omega]
+    refine Runs.more rfl (Runs.seq (pop true a _) (atomEq ?_)) (ih (true :: a))
+    funext i;fin_cases i <;> cases a <;> rfl
+
+def unpackProducts := Code.loop (fun h => (h 2).isSome)
+  (.seq (push [false] [] []) (.seq readPairs (.seq peel peel)))
+
+def productWord (h : 0 ∉ counts t) (vs : List (Vertex t)) :=
+  vs.flatMap (fun v => unary (factorProduct h (incident h v)))
+
+theorem unpackProducts_run (h : 0 ∉ counts t) (vs : List (Vertex t)) (r : Word) :
+    ∃ k ≤ vs.length*(3*(primeLimit (labelsNeeded t))^3+8)+1,
+      Runs unpackProducts ![r,[],vs.reverse.flatMap (encodedProduct h)]
+        ![productWord h vs ++ r,[],[]] k := by
+  let H := primeLimit (labelsNeeded t)
+  have bound (js : List (EdgeId t)) : factorProduct h js ≤ H^js.length := by
+    induction js with
+    | nil => simp [factorProduct]
+    | cons j js ih =>
+      rw [List.length_cons,pow_succ',factorProduct,List.map_cons,List.prod_cons]
+      exact Nat.mul_le_mul (((primeList_spec _).2 _ (assignment h j).property).2.2.2) ih
+  induction vs using List.reverseRecOn generalizing r with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | append_singleton xs v ih =>
+    let n := factorProduct h (incident h v)
+    let b := xs.reverse.flatMap (encodedProduct h)
+    have cap : n ≤ H^3 := (bound (incident h v)).trans (Nat.pow_le_pow_right
+      (by unfold H primeLimit;positivity) (incident_size h v))
+    obtain ⟨_,d,p⟩ := ih (unary n ++ r)
+    have del (x : Bool) (w a : Word) : Runs peel ![w,[],x :: a] ![w,[],a] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases w <;> rfl
+    have eq : (xs ++ [v]).reverse.flatMap (encodedProduct h) = wrap b (unary n) := by
+      simp [List.reverse_append,encodedProduct,wrap,b,n,List.append_assoc]
+    have nonempty : (wrap b (unary n)).head?.isSome = true := by
+      cases n <;> simp [wrap,frameAux,unary,List.replicate_succ]
+    rw [eq,List.length_append,List.length_singleton,add_mul,one_mul]
+    simp only [productWord,List.flatMap_append,List.flatMap_cons,List.flatMap_nil,
+      List.append_nil,List.append_assoc]
+    exact ⟨_,by unfold H at cap;omega,Runs.more nonempty
+      (Runs.seq (push_run [false] [] [] r [] _) (Runs.seq (readPairs_run n r b)
+      (Runs.seq (del false _ _) (del true _ _)))) p⟩
+
+def productMachine := Code.seq rawProducts (.seq clearMain unpackProducts)
+
+theorem productMachine_computed (h : 0 ∉ counts t) :
+    computes (compile productMachine) 1651 (dataWord t) (productWord h (vertexOrder t)) := by
+  obtain ⟨_,b,p⟩ := rawProducts_run h
+  obtain ⟨_,d,q⟩ := unpackProducts_run h (vertexOrder t) []
+  rw [List.append_nil] at q
+  apply raw_correct (Runs.seq p (Runs.seq (clearMain_run _ _ _) q))
+  obtain ⟨w,_,_,_,_,_,_,_,v,_,z,_,_⟩ := tableEnvelope h
+  let B := envelope t
+  have aux : 2*(workTable t).length+1+((vertexOrder t).length*
+      (3*(primeLimit (labelsNeeded t))^3+8)+1) ≤ 2*B+1+(B*(3*B^3+8)+1) := by gcongr
+  have small : 2*B+1+(B*(3*B^3+8)+1) ≤ B^50 := by
+    have e : 2 ≤ B := by
+      unfold B envelope
+      exact (show 2 ≤ ((dataWord t).length+2)^1 by simp).trans
+        (Nat.pow_le_pow_right (by omega) (by decide))
+    obtain ⟨x,hx⟩ := Nat.exists_eq_add_of_le e
+    rw [hx];ring_nf;omega
+  have last : B^50 ≤ ((dataWord t).length+2)^1650 := by
+    have le : B ≤ ((dataWord t).length+2)^33 := Nat.pow_le_pow_right (Nat.succ_pos _) (by decide : 32 ≤ 33)
+    exact (Nat.pow_le_pow_left le 50).trans (by rw [← pow_mul])
+  have t1 := b.trans (rawProductClock h)
+  have t2 := aux.trans (small.trans last)
+  rw [pow_succ _ 1650]
+  apply le_trans _ (Nat.mul_le_mul_left _ (show 2 ≤ (dataWord t).length+2 by omega))
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
