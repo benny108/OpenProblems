@@ -5222,3 +5222,146 @@ theorem maskProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
     (Runs.seq (push_run (unary 1) [] [] _ _ []) u))⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def markHit : ℕ → Word → Word
+  | _, [] => []
+  | i, false :: bs => false :: markHit i bs
+  | 0, true :: bs => true :: List.replicate bs.length false
+  | i+1, true :: bs => false :: markHit i bs
+
+theorem markHit_spec {α : Type} [DecidableEq α] (f : α → Bool) (xs : List α)
+    (nd : xs.Nodup) (i : ℕ) (hi : i < (xs.filter f).length) :
+    markHit i (xs.map f) = xs.map (fun x => decide ((xs.filter f)[i] = x)) := by
+  induction xs generalizing i with
+  | nil => simp at hi
+  | cons x xs ih =>
+    obtain ⟨hx,nd⟩ := List.nodup_cons.mp nd
+    cases e : f x with
+    | false =>
+      simp [List.filter,e] at hi
+      have ne : (xs.filter f)[i] ≠ x := by
+        intro eq
+        exact hx (eq ▸ List.mem_of_mem_filter (List.getElem_mem hi))
+      simp [List.filter,e,markHit,ih nd i hi,ne]
+    | true =>
+      cases i with
+      | zero =>
+        simp [List.filter,e,markHit]
+        clear * - hx
+        induction xs with
+        | nil => rfl
+        | cons y ys hy =>
+          simp only [List.mem_cons,not_or] at hx
+          simp [List.replicate_succ,hx.1,hy hx.2]
+      | succ i =>
+        simp [List.filter,e] at hi
+        have ne : (xs.filter f)[i] ≠ x := by
+          intro eq
+          exact hx (eq ▸ List.mem_of_mem_filter (List.getElem_mem hi))
+        simp [List.filter,e,markHit,ih nd i hi,ne]
+
+def baseMask (t : Triples) (v : Vertex t) : Word :=
+  match v with
+  | .inl c => markHit c.2.val (((canonical t).filter answer).map
+      fun q => decide (c.1 = q.i ∨ c.1 = q.j ∨ c.1 = q.k))
+  | .inr _ => List.replicate ((canonical t).filter answer).length false
+
+theorem baseMask_spec (h : 0 ∉ counts t) (v : Vertex t) :
+    baseMask t v = (originals t).map fun j => decide (v ∈ expanded h (.inl j)) := by
+  cases v with
+  | inl c =>
+    let f := fun j : ↥t.candidates => decide (c.1 ∈ j.val)
+    have bits : (originals t).map f = ((canonical t).filter answer).map
+        (fun q => decide (c.1 = q.i ∨ c.1 = q.j ∨ c.1 = q.k)) := by
+      have z : (originals t).map Subtype.val = accepted t := by simp [originals]
+      change (originals t).map ((fun s : Finset (Fin (3*t.m)) => decide (c.1 ∈ s)) ∘ Subtype.val) = _
+      rw [← List.map_map,z]
+      simp [accepted,Function.comp_def,members]
+    have hi : c.2.val < (occurrences c.1).length := by
+      rw [occurrence_length]
+      have z : degreeOf (t:=t) c.1 ≠ 0 := fun e => h ((missing_iff t).mpr ⟨c.1,e⟩)
+      have u := c.2.isLt
+      unfold links at u
+      omega
+    have hf : c.2.val < ((originals t).filter f).length := by
+      simpa [occurrences,f] using hi
+    have eq : Expansion.original (links t) (fun j : ↥t.candidates => j.val)
+        (cloneOrder h) c = ((originals t).filter f)[c.2.val] := by
+      change ((occurrences c.1)[c.2.val]'hi).val = _
+      unfold occurrences
+      exact congrArg Subtype.val (List.getElem_attachWith hi)
+    simp only [baseMask]
+    rw [← bits,markHit_spec f _ (originals_nd t) _ hf]
+    simp [expanded,eq]
+  | inr p =>
+    simp [baseMask,expanded,Expansion.triple,originals,accepted]
+
+def maskBits (t : Triples) (v : Vertex t) :=
+  baseMask t v ++ (bridges t).flatMap fun b =>
+    match v with
+    | .inl c => [decide (c = Expansion.endpoint (links t) false b),
+                 decide (c = Expansion.endpoint (links t) true b)]
+    | .inr p => [decide (p.1 = b),decide (p.1 = b)]
+
+theorem maskBits_spec (h : 0 ∉ counts t) (v : Vertex t) :
+    maskBits t v = (edgeOrder t).map fun j => decide (v ∈ expanded h j) := by
+  rw [maskBits,baseMask_spec h,edgeOrder,List.map_append,List.map_map,List.map_flatMap]
+  rcases v with c | ⟨b,s⟩ <;> simp [Function.comp_def,expanded]
+
+def hitCode := Code.loop (fun h => h 1 == some true)
+  (.seq popOne (.atom fun h => ![if h 1 == some true then [] else keep h 0,[],
+    (h 1 == some true && h 0 == some false) :: keep h 2]))
+
+def bitTape (bs a : Word) := bs.flatMap (fun x => [true,x]) ++ false :: a
+
+theorem hitStep (x : Bool) (r a b : Word) :
+    Runs (.seq popOne (.atom fun h => ![if h 1 == some true then [] else keep h 0,[],
+      (h 1 == some true && h 0 == some false) :: keep h 2]))
+      ![r,true :: x :: a,b]
+      ![if x then r.tail else r,a,(x && r.head? == some false) :: b] (1+1) := by
+  have p : Runs popOne ![r,true :: x :: a,b] ![r,x :: a,b] 1 := by
+    apply atomEq
+    funext i
+    fin_cases i <;> cases r <;> cases b <;> rfl
+  apply Runs.seq p
+  apply atomEq
+  funext i
+  fin_cases i <;> cases x <;> cases r <;> cases b <;> rfl
+
+theorem hitDone (bs a b : Word) :
+    Runs hitCode ![[],bitTape bs a,b] ![[],false :: a,List.replicate bs.length false ++ b]
+      (3*bs.length+1) := by
+  induction bs generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    rw [List.length_cons,List.replicate_succ',List.append_assoc,
+      show 3*(xs.length+1)+1 = 1+(1+1)+(3*xs.length+1) by omega]
+    cases x <;> exact Runs.more rfl (hitStep _ [] (bitTape xs a) b) (ih _)
+
+theorem hitCode_run (bs a b : Word) (i : ℕ) (hi : i < (bs.filter id).length) :
+    Runs hitCode ![unary i,bitTape bs a,b] ![[],false :: a,(markHit i bs).reverse ++ b]
+      (3*bs.length+1) := by
+  induction bs generalizing i b with
+  | nil => simp at hi
+  | cons x xs ih =>
+    rw [List.length_cons,show 3*(xs.length+1)+1 = 1+(1+1)+(3*xs.length+1) by omega]
+    cases x with
+    | false =>
+      simp at hi
+      rw [markHit,List.reverse_cons,List.append_assoc]
+      exact Runs.more rfl (hitStep false (unary i) (bitTape xs a) b) (ih _ i hi)
+    | true =>
+      cases i with
+      | zero =>
+        rw [markHit,List.reverse_cons,List.reverse_replicate,List.append_assoc]
+        exact Runs.more rfl (hitStep true (unary 0) (bitTape xs a) b) (hitDone xs a _)
+      | succ i =>
+        simp at hi
+        rw [markHit,List.reverse_cons,List.append_assoc]
+        have q := hitStep true (unary (i+1)) (bitTape xs a) b
+        rw [show unary (i+1) = true :: unary i by simp [unary,List.replicate_succ]] at q ⊢
+        exact Runs.more rfl q (ih _ i hi)
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

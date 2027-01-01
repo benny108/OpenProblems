@@ -456,3 +456,21 @@ invariant in `scanRanks_run` bounds the scan by s(4s+9)+1 transitions.
 `maskProduct_run` composes this scan with the product routine and
 preserves the prime table and continuation. Generating the masks
 from the input and choosing the weight multipliers remain open.
+
+### Computing incidence without materializing the expanded triples
+
+For a clone (v,i), compare v with the three entries of each accepted
+canonical query. Mark only the zero-based i-th positive comparison.
+The absence of duplicate queries makes this selection agree with
+the owner in the expansion (`markHit_spec`, `baseMask_spec`). A private
+vertex instead has an all-zero prefix. Each bridge then supplies two
+bits. A clone checks each endpoint, while a private vertex repeats the
+bridge equality bit twice. `maskBits_spec` proves equality with the
+full incidence vector in edge order.
+
+Given framed comparison bits and a valid unary occurrence index,
+`hitCode_run` emits the reversed prefix in exactly 3n+1 transitions
+for n comparisons. Consuming the final unary delimiter disables all
+further hits without changing the output length. The comparison tape
+and bridge suffix still need machine constructors before this can
+be composed end to end with the rank scanner.
