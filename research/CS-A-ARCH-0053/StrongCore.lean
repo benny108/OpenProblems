@@ -3892,3 +3892,167 @@ theorem missing_computed (t : Triples) (h : 0 ∈ counts t) :
   refine ⟨by simpa [checked,h] using preprocess_computed t,iff_of_false (missing_sound t h) ?_⟩
   exact Triples.reject_infeasible
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+theorem accepted_count (t : Triples) :
+    ((canonical t).filter answer).length = t.candidates.card := by
+  have e : (((canonical t).filter answer).map members).toFinset = t.candidates := by
+    ext S
+    simp only [List.mem_toFinset,List.mem_map,List.mem_filter,canonical_cover,members]
+    grind
+  rw [← e,List.toFinset_card_of_nodup,List.length_map]
+  exact List.Nodup.map_on (fun q a p b => members_inj q (List.mem_filter.mp a).1 p
+    (List.mem_filter.mp b).1) ((canonical_unique t).filter _)
+
+def addSeven := Code.atom fun h =>
+  ![[],(if h 0 == some true then List.replicate 7 true else []) ++ keep h 1,
+    recordBits (h 0 == some true) false (keep h 2)]
+
+def weigh := Code.loop (fun h => h 0 == some true) (.seq dropHead addSeven)
+
+theorem weigh_step (x : Bool) (r a b : Word) :
+    Runs (.seq dropHead addSeven) ![true :: x :: r,a,b]
+      ![r,(if x then List.replicate 7 true else []) ++ a,recordBits x false b] 2 := by
+  refine Runs.seq (k:=1) (t:=![x :: r,a,b]) ?_ ?_
+  · apply atomEq;funext i;fin_cases i <;> cases a <;> cases b <;> rfl
+  apply atomEq;funext i;fin_cases i <;> cases x <;> cases a <;> cases b <;> rfl
+
+theorem weigh_run (qs : List (Query t)) (r a b : Word) :
+    ∃ z, Runs weigh ![flagged qs r,a,b]
+      ![false :: r,List.replicate (7*(qs.filter answer).length) true ++ a,z] (3*qs.length+1) ∧
+      ∀ u w c, Runs rewind ![flagged qs r,u,b] w c →
+        Runs rewind ![false :: r,u,z] w (4*qs.length+c) := by
+  induction qs generalizing a b with
+  | nil => exact ⟨b,Runs.stop rfl,fun _ _ _ h => by simpa [flagged] using h⟩
+  | cons q qs ih =>
+    let x := answer q
+    let y := if x then List.replicate 7 true else []
+    obtain ⟨z,h,g⟩ := ih (y ++ a) (recordBits x false b)
+    refine ⟨z,?_,?_⟩
+    · rw [List.length_cons,show 3*(qs.length+1)+1=1+2+(3*qs.length+1) by omega]
+      refine Runs.more rfl (weigh_step x (flagged qs r) a b) ?_
+      have e : List.replicate (7*((q :: qs).filter answer).length) true ++ a =
+          List.replicate (7*(qs.filter answer).length) true ++ (y ++ a) := by
+        unfold y x
+        cases hx : answer q <;> simp only [List.filter_cons,hx,Bool.false_eq_true,
+          ite_false,ite_true,List.length_cons,Nat.mul_succ,List.replicate_add,
+          List.append_assoc,List.nil_append]
+      rw [e]
+      exact h
+    · intro u w c p
+      rw [List.length_cons,show 4*(qs.length+1)+c=4*qs.length+(1+3+c) by omega]
+      apply g
+      have e := backStep x false (flagged qs r) u b
+      simp only [Bool.and_false,Bool.false_eq_true,ite_false] at e
+      exact Runs.more rfl e p
+
+def subtractPairs := Code.loop (fun h => h 2 == some true)
+  (.seq (.atom fun h => ![true :: keep h 0,[],[]])
+    (.atom fun h => ![keep h 0,[],keep h 2]))
+
+theorem subtract_run (n : ℕ) (r a : Word) :
+    Runs subtractPairs ![r,List.replicate (2*n) true ++ a,List.replicate n true]
+      ![List.replicate n true ++ r,a,[]] (3*n+1) := by
+  induction n generalizing r with
+  | zero => exact Runs.stop rfl
+  | succ n ih =>
+    rw [show 3*(n+1)+1=1+(1+1)+(3*n+1) by omega,Nat.mul_succ,
+      List.replicate_succ (n:=n),List.replicate_succ (n:=2*n+1),
+      List.replicate_succ (n:=2*n)]
+    have e : (true :: List.replicate n true) ++ r = List.replicate n true ++ (true :: r) := by
+      rw [← List.replicate_succ,List.replicate_succ',List.append_assoc];rfl
+    rw [e]
+    refine Runs.more rfl (Runs.seq (Runs.atom _ _) ?_) (ih _)
+    apply atomEq;funext i;fin_cases i <;> cases r <;> cases List.replicate n true <;> rfl
+
+def labelsNeeded (t : Triples) := 7*t.candidates.card - 2*(3*t.m)
+
+theorem label_count (h : 0 ∉ counts t) :
+    2*(3*t.m) + labelsNeeded t = 7*t.candidates.card := by
+  have lower (l : List ℕ) (p : 0 ∉ l) : 2*l.length ≤ (l.flatMap unary).length := by
+    induction l with
+    | nil => simp
+    | cons n l ih =>
+      simp only [List.mem_cons,not_or] at p
+      have := ih p.2
+      simp only [List.length_cons,List.flatMap_cons,List.length_append,unary,List.length_replicate]
+      omega
+  have l := lower (counts t) h
+  have e : (counts t).flatMap unary = degreeWord t := by rw [counts,List.flatMap_map];rfl
+  rw [e,degreeWord_length,counts,List.length_map,List.length_finRange] at l
+  unfold labelsNeeded
+  omega
+
+def liftSep := Code.atom fun h => ![[],keep h 1,false :: keep h 2]
+def lowerSep := Code.atom fun h => ![false :: keep h 0,keep h 1,[]]
+
+theorem liftSep_run (r a b : Word) :
+    Runs liftSep ![false :: r,a,b] ![r,a,false :: b] 1 := by
+  apply atomEq;funext i;fin_cases i <;> cases a <;> cases b <;> rfl
+
+theorem lowerSep_run (r a b : Word) :
+    Runs lowerSep ![r,a,false :: b] ![false :: r,a,b] 1 := by
+  apply atomEq;funext i;fin_cases i <;> cases r <;> cases a <;> rfl
+
+def countLabels := Code.seq (push [] [false] []) (.seq (transfer false)
+  (.seq liftSep (.seq weigh (.seq rewind (.seq lowerSep subtractPairs)))))
+
+theorem countLabels_run (h : 0 ∉ counts t) (r a : Word) :
+    let n := 3*t.m
+    Runs countLabels ![deck t r,a,[]] ![deck t r,unary (labelsNeeded t) ++ a,[]]
+      (5*n+7*(canonical t).length+7) := by
+  let n := 3*t.m
+  let qs := canonical t
+  let b := List.replicate n true
+  obtain ⟨z,p,g⟩ := weigh_run qs r (false :: a) (false :: b)
+  let u := List.replicate (7*(qs.filter answer).length) true ++ (false :: a)
+  have back := g u ![flagged qs r,u,false :: b] 1 (Runs.stop rfl)
+  have e : u = List.replicate (2*n) true ++ (unary (labelsNeeded t) ++ a) := by
+    unfold u qs
+    rw [accepted_count,← label_count h,List.replicate_add]
+    simp only [n,unary,List.append_assoc,List.cons_append,List.nil_append]
+  have s := subtract_run n (false :: flagged qs r) (unary (labelsNeeded t) ++ a)
+  rw [← e] at s
+  have eq : List.replicate n true ++ (false :: flagged qs r) = deck t r := by
+    simp [deck,n,qs,unary]
+  rw [eq] at s
+  change Runs _ _ _ (5*n+7*qs.length+7)
+  rw [show 5*n+7*qs.length+7 =
+    1+(2*n+1+(1+(3*qs.length+1+(4*qs.length+1+(1+(3*n+1)))))) by omega]
+  refine Runs.seq (push_run [] [false] [] _ _ _) (Runs.seq (transfer_run false n
+    (flagged qs r) (false :: a) []) ?_)
+  simp only [Bool.false_eq_true,ite_false,List.append_nil]
+  exact Runs.seq (liftSep_run _ _ _) (Runs.seq p (Runs.seq back (Runs.seq (lowerSep_run _ _ _) s)))
+
+
+def censusLabels := Code.seq census countLabels
+
+theorem censusLabels_run (h : 0 ∉ counts t) :
+    let n := 3*t.m
+    ∃ c ≤ censusCost t.m (dataWord t).length + (5*n+7*n^3+7),
+      Runs censusLabels ![dataWord t,[],[]]
+        ![deck t (dataWord t),unary (labelsNeeded t) ++ degreeWord t,[]] c := by
+  obtain ⟨k,b,p⟩ := census_run t
+  have z := canonical_count t
+  exact ⟨_,by omega,Runs.seq p (countLabels_run h _ _)⟩
+
+theorem labelExpansion (h : 0 ∉ counts t) :
+    labelsNeeded t = t.candidates.card + 2 * ((counts t).map (fun d => d-1)).sum := by
+  have e (l : List ℕ) (p : 0 ∉ l) :
+      (l.flatMap unary).length = (l.map (fun d => d-1)).sum + 2*l.length := by
+    induction l with
+    | nil => simp
+    | cons x l ih =>
+      simp only [List.mem_cons,not_or] at p
+      have := ih p.2
+      rw [List.flatMap_cons,List.length_append,List.map_cons,List.sum_cons,List.length_cons]
+      have a : (unary x).length = x+1 := by simp [unary]
+      omega
+  have a := e _ h
+  have b : (counts t).flatMap unary = degreeWord t := by rw [counts,List.flatMap_map];rfl
+  have l : (counts t).length = 3*t.m := by simp [counts]
+  rw [b,degreeWord_length,l] at a
+  have := label_count h
+  omega
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

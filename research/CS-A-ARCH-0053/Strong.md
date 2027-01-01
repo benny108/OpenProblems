@@ -365,3 +365,14 @@ other branch retains the census precisely when every label belongs
 to some candidate. This condition alone does not imply a packing.
 The remaining machine must construct the scheduling instance for
 this latter branch.
+
+For inputs with all degrees positive, `StackCode.censusLabels_run`
+computes the expanded label count from raw input while retaining
+the framed candidate data and all degrees. The routine credits seven
+marks per positive flag, rewinds the flags, then removes two marks
+per item. This costs 5N + 7Q + 7 transitions after the census for
+Q increasing triples. Theorem `labelExpansion` identifies the result
+7c − 2N with c + 2 Σ_v (d_v − 1), counting each original candidate
+and both alternatives for every private pair. This conditional
+routine has not yet been combined with the missing-label dispatch.
+It counts the required primes without enumerating them.
