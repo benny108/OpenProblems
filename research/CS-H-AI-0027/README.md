@@ -385,3 +385,21 @@ error was 23/180. Independent layout checks through n=16 cover every
 input exactly once and compare head counts to the shell baseline.
 For n=10 and m=4 the 1024-dimensional system splits into 64 systems
 of order 16. These checks concern synthesis and do not measure inference.
+
+### Exact optimum for shared denominators in dyadic dimensions
+
+[Optimal386.lean](Optimal386.lean) imports the curated head model and
+[Fixed377.lean](Fixed377.lean). Compile Fixed377 to Fixed377.olean first
+with the containing directory on LEAN_PATH in the OpenProblems environment.
+For each input dimension n = 2^r ≥ 2, the minimum universal number of heads
+with denominators chosen before the truth table is exactly 2^n/n.
+For example, n = 8 requires and admits 32 heads.
+
+Subtract each head's output at the all-false input. Its residual is a linear
+combination of the n bit indicators divided by that head's denominator.
+All heads share one constant feature, giving 2^n ≤ kn + 1 by Shared.lower.
+Since n divides 2^n and n ≥ 2, rounding forces k ≥ 2^n/n.
+Shell.dyadic supplies a matching bank via syndrome centers and interpolation.
+Both results were checked in Lean with only propext, Classical.choice and
+Quot.sound. The unrestricted Lower permits new denominators for each truth
+table, so its proof remains open. Bin Huang, assisted by OpenAI Codex.
