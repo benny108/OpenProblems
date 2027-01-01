@@ -1,6 +1,35 @@
 # Split-KV scheduling by height and fan-in
 Bin Huang (@benny108), ORCID 0009-0003-6759-8393. Assisted by OpenAI Codex.
 
+## Online classification in the proposed formal model
+
+[Online.lean](Online.lean) is a standalone proof of
+`Boundless.Curated.CS_A_ARCH_0053.onlineAnswer : ZeroRatio ∧ ProbeCount`.
+It includes the exact proposed statement from [PR 3362 at 3d74041](https://github.com/BoundlessResearch/OpenProblems/pull/3362/commits/3d74041b285b58871fea9445cb3df8b8ae8f0080).
+Run with Lean 4.36.0 in the repository's Mathlib environment. The
+theorem uses only propext, Classical.choice and Quot.sound. Compile
+this file independently of FiniteTest.lean, which shares declarations.
+
+For known positive reduction intercept and unknown positive real
+launch, streaming and slope costs, the policy sees exact scalar times
+only for legal plans of the target batch. The proof establishes:
+
+* `zeroSharp` gives the exact zero-probe threshold for every batch.
+  Any finite guarantee requires no splitting. The tile-volume bound
+  is attained in its streaming coefficient by splitting into unit tiles.
+* `sameBatchThree` chooses a basis of actual plan rows in three
+  dimensions. Equal readings on those rows imply equal costs everywhere.
+  A minimizing output can be selected for every consistent transcript.
+* `sameBatchLower` proves that two adaptive probes fail on the batch
+  (19,4) at width three for relative error at most 1/240. The proof
+  checks all 76 plans using the actual layer cost, scales the example
+  to arbitrary known positive intercept, and uses real null directions.
+* `finiteTest` handles arbitrary error by bounding finite witnesses of
+  insufficient depth. It is an information criterion, not a fast solver.
+
+These results establish the online conjuncts only. The complexity
+conjuncts StrongHard or PseudoPoly, and Gap, are outside this Lean theorem.
+
 Partial result for [CS-A-ARCH-0053](https://boundlessresearch.github.io/OpenProblems/brief/CS-A-ARCH-0053.txt).
 We study synchronous waves sorted by decreasing duration and the maximum reduction barrier. No GPU measurements. The first two algorithms below do not address dynamic list scheduling. See the later sections for hardness and probe results.
 
