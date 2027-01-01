@@ -298,5 +298,15 @@ Each iteration prepends its output. The resulting frames have
 as k,j,i for the evaluator. The input is restored and stack 2 is empty.
 Writing C(n,c) = 6n + 6 + n(c+2) + 2, the transition bound is
 6m + 5 + N(C(N,C(N,24N+28))+2) + 2. This quartic bound covers
-generation alone. Connecting this canonical stream to the batch
-evaluator requires a separate coverage and framing argument.
+generation alone. Theorem `framed` identifies those bits with the input format of
+the evaluator, and `canonical_cover` proves that the positive frames
+represent precisely the candidate sets.
+
+Theorem `flags_computed` verifies a single compiled machine under the
+original fixed-clock predicate. Starting from the raw input of length
+L and two empty work stacks, it writes a false delimiter, the ordered
+membership bits and the original input to stack 0. The explicit cost
+bound is scanCost(m,L) + 4N³ + 6, dominated by (L+2)^14. The latter
+is a convenient clock, not a tight bound. This machine computes the
+candidate flags. Converting those flags into the encoded scheduling
+instance remains to be implemented on the stacks.

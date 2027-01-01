@@ -3017,3 +3017,137 @@ theorem build_run (t : Triples) :
   refine Runs.seq g (Runs.seq (push_run _ _ _ _ _ _) (Runs.seq (timesThree_run _ _) ?_))
   simpa [unary] using u
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def ordered (k : Fin (3*t.m)) (j : Fin k.val) (i : Fin j.val) : Query t :=
+  ⟨⟨i.val,by omega⟩,⟨j.val,by omega⟩,k,
+    fun e => (ne_of_lt i.isLt) (congrArg Fin.val e),
+    fun e => (ne_of_lt (lt_trans i.isLt j.isLt)) (congrArg Fin.val e),
+    fun e => (ne_of_lt j.isLt) (congrArg Fin.val e)⟩
+
+def canonical (t : Triples) :=
+  (List.finRange (3*t.m)).flatMap fun k =>
+    (List.finRange k.val).flatMap fun j =>
+      (List.finRange j.val).map (ordered (t:=t) k j)
+
+theorem range_val (n : ℕ) : List.range n = (List.finRange n).map Fin.val := by
+  apply List.ext_getElem <;> simp
+
+theorem framed (t : Triples) : stream (canonical t) [] = allBits (3*t.m) ++ [false] := by
+  simp only [canonical,stream,allBits,rowBits,blockBits,range_val,List.flatMap_map,
+    List.flatMap_assoc]
+  rfl
+
+theorem sortedThree {α : Type} [LinearOrder α] (S : Finset α) (h : S.card = 3) :
+    ∃ i j k, i < j ∧ j < k ∧ S = {i,j,k} := by
+  obtain ⟨a,b,c,ab,ac,bc,rfl⟩ := Finset.card_eq_three.mp h
+  have perm (x y z : α) : ({x,y,z} : Finset α) = {x,z,y} := by
+    ext; simp [or_comm]
+  have swap (x y z : α) : ({x,y,z} : Finset α) = {y,x,z} := Finset.insert_comm _ _ _
+  rcases lt_or_gt_of_ne ab with u|u
+  · rcases lt_or_gt_of_ne bc with v|v
+    · exact ⟨a,b,c,u,v,rfl⟩
+    rcases lt_or_gt_of_ne ac with w|w
+    · exact ⟨a,c,b,w,v,perm _ _ _⟩
+    exact ⟨c,a,b,w,u,(perm _ _ _).trans (swap _ _ _)⟩
+  · rcases lt_or_gt_of_ne ac with v|v
+    · exact ⟨b,a,c,u,v,swap _ _ _⟩
+    rcases lt_or_gt_of_ne bc with w|w
+    · exact ⟨b,c,a,w,v,(swap _ _ _).trans (perm _ _ _)⟩
+    exact ⟨c,b,a,w,u,(swap _ _ _).trans ((perm _ _ _).trans (swap _ _ _))⟩
+
+theorem canonical_cover (S : Finset (Fin (3*t.m))) :
+    S ∈ t.candidates ↔ ∃ q ∈ canonical t,answer q = true ∧ S = {q.i,q.j,q.k} := by
+  constructor
+  · intro h
+    obtain ⟨i,j,k,a,b,rfl⟩ := sortedThree S ((t.mem_candidates _).mp h).1
+    let y : Fin k.val := ⟨j.val,b⟩
+    let x : Fin y.val := ⟨i.val,a⟩
+    refine ⟨ordered k y x,?_,decide_eq_true h,rfl⟩
+    exact List.mem_flatMap.mpr ⟨k,List.mem_finRange _,List.mem_flatMap.mpr
+      ⟨y,List.mem_finRange _,List.mem_map.mpr ⟨x,List.mem_finRange _,rfl⟩⟩⟩
+  · rintro ⟨q,_,a,rfl⟩
+    exact of_decide_eq_true a
+
+theorem flatBound {α β : Type} (l : List α) (f : α → List β) (b : ℕ)
+    (h : ∀ x,(f x).length ≤ b) : (l.flatMap f).length ≤ l.length*b := by
+  induction l with
+  | nil => simp
+  | cons x l ih =>
+    rw [List.flatMap_cons,List.length_append,List.length_cons,add_mul,one_mul]
+    have := h x
+    omega
+
+theorem canonical_count (t : Triples) : (canonical t).length ≤ (3*t.m)^3 := by
+  unfold canonical
+  apply (flatBound _ _ ((3*t.m)^2) (by
+    intro k
+    apply (flatBound _ _ (3*t.m) (by
+      intro j
+      rw [List.length_map,List.length_finRange];omega)).trans
+    rw [List.length_finRange,pow_two]
+    exact Nat.mul_le_mul_right _ k.isLt.le)).trans
+  rw [List.length_finRange,pow_succ _ 2,mul_comm]
+
+def scan := Code.seq buildStream batchTest
+
+def scanCost (m L : ℕ) :=
+  let n := 3*m
+  6*m+5+(n*(nestCost n (nestCost n (24*n+28))+2)+2) +
+    (n^3*(46*L+60+4*(n^3*(3*n+1)+1))+1)
+
+theorem scan_run (t : Triples) :
+    ∃ c ≤ scanCost t.m (dataWord t).length, Runs scan ![dataWord t,[],[]]
+      ![dataWord t,false :: (canonical t).map answer,[]] c := by
+  obtain ⟨v,bv,rv⟩ := build_run t
+  obtain ⟨w,bw,rw'⟩ := batch_run (canonical t) []
+  rw [← framed] at rv
+  have count := canonical_count t
+  have len : (stream (canonical t) []).length ≤ (3*t.m)^3*(3*(3*t.m)+1)+1 := by
+    rw [stream,List.length_append]
+    apply Nat.add_le_add_right
+    apply (flatBound _ _ (3*(3*t.m)+1) (by
+      intro q
+      simp [frame,unary];omega)).trans
+    exact Nat.mul_le_mul_right _ count
+  refine ⟨_,Nat.add_le_add bv (bw.trans ?_),Runs.seq rv rw'⟩
+  gcongr
+
+def exportFlags := Code.seq scan (.seq (shuttle false) restore)
+
+theorem export_run (t : Triples) :
+    ∃ c ≤ scanCost t.m (dataWord t).length + (4*(3*t.m)^3+6),
+      Runs exportFlags ![dataWord t,[],[]]
+        ![(false :: (canonical t).map answer) ++ dataWord t,[],[]] c := by
+  obtain ⟨c,b,r⟩ := scan_run t
+  let w := false :: (canonical t).map answer
+  have len : w.length ≤ (3*t.m)^3+1 := by
+    simp only [w,List.length_cons,List.length_map]
+    exact Nat.add_le_add_right (canonical_count t) _
+  refine ⟨c+(2*w.length+1+(2*w.reverse.length+1)),by rw [List.length_reverse];omega,?_⟩
+  refine Runs.seq r (Runs.seq (shuttle_run false _ w []) ?_)
+  simpa [w] using restore_run w.reverse (dataWord t) []
+
+theorem clockBound (m L : ℕ) (h : m ≤ L) :
+    scanCost m L + (4*(3*m)^3+6) ≤ (L+2)^14 := by
+  have a : scanCost m L + (4*(3*m)^3+6) ≤ scanCost L L + (4*(3*L)^3+6) := by
+    unfold scanCost nestCost
+    dsimp only
+    gcongr
+  apply a.trans
+  unfold scanCost nestCost
+  ring_nf
+  omega
+
+theorem flags_computed (t : Triples) :
+    computes (compile exportFlags) 14 (dataWord t)
+      ((false :: (canonical t).map answer) ++ dataWord t) := by
+  obtain ⟨c,b,r⟩ := export_run t
+  have eq : (fun i : Fin 3 => if i = 0 then dataWord t else []) =
+      ![dataWord t,[],[]] := by funext i;fin_cases i <;> rfl
+  rw [← eq] at r
+  exact correct _ _ _ _ _ r (b.trans (clockBound _ _ (by
+    simp only [dataWord,raw,List.flatMap_cons,List.length_append,unary,List.length_replicate]
+    omega)))
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
