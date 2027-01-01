@@ -7745,3 +7745,279 @@ theorem checkMass_run (ws : List ℕ) (j p x : ℕ) (hj : 0 < j) (hp : 0 < p)
     (Runs.seq u (Runs.seq (popOne_run _ _) f)))⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def grab : List ℕ → Code
+  | [] => .atom keep
+  | i :: is => .seq (grab is) (fetch i)
+
+theorem grab_run (ns : List ℕ) (w : Word) (a : Word) (is : List ℕ)
+    (ok : ∀ i ∈ is, i < ns.length) :
+    ∃ k ≤ is.length*(5*(ns.flatMap unary).length+4)+1,
+      Runs (grab is) ![ns.flatMap unary ++ w,a,[]]
+        ![ns.flatMap unary ++ w,(is.map (fun i => ns[i]?.getD 0)).flatMap unary ++ a,[]] k := by
+  induction is with
+  | nil => exact ⟨1,by simp,atomEq (unchanged _)⟩
+  | cons i is ih =>
+    obtain ⟨_,b,p⟩ := ih (fun j h => ok _ (List.mem_cons_of_mem _ h))
+    have hi := ok i (by simp)
+    let pre := ns.take i
+    let tail := ns.drop (i+1)
+    have e : pre ++ ns[i] :: tail = ns := by
+      have u := List.take_append_drop (i+1) ns
+      rw [List.take_succ_eq_append_getElem hi,List.append_assoc] at u
+      exact u
+    have l : pre.length = i := by simp [pre,Nat.min_eq_left hi.le]
+    have eq : pre.flatMap unary ++ (unary ns[i] ++ tail.flatMap unary) = ns.flatMap unary := by
+      rw [← List.flatMap_cons,← List.flatMap_append,e]
+    have len := congrArg List.length eq
+    rw [List.length_append,List.length_append,show (unary ns[i]).length = ns[i]+1 by simp [unary]] at len
+    have bound : pre.length ≤ (pre.flatMap unary).length := by simp [unary]
+    let y := (is.map (fun j => ns[j]?.getD 0)).flatMap unary ++ a
+    have q := fetch_run pre ns[i] (tail.flatMap unary ++ w) y
+    rw [← List.append_assoc (unary ns[i]),← List.append_assoc (pre.flatMap unary),eq,l] at q
+    rw [List.map_cons,List.flatMap_cons,List.append_assoc,List.length_cons,add_mul,one_mul,
+      show ns[i]?.getD 0 = ns[i] by simp [hi]]
+    exact ⟨_,by omega,Runs.seq p q⟩
+
+def clearFields : ℕ → Code
+  | 0 => .atom keep
+  | n+1 => .seq discard (clearFields n)
+
+theorem clearFields_run (ns : List ℕ) (r a : Word) :
+    ∃ k ≤ 3*(ns.flatMap unary).length+1, Runs (clearFields ns.length)
+      ![ns.flatMap unary ++ r,a,[]] ![r,a,[]] k := by
+  induction ns with
+  | nil => exact ⟨1,by simp,atomEq (unchanged _)⟩
+  | cons n ns ih =>
+    obtain ⟨_,b,p⟩ := ih
+    obtain ⟨_,d,q⟩ := discard_run n (ns.flatMap unary ++ r) a
+    rw [List.flatMap_cons,List.append_assoc,List.length_append,List.length_cons]
+    have : (unary n).length = n+1 := by simp [unary]
+    exact ⟨_,by omega,Runs.seq q p⟩
+
+def passBit := Code.atom fun h => ![[],keep h 0 ++ keep h 1,[]]
+theorem passBit_run (b : Bool) (r a : Word) :
+    Runs passBit ![b :: r,a,[]] ![r,b :: a,[]] 1 := by
+  apply atomEq;funext i;fin_cases i <;> cases a <;> rfl
+
+def conditionalMass := Code.seq (grab [3,0]) (.seq raiseField (.seq nondivisor (.seq passBit
+  (.seq (grab [0,6,4,2]) (.seq (clearFields 7) (.seq raiseField (.seq raiseField
+    (.seq checkMass mergeBit))))))))
+
+def pairFields (j i p F x s n : ℕ) := [j,i,p,F,x,s,n]
+def pairLimit (j i p F x s : ℕ) (ws : List ℕ) :=
+  50*((pairFields j i p F x s ws.length).flatMap unary).length+60+
+    priorBudget ws j+9*(x+prior ws j)+2*p+11
+
+theorem conditionalMass_run (ws : List ℕ) (j i p F x s : ℕ) (hj : 0 < j) (hp : 0 < p)
+    (r a : Word) :
+    let ns := pairFields j i p F x s ws.length
+    let w := ws.flatMap unary ++ r
+    ∃ k ≤ pairLimit j i p F x s ws, Runs conditionalMass ![ns.flatMap unary ++ w,a,[]]
+      ![unary j ++ w,decide (j ∣ F → ¬ p ∣ x + prior ws j) :: a,[]] k := by
+  let ns := pairFields j i p F x s ws.length
+  let w := ws.flatMap unary ++ r
+  let l := ns.flatMap unary ++ w
+  let b := decide (F%j ≠ 0)
+  obtain ⟨_,g,u⟩ := grab_run ns w a [3,0] (by simp [ns,pairFields])
+  obtain ⟨_,d,v⟩ := nondivisor_run F j hj l a
+  obtain ⟨_,m,y⟩ := grab_run ns w (b :: a) [0,6,4,2] (by simp [ns,pairFields])
+  obtain ⟨_,z,q⟩ := clearFields_run ns w
+    (unary j ++ (unary ws.length ++ (unary x ++ (unary p ++ b :: a))))
+  obtain ⟨_,t,e⟩ := checkMass_run ws j p x hj hp r (b :: a)
+  have eq : decide (j ∣ F → ¬ p ∣ x + prior ws j) =
+      (decide (¬ p ∣ x + prior ws j) || b) := by
+    apply Bool.eq_iff_iff.mpr
+    simp [b,Nat.dvd_iff_mod_eq_zero];tauto
+  dsimp only
+  rw [eq]
+  have len : (ns.flatMap unary).length = j+i+p+F+x+s+ws.length+7 := by
+    simp [ns,pairFields,unary];omega
+  have eu : ([3,0].map (fun k : ℕ => ns[k]?.getD 0)).flatMap unary ++ a = unary F ++ (unary j ++ a) := by simp [ns,pairFields,List.append_assoc]
+  have ey : ([0,6,4,2].map (fun k : ℕ => ns[k]?.getD 0)).flatMap unary ++ (b :: a) = unary j ++ (unary ws.length ++ (unary x ++ (unary p ++ b :: a))) := by simp [ns,pairFields,List.append_assoc]
+  rw [eu] at u
+  rw [ey] at y
+  refine ⟨_,?_,Runs.seq u (Runs.seq (raiseField_run F l (unary j ++ a))
+    (Runs.seq v (Runs.seq (passBit_run b l a) (Runs.seq y (Runs.seq q
+      (Runs.seq (raiseField_run j w _) (Runs.seq (raiseField_run ws.length _ _)
+        (Runs.seq e (merge_run _ _ _ _)))))))))⟩
+  simp only [List.length_cons,List.length_nil] at g m
+  unfold pairLimit
+  unfold ns at *
+  omega
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def labelAt (k : ℕ) := Code.seq (grab [k+1,0]) (.seq raiseField
+  (.seq (marks false) (.seq popOne (.seq (push [] (unary (k+2)) [])
+    (.seq readField (.seq lookup raiseField))))))
+
+def labelInput (i : ℕ) (xs ws ds : List ℕ) (r : Word) :=
+  (i :: xs ++ [ws.length]).flatMap unary ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))
+
+theorem labelAt_run (xs ws ds : List ℕ) (i : ℕ) (hi : i < ds.length) (r a : Word) :
+    let w := labelInput i xs ws ds r
+    ∃ k ≤ 40*w.length+30, Runs (labelAt xs.length) ![w,a,[]]
+      ![unary ds[i] ++ w,a,[]] k := by
+  let ns := i :: xs ++ [ws.length]
+  let tail := ws.flatMap unary ++ (ds.flatMap unary ++ r)
+  let w := ns.flatMap unary ++ tail
+  have size : ns.length = xs.length+2 := by simp [ns]
+  obtain ⟨_,g,p⟩ := grab_run ns tail a [xs.length+1,0] (by simp [size])
+  have eg : ([xs.length+1,0].map (fun k => ns[k]?.getD 0)).flatMap unary ++ a =
+      unary ws.length ++ (unary i ++ a) := by
+    simp [ns,List.append_assoc]
+  rw [eg] at p
+  have m := marks_run false i (unary ws.length ++ w) a []
+  have e : List.replicate i true ++ (unary ws.length ++ w) = unary (i+ws.length) ++ w := by
+    simp only [unary,List.append_assoc,List.replicate_add]
+  simp only [Bool.false_eq_true,ite_false,e] at m
+  let pre := ns ++ ws ++ ds.take i
+  let z := (ds.drop (i+1)).flatMap unary ++ r
+  have split : ds.take i ++ ds[i] :: ds.drop (i+1) = ds := by
+    have h := List.take_append_drop (i+1) ds
+    rw [List.take_succ_eq_append_getElem hi,List.append_assoc] at h
+    exact h
+  have qw : pre.flatMap unary ++ (unary ds[i] ++ z) = w := by
+    have h : pre ++ ds[i] :: ds.drop (i+1) = ns ++ (ws ++ ds) := by
+      simp [pre,List.append_assoc]
+    have f := congrArg (fun l => l.flatMap unary ++ r) h
+    simpa only [List.flatMap_append,List.flatMap_cons,List.append_assoc,w,tail,z] using f
+  have lp : pre.length = i+ws.length+(xs.length+2) := by
+    simp [pre,size,Nat.min_eq_left hi.le];omega
+  have q := lookup_run pre ds[i] z a
+  rw [qw] at q
+  have v := readField_run (i+ws.length) w (unary (xs.length+2) ++ a) []
+  have ep : List.replicate (i+ws.length) true ++ (unary (xs.length+2) ++ a) =
+      unary pre.length ++ a := by simp only [lp,unary,List.replicate_add,List.append_assoc]
+  rw [ep] at v
+  dsimp only
+  refine ⟨_,?_,Runs.seq p (Runs.seq (raiseField_run _ w _) (Runs.seq m (Runs.seq
+    (popOne_run _ _) (Runs.seq (push_run [] (unary (xs.length+2)) [] _ a [])
+      (Runs.seq v (Runs.seq q (raiseField_run _ _ _)))))))⟩
+  change _ ≤ 40*w.length+30
+  have l := congrArg List.length qw
+  rw [List.length_append,List.length_append,show (unary ds[i]).length = ds[i]+1 by simp [unary]] at l
+  have ll : pre.length ≤ (pre.flatMap unary).length := by simp [unary]
+  have ln : (ns.flatMap unary).length ≤ w.length := by simp [w]
+  simp only [List.length_cons,List.length_nil] at g
+  omega
+
+def combineTop := Code.seq (.atom fun h => ![keep h 1 ++ keep h 0,[],[]]) andBit
+theorem combineTop_run (x y : Bool) (w a : Word) :
+    Runs combineTop ![w,x :: y :: a,[]] ![w,(x && y) :: a,[]] (1+1) := by
+  refine Runs.seq (t:=![x :: w,y :: a,[]]) (atomEq ?_) (atomEq ?_)
+  · funext i;fin_cases i <;> cases w <;> rfl
+  · funext i;fin_cases i <;> rfl
+
+def everyLabel (k : ℕ) (test : Code) :=
+  down (.seq (labelAt k) (.seq (replayMain test) (.seq discard combineTop)))
+
+def labelTail (xs ws ds : List ℕ) (r : Word) :=
+  (xs ++ [ws.length]).flatMap unary ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))
+
+theorem everyLabel_run (xs ws ds : List ℕ) (r a : Word) (b : Bool)
+    (test : Code) (f : ℕ → Bool) (C : ℕ)
+    (step : ∀ i (hi : i < ds.length) (z : Word), ∃ k u, k+2*u.length ≤ C ∧
+      Runs test ![unary ds[i] ++ labelInput i xs ws ds r,z,[]] ![u,f ds[i] :: z,[]] k) :
+    let w := labelTail xs ws ds r
+    let N := ds.length+w.length+2
+    ∃ k ≤ ds.length*(300*N+9*C+110)+2, Runs (everyLabel xs.length test)
+      ![unary ds.length ++ w,b :: a,[]] ![w,(ds.all f && b) :: a,[]] k := by
+  let w := labelTail xs ws ds r
+  let N := ds.length+w.length+2
+  let get := fun i : ℕ => ds[i]?.getD 0
+  let body := Code.seq (labelAt xs.length) (.seq (replayMain test) (.seq discard combineTop))
+  have one (i : ℕ) (hi : i < ds.length) (y : Bool) :
+      ∃ k ≤ 300*N+9*C+108, Runs body ![unary i ++ w,y :: a,[]]
+        ![unary i ++ w,(f (get i) && y) :: a,[]] k := by
+    have e : labelInput i xs ws ds r = unary i ++ w := by simp [labelInput,w,labelTail,List.append_assoc]
+    obtain ⟨_,g,p⟩ := labelAt_run xs ws ds i hi r (y :: a)
+    obtain ⟨_,u,l,q⟩ := step i hi (y :: a)
+    obtain ⟨_,m,v⟩ := replayMain_run q rfl
+    obtain ⟨_,d,z⟩ := discard_run ds[i] (labelInput i xs ws ds r) (f ds[i] :: y :: a)
+    have len : ds[i] ≤ w.length := by
+      have h := List.single_le_sum (l:=ds.map (fun x => (unary x).length))
+        (by intro x _;exact Nat.zero_le _) _ (List.mem_map_of_mem (f:=fun x => (unary x).length) (List.getElem_mem hi))
+      have lt : (ds.flatMap unary).length ≤ w.length := by simp only [w,labelTail,List.length_append];omega
+      rw [List.length_flatMap] at lt
+      exact le_trans (by simp [unary]) (h.trans lt)
+    rw [← e,show get i = ds[i] by simp [get,hi]]
+    refine ⟨_,?_,Runs.seq p (Runs.seq v (Runs.seq z (combineTop_run _ _ _ _)))⟩
+    rw [e,List.length_append,show (unary i).length = i+1 by simp [unary]] at g
+    rw [e,List.length_append,List.length_append,show (unary i).length = i+1 by simp [unary],
+      show (unary ds[i]).length = ds[i]+1 by simp [unary]] at m
+    unfold N;omega
+  have aux (n : ℕ) (hn : n ≤ ds.length) (x : Bool) :
+      ∃ k ≤ n*(300*N+9*C+110)+1,
+        Runs (.loop (fun h => h 0 == some true) (.seq dropHead body))
+          ![unary n ++ w,x :: a,[]]
+          ![false :: w,((List.range n).all (f ∘ get) && x) :: a,[]] k := by
+    induction n generalizing x with
+    | zero => cases x <;> exact ⟨1,by simp,Runs.stop rfl⟩
+    | succ n ih =>
+      obtain ⟨_,g,p⟩ := one n hn x
+      obtain ⟨_,m,q⟩ := ih (by omega) (f (get n) && x)
+      rw [show unary (n+1) ++ w = true :: (unary n ++ w) by simp [unary,List.replicate_succ],
+        List.range_succ,List.all_append,Nat.succ_mul]
+      simp only [List.all_cons,List.all_nil,Function.comp_apply,Bool.and_true,Bool.and_assoc]
+      exact ⟨_,by omega,Runs.more rfl (Runs.seq (drop_run _ _ _) p) q⟩
+  obtain ⟨_,g,p⟩ := aux ds.length le_rfl b
+  have eg : (List.range ds.length).map get = ds := by
+    apply List.ext_getElem
+    · simp
+    · intro i _ hi;simp [get,hi]
+  have ea : (List.range ds.length).all (f ∘ get) = ds.all f := by
+    simpa [List.all_map] using congrArg (fun l => l.all f) eg
+  rw [ea] at p
+  exact ⟨_,by unfold N w at g;omega,Runs.seq p (drop_run _ _ _)⟩
+
+def edgeChecks := everyLabel 4 conditionalMass
+def edgePass (ds ws : List ℕ) (p F x : ℕ) :=
+  ds.all fun j => decide (j ∣ F → ¬ p ∣ x + prior ws j)
+def edgeBound (N : ℕ) := 50*(7*N+7)+60+(N*(50*N+58)+3)+9*(N+N)+2*N+11+2*(N+1+N)
+
+theorem edgeChecks_run (ds ws : List ℕ) (p F x s : ℕ) (hp : 0 < p)
+    (pos : ∀ j ∈ ds,0 < j) (r a : Word) (b : Bool) :
+    let w := labelTail [p,F,x,s] ws ds r
+    let N := ds.length+w.length+2
+    ∃ k ≤ ds.length*(300*N+9*edgeBound N+110)+2, Runs edgeChecks
+      ![unary ds.length ++ w,b :: a,[]] ![w,(edgePass ds ws p F x && b) :: a,[]] k := by
+  let w := labelTail [p,F,x,s] ws ds r
+  let N := ds.length+w.length+2
+  apply everyLabel_run [p,F,x,s] ws ds r a b conditionalMass
+    (fun j => decide (j ∣ F → ¬ p ∣ x + prior ws j)) (edgeBound N)
+  intro i hi z
+  let j := ds[i]
+  let y := ds.flatMap unary ++ r
+  obtain ⟨_,l,q⟩ := conditionalMass_run ws j i p F x s (pos _ (List.getElem_mem hi)) hp y z
+  have e : unary j ++ labelInput i [p,F,x,s] ws ds r =
+      (pairFields j i p F x s ws.length).flatMap unary ++ (ws.flatMap unary ++ y) := by
+    simp [pairFields,labelInput,y,List.append_assoc]
+  rw [e]
+  refine ⟨_,_,?_,q⟩
+  have hj : j ≤ (ds.flatMap unary).length := by
+    rw [List.length_flatMap]
+    have h := List.single_le_sum (l:=ds.map (fun n => (unary n).length))
+      (by intro n _;exact Nat.zero_le _) _ (List.mem_map_of_mem (f:=fun n => (unary n).length) (List.getElem_mem hi))
+    exact le_trans (by simp [j,unary]) h
+  have lp : prior ws j ≤ (ws.flatMap unary).length := by
+    clear * - ws j
+    induction ws with
+    | nil => simp [prior]
+    | cons u us ih =>
+      simp only [prior,List.map_cons,List.sum_cons,List.flatMap_cons,List.length_append] at *
+      have : (unary u).length = u+1 := by simp [unary]
+      split <;> omega
+  have size : N = ds.length+(p+F+x+s+ws.length+5+(ws.flatMap unary).length+y.length)+2 := by
+    simp [N,w,labelTail,y,unary];omega
+  have lj : (ds.flatMap unary).length ≤ y.length := by simp [y]
+  have len : ((pairFields j i p F x s ws.length).flatMap unary).length ≤ 7*N+7 := by
+    simp [pairFields,unary];omega
+  apply (Nat.add_le_add_right l _).trans
+  unfold pairLimit priorBudget edgeBound
+  rw [List.length_append,List.length_append,show (unary j).length = j+1 by simp [unary]]
+  gcongr <;> omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

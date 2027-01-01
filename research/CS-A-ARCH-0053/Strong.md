@@ -715,3 +715,19 @@ by p. It consumes the length, candidate and modulus but leaves the
 label, previous weights and both continuations intact. This handles
 one pair of labels. Iterating over the label lists and selecting the
 first successful candidate remain separate machine obligations.
+
+### Iterating over the incident labels
+
+For a fixed test modulus p, candidate x and incident product F, the
+machine scans the complete label list. For each j it produces the
+disjunction of two bits: j does not divide F, or p does not divide
+x plus the previously assigned mass at j. Thus nonincident labels
+cannot veto a candidate. The loop combines all results with an input
+Boolean, returning that Boolean unchanged on an empty list.
+
+The label reader skips a variable-length list of earlier weights
+by adding its field count to the requested index. The generic
+`everyLabel_run` restores the input after each test and accounts for
+the copy and restoration steps. Its specialization `edgeChecks_run`
+proves the inner conjunction for arbitrary positive labels and p.
+The outer modulus scan and bounded candidate search remain open.
