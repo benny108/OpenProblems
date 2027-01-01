@@ -195,11 +195,17 @@ models the pairs by their endpoint choices. Theorem
 from occurrence enumerations and verifies size three, distinctness
 and degree at most three. At a clone the three possible incident
 triples have different tags (original, left endpoint, right endpoint).
-A private element admits only the two endpoint tags. Connecting exact
-covers of this family to the endpoint-choice predicate remains open
-in the formalization.
+A private element admits only the two endpoint tags. Theorem `Expansion.route` recovers one endpoint choice per
+private pair from any exact cover and reconstructs a cover from
+injective choices and the complementary external selection.
+`Expansion.expandedCover` proves the resulting equivalence in both
+directions. For d_v = n_v + 1 occurrences at each label, the expanded
+universe has |V| + 3 Σ n_v elements. Thus divisibility by three is
+preserved. With occurrence enumerations, nonempty V and 3 dividing
+|V|, `Expansion.unrestrictedDegree` connects exact cover directly to
+Split-KV feasibility without an initial degree cap.
 
 These are mathematical existence and size results. Lean does not
 yet verify the conversion of arbitrary 3-PARTITION inputs to these
-bounded-degree triples or the uniform polynomial-time machine. In particular this is not a
+occurrence-enumerated triples or the uniform polynomial-time machine. In particular this is not a
 machine-checked proof of the entire `StrongHard` proposition.

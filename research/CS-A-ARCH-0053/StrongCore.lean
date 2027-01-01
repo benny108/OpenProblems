@@ -1817,5 +1817,134 @@ theorem expandedStructure [Fintype J] [DecidableEq V] (tri : ∀ j,(F j).card = 
   have h := fun j => (original_size n F occ j).trans (tri j)
   exact ⟨size _ _ h,distinct _ _ h (endpoint_sep n),degree _ _ (endpoint_inj n)⟩
 
+theorem route [Fintype B] :
+    exactCover (triple owner edge) ↔
+    ∃ (pick : J → Prop) (s : B → Bool),
+      Function.Injective (fun b => edge (s b) b) ∧
+      ∀ c, pick (owner c) ↔ c ∉ Set.range (fun b => edge (s b) b) := by
+  classical
+  constructor
+  · rintro ⟨p,h⟩
+    have pair (b : B) : ∃! t, p (.inr (b,t)) := by
+      obtain ⟨j,⟨a,z⟩,u⟩ := h (.inr (b,false))
+      rcases j with j|⟨d,t⟩
+      · simp [triple] at z
+      simp only [privateAt] at z
+      subst d
+      refine ⟨t,a,fun r hr => ?_⟩
+      simpa using u (.inr (b,r)) ⟨hr,by simp⟩
+    choose s hs us using pair
+    refine ⟨fun j => p (.inl j),s,?_,?_⟩
+    · intro b d eq
+      have e := (h (.inl (edge (s b) b))).unique
+        (y₁ := .inr (b,s b)) (y₂ := .inr (d,s d))
+        ⟨hs b,by simp⟩ ⟨hs d,by simp [eq]⟩
+      exact congrArg Prod.fst (Sum.inr.inj e)
+    intro c
+    constructor
+    · rintro a ⟨b,rfl⟩
+      have bad := ((h (.inl (edge (s b) b))).unique
+        (y₁ := .inl (owner (edge (s b) b))) (y₂ := .inr (b,s b))
+        ⟨a,by simp⟩ ⟨hs b,by simp⟩)
+      cases bad
+    · intro free
+      obtain ⟨j,⟨a,z⟩,_⟩ := h (.inl c)
+      rcases j with j|⟨b,t⟩
+      · rw [(cloneIn _ _ _ _).mp z];exact a
+      · exact (free ⟨b,by dsimp;rw [← us b t a];exact ((cloneAt _ _ _ _ _).mp z).symm⟩).elim
+  · rintro ⟨p,s,inj,free⟩
+    refine ⟨Sum.elim p (fun x => x.2 = s x.1),?_⟩
+    rintro (c|⟨b,t⟩)
+    · by_cases a : p (owner c)
+      · refine ⟨.inl (owner c),⟨a,by simp⟩,?_⟩
+        rintro (j|⟨d,r⟩) ⟨z,m⟩
+        · rw [(cloneIn _ _ _ _).mp m]
+        · change r = s d at z
+          subst r
+          exact ((free c).mp a ⟨d,((cloneAt _ _ _ _ _).mp m).symm⟩).elim
+      · obtain ⟨b,rfl⟩ := not_not.mp (mt (free c).mpr a)
+        refine ⟨.inr (b,s b),⟨rfl,by simp⟩,?_⟩
+        rintro (j|⟨d,r⟩) ⟨z,m⟩
+        · rw [(cloneIn _ _ _ _).mp m] at a
+          exact (a z).elim
+        · change r = s d at z
+          subst r
+          rw [inj ((cloneAt _ _ _ _ _).mp m)]
+    · refine ⟨.inr (b,s b),⟨rfl,by simp⟩,?_⟩
+      rintro (j|⟨d,r⟩) ⟨z,m⟩
+      · simp [triple] at m
+      · change r = s d at z
+        rw [z,(privateAt _ _ _ _ _ _).mp m]
+
+def liftEdge (f : ∀ v, Fin (n v) → Fin (n v+1)) (b : Σ v, Fin (n v)) :
+    Σ v, Fin (n v+1) := ⟨b.1,f b.1 b.2⟩
+
+omit [Fintype V] in
+theorem liftRange (f : ∀ v, Fin (n v) → Fin (n v+1)) (v : V) (i : Fin (n v+1)) :
+    (⟨v,i⟩ : Σ v, Fin (n v+1)) ∈ Set.range (liftEdge n f) ↔ i ∈ Set.range (f v) := by
+  constructor
+  · rintro ⟨⟨w,k⟩,e⟩
+    obtain rfl : w = v := congrArg Sigma.fst e
+    exact ⟨k,by simpa [liftEdge] using e⟩
+  · rintro ⟨k,rfl⟩
+    exact ⟨⟨v,k⟩,rfl⟩
+
+theorem expandedCover [DecidableEq V] :
+    exactCover (triple (original n F occ) (endpoint n)) ↔ exactCover F := by
+  classical
+  rw [route]
+  constructor
+  · rintro ⟨pick,s,inj,free⟩
+    refine ⟨pick,(cloneSelection F n occ pick).mpr ?_⟩
+    let f := fun v (i : Fin (n v)) => if s ⟨v,i⟩ then i.succ else i.castSucc
+    change Function.Injective (liftEdge n f) at inj
+    intro v
+    refine ⟨f v,?_,?_,?_⟩
+    · intro i j e
+      have a : (⟨v,i⟩ : Σ v,Fin (n v)) = ⟨v,j⟩ := inj (by simp [liftEdge,e])
+      simpa using a
+    · intro i
+      unfold f
+      split <;> simp
+    · intro i
+      rw [← liftRange n f v i]
+      exact free ⟨v,i⟩
+  · rintro ⟨pick,h⟩
+    choose f inj adj free using (cloneSelection F n occ pick).mp h
+    let s := fun b : Σ v,Fin (n v) => decide (f b.1 b.2 = b.2.succ)
+    have eq : (fun b => endpoint n (s b) b) = liftEdge n f := by
+      funext b
+      rcases b with ⟨v,i⟩
+      rcases adj v i with e|e <;> simp [endpoint,liftEdge,s,e]
+      exact Eq.symm
+    refine ⟨pick,s,?_⟩
+    rw [eq]
+    constructor
+    · rintro ⟨v,i⟩ ⟨w,k⟩ e
+      obtain rfl : v = w := congrArg Sigma.fst e
+      have a : f v i = f v k := by simpa [liftEdge] using e
+      rw [inj v a]
+    · rintro ⟨v,i⟩
+      rw [liftRange]
+      exact free v i
+
+theorem expandedCard :
+    Fintype.card ((Σ v, Fin (n v+1)) ⊕ ((Σ v, Fin (n v)) × Bool)) =
+      Fintype.card V + 3 * ∑ v, n v := by
+  simp [Fintype.card_sigma,Finset.sum_add_distrib]
+  omega
+
+include occ in
+theorem unrestrictedDegree [DecidableEq V] [Fintype J] [Nonempty V]
+    (tri : ∀ j,(F j).card = 3) (dv : 3 ∣ Fintype.card V) :
+    ∃ D : Finset ℕ, D.card = Fintype.card J + (∑ v,n v)*2 ∧
+      (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
+      ∃ b : Batch, feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔
+        exactCover F := by
+  let _ : Nonempty (Σ v,Fin (n v+1)) := ⟨⟨Classical.arbitrary V,0⟩⟩
+  obtain ⟨t,i,d⟩ := expandedStructure n F occ tri
+  obtain ⟨D,c,p,_,_,_,_,b,_,_,e⟩ :=
+    boundedReduction _ t i d (by rw [expandedCard];exact dvd_add dv (dvd_mul_right _ _))
+  exact ⟨D,by simpa [Fintype.card_sigma] using c,p,b,e.trans (expandedCover n F occ)⟩
 end Expansion
 end Boundless.Curated.CS_A_ARCH_0053
