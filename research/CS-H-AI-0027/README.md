@@ -77,7 +77,7 @@ Fix n≥1. Choose the positive masses of every head once for all target
 functions, allowing all scalar values to depend on the truth table. The
 construction above already has this property. The minimum universal
 head count in this regime lies between ceil((2^n−1)/n) and 2^n/m.
-In particular it is exactly 2^n/n for n a power of two. For n=1 the
+In particular it is exactly 2^n/n for n a power of two with n≥2. For n=1 the
 construction as written uses two heads, but a single head suffices by
 assigning a signed value separately to each bit and zero to the query.
 
