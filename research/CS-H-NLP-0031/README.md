@@ -204,13 +204,57 @@ matching has size at least OPT−E−(k−h) by the previous trigram argument.
 Completing the rounded groups with singleton steps recovers k−h unless
 already saturated. Taking the best h proves the claim.
 
-Implementation: rounding.solve_path defaults to cutoff 4 for small checks.
-Use cutoff=63 for the theoretical split. SciPy supplies numerical LP points,
-reconstructed and checked for exact feasibility, not certified optimality.
-The rounding certificate applies to the reconstructed objective. The
-theoretical OPT comparison assumes an exact LP optimum. Round369.lean
+Implementation: rounding.solve_path defaults to direct enumeration through
+h=4. For larger h it checks the rounded matching against the exact LP value
+and falls back to enumeration below 64 if the ratio test fails. The next
+section describes exact certification and its failure mode. Round369.lean
 checks the isolation, truncation and ratio arithmetic, not the LP algorithm
 or probability argument. Run python3 test_rounding.py with SciPy. Checks
 cover 1,270 binary OPE cases with budgets 0–4, separate rounding tests
 including 46 fractional label solutions, and a feasible h=64 fractional
 fixture. These are correctness checks only.
+
+## Joint budget bound and rational certificates
+
+Call joint.profile(s,k) and take its maximum for an upper bound. The index
+h now counts **distinct** basic labels used for multiple replacements,
+even if one label was used in several steps. All their positions form one
+matching, bounded by floor(L_h), where L_h is the label-budget LP optimum.
+There are at most k−h other steps. Duplicate basic steps already accounted
+for in the matching do not increase this allowance.
+
+For every trigram with raw count f and maximum disjoint count c≥2, enter
+c−1 and max(0,f−c−1) into a common list. Let W(t) sum the largest t
+entries. Using the same injection into trigram starts as in the coverage
+proof, r multi-replacement nonbasic steps charged to this trigram earn
+d≤min(f,rc). Beyond their r baseline units they need no entry if r=0,
+the first entry if r=1 and at most both entries otherwise. Thus
+
+    OPT ≤ max_h min(slots(s,k), floor(L_h)+k−h+W(k−h)).
+
+Also the rounded algorithm guarantees at least (3149/6144)(OPT−W(k))
+because it can complete any h-label matching with at least k−h singleton
+gains unless saturated. W(k) never exceeds the previous E. These estimates
+still permit large losses for unrestricted inputs.
+
+For a standalone rational check, use v,d = rounding.certificate(labels,h)
+and dual_path.verify(labels,h,v,d). The primal vector lists edges then labels
+in first-appearance order. Multipliers alternate activation and preceding
+adjacency rows (dummy zero at the first edge), followed by the budget price.
+For max c·v subject to Av≤b and 0≤v≤1, any nonnegative d gives the bound
+
+    b·d + sum_j max(0,c_j−(Aᵀd)_j).
+
+The independent checker reconstructs coefficients from the label sequence,
+checks feasibility and requires equality with the primal objective. SciPy
+proposes both vectors, with rational reconstruction capped at denominator
+one million. Failure raises an exception without certifying an optimum.
+The theoretical algorithm uses an exact polynomial LP solver. Dual370.lean
+verifies weak duality with box corrections and the per-trigram bound.
+The Python implementation and the parse-to-trigram injection remain informal.
+
+Run python3 test_joint.py. Across 2,555 binary cases of lengths 0–8 and
+budgets 0–4, the joint bound equalled the oracle 2,391 times and improved
+the slot bound 514 times. The tests force rounding before fallback for
+positive nontrivial budgets, reject four invalid certificates and check a
+130-edge h=64 LP. These are small-instance checks, not corpus measurements.

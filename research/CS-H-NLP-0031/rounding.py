@@ -6,7 +6,12 @@ from scipy.optimize import linprog
 from pairs import gain,merge
 
 
-def relax(labels,h):
+from dual_path import verify
+
+
+def certificate(labels,h):
+    if not labels:
+        return [],[0]
     names=list(dict.fromkeys(labels))
     n=len(labels)
     idx={p:n+j for j,p in enumerate(names)}
@@ -30,9 +35,16 @@ def relax(labels,h):
     if not res.success:
         raise ArithmeticError(res.message)
     v=[F(float(x)).limit_denominator(10**6) for x in res.x]
-    if not all(0<=x<=1 for x in v) or any(sum(x*a for x,a in zip(v,r))>b for r,b in zip(rows,rhs)):
-        raise ArithmeticError("LP reconstruction infeasible")
-    return v[:n],{p:v[j] for p,j in idx.items()}
+    dual=[F(-float(t)).limit_denominator(10**6) for t in res.ineqlin.marginals]
+    dual.insert(1,0)
+    verify(labels,h,v,dual)
+    return v,dual
+
+
+def relax(labels,h):
+    v,_=certificate(labels,h)
+    n=len(labels)
+    return v[:n],dict(zip(dict.fromkeys(labels),v[n:]))
 
 
 def rounded(labels,h,x,y):
@@ -93,7 +105,13 @@ def select(labels,h,cutoff=4):
     x,y=relax(labels,h)
     chosen,cert=rounded(labels,h,x,y)
     result=match(labels,chosen,h)
-    assert sum(len(a) for _,a in result)>=cert
+    value=sum(len(a) for _,a in result)
+    if value<cert:
+        raise ArithmeticError("rounding certificate failed")
+    if 6144*value<3149*sum(x):
+        if h>=64:
+            raise ArithmeticError("large-budget guarantee failed")
+        return select(labels,h,h)
     return result
 
 
