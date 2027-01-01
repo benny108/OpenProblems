@@ -2,7 +2,7 @@
 
 Bin Huang (@benny108), ORCID 0009-0003-6759-8393. Assisted by OpenAI Codex.
 
-Partial result for [CS-A-ARCH-0047](https://github.com/BoundlessResearch/OpenProblems/tree/main/problems/CS-A-ARCH-0047). [MARLIN](https://arxiv.org/abs/2408.11743) motivates the question. All costs here are analytic.
+Research notes for [CS-A-ARCH-0047](https://github.com/BoundlessResearch/OpenProblems/tree/main/problems/CS-A-ARCH-0047). [MARLIN](https://arxiv.org/abs/2408.11743) motivates the question. All costs here are analytic.
 
 ## Schedule
 
@@ -106,4 +106,12 @@ Schedules.lean extends TraceBounds.lean. The new proofs return lists of legal fr
 * weightPlan keeps c groups by c columns of packed and expanded weights, updating one batch row at a time. Its budgets are (⌊N/c⌋+1)BK, (⌊G/c⌋+1)BN and GN for each weight form.
 * tinyPlan works at every feasible capacity. It starts each group-column pair with a decode-only frame and carries the expanded group across all rows, releasing the packed input. It uses at most one live activation per MAC, one output run per grouped job and one decode per live weight.
 
-The quotient partitions include a possible empty last block. The upper bounds charge even these blocks. To finish Tight it remains to choose sizes and compare these budgets with the analytic laws uniformly.
+The quotient partitions include a possible empty last block. The upper bounds charge even these blocks. Full.lean completes the comparison.
+
+## Complete proof for the proposed statement
+
+Use Full.lean alone. It includes the statement from [PR 3368](https://github.com/BoundlessResearch/OpenProblems/pull/3368). BR.solution proves Tight and Boundary. The uniform comparison factor 630 is conservative. It gives no measured GPU speedup.
+
+For small memory (M < 32A), use tinyPlan. Otherwise choose a positive width under both 32Ac ≤ M and 32pc² ≤ M (the proof only needs a width within a constant factor of the limiting scale). For traffic use p = w. For time use p = max(w,min(A,H/D)). When H/D ≤ p the output schedule uses floor(M/(8Ac)) rows. Above the cap, weight reuse avoids extra decodes. The port bound follows from at most two decodes per MAC on average and a separate bound on total bit traffic.
+
+Local Lean axiom audit for BR.solution returned propext, Classical.choice and Quot.sound. The theorem concerns the proposed finite frame model. Main repository review is pending.
