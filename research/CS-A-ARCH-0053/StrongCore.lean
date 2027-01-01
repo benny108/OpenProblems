@@ -2359,3 +2359,129 @@ theorem readField_run (n : ℕ) (rest acc aux : Word) :
 
 end StackCode
 end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def transfer (copy : Bool) : Code :=
+  .loop (fun h => h 0 == some true)
+    (.atom (fun h => ![[],if copy then true :: keep h 1 else keep h 1,true :: keep h 2]))
+
+theorem transfer_run (copy : Bool) (n : ℕ) (r a b : Word) :
+    Runs (transfer copy) ![unary n ++ r,a,b]
+      ![false :: r,if copy then List.replicate n true ++ a else a,List.replicate n true ++ b]
+      (2*n+1) := by
+  induction n generalizing a b with
+  | zero => cases copy <;> exact Runs.stop rfl
+  | succ n ih =>
+    unfold transfer
+    rw [show 2*(n+1)+1 = 1+1+(2*n+1) by omega]
+    apply Runs.more (by simp [heads,unary,List.replicate_succ]) (Runs.atom _ _)
+    have e : applyTop (fun h => ![[],if copy then true :: keep h 1 else keep h 1,true :: keep h 2])
+        ![unary (n+1) ++ r,a,b] = ![unary n ++ r,if copy then true :: a else a,true :: b] := by
+      funext i
+      fin_cases i
+      · simp [applyTop,unary,List.replicate_succ]
+      · cases copy <;> cases a <;> rfl
+      · cases b <;> rfl
+    rw [e]
+    cases copy <;> simp only [List.replicate_succ',List.append_assoc] <;> apply ih
+
+def skip : Code :=
+  .loop (fun h => h 1 == some true)
+    (.seq (transfer false) (.atom (fun h => ![[],[],false :: keep h 2])))
+
+theorem skip_run (xs : List ℕ) (r a b : Word) :
+    Runs skip ![xs.flatMap unary ++ r,unary xs.length ++ a,b]
+      ![r,false :: a,(xs.flatMap unary).reverse ++ b]
+      (2*(xs.flatMap unary).length+xs.length+1) := by
+  induction xs generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    simp only [List.flatMap_cons,List.length_cons,List.reverse_append,List.append_assoc,
+      List.length_append]
+    have l : (unary x).length = x+1 := by simp [unary]
+    rw [show 2*((unary x).length+(xs.flatMap unary).length)+(xs.length+1)+1 =
+      1+(2*x+1+1)+(2*(xs.flatMap unary).length+xs.length+1) by omega]
+    unfold skip
+    have e : unary (xs.length+1) ++ a = true :: (unary xs.length ++ a) := by
+      simp [unary,List.replicate_succ]
+    rw [e]
+    have pop (u v w : Word) :
+        Runs (.atom (fun h => ![[],[],false :: keep h 2]))
+          ![false :: u,true :: v,w] ![u,v,false :: w] 1 := by
+      have eq : applyTop (fun h => ![[],[],false :: keep h 2]) ![false :: u,true :: v,w] =
+          ![u,v,false :: w] := by
+        funext i
+        fin_cases i <;> cases w <;> rfl
+      exact eq ▸ Runs.atom _ _
+    refine Runs.more rfl (Runs.seq (transfer_run false x _ _ _) (pop _ _ _)) ?_
+    have rev : (unary x).reverse ++ b = false :: (List.replicate x true ++ b) := by
+      simp [unary]
+    rw [rev]
+    exact ih _
+
+def restore : Code :=
+  .loop (fun h => (h 2).isSome)
+    (.atom (fun h => ![keep h 2 ++ keep h 0,keep h 1,[]]))
+
+theorem restore_run (w r a : Word) :
+    Runs restore ![r,a,w] ![w.reverse ++ r,a,[]] (2*w.length+1) := by
+  induction w generalizing r with
+  | nil => exact Runs.stop rfl
+  | cons x w ih =>
+    rw [List.length_cons,show 2*(w.length+1)+1 = 1+1+(2*w.length+1) by omega]
+    unfold restore
+    apply Runs.more rfl (Runs.atom _ _)
+    have eq : applyTop (fun h => ![keep h 2 ++ keep h 0,keep h 1,[]]) ![r,a,x :: w] =
+        ![x :: r,a,w] := by
+      funext i
+      fin_cases i <;> cases r <;> cases a <;> rfl
+    rw [eq,List.reverse_cons,List.append_assoc]
+    exact ih _
+
+def lookup : Code := .seq skip (.seq (transfer true) restore)
+
+theorem lookup_run (xs : List ℕ) (n : ℕ) (r a : Word) :
+    Runs lookup ![xs.flatMap unary ++ (unary n ++ r),unary xs.length ++ a,[]]
+      ![xs.flatMap unary ++ (unary n ++ r),unary n ++ a,[]]
+      (4*((xs.flatMap unary).length+n)+xs.length+3) := by
+  let w := List.replicate n true ++ ((xs.flatMap unary).reverse ++ [])
+  have len : w.length = n+(xs.flatMap unary).length := by simp [w]
+  rw [show 4*((xs.flatMap unary).length+n)+xs.length+3 =
+    (2*(xs.flatMap unary).length+xs.length+1)+(2*n+1+(2*w.length+1)) by omega]
+  refine Runs.seq (skip_run xs _ _ _) (Runs.seq (transfer_run true n _ _ _) ?_)
+  simpa [w,unary,List.append_assoc] using restore_run w (false :: r) (unary n ++ a)
+
+theorem lookup_list (l : List ℕ) (i : ℕ) (h : i < l.length) (a : Word) :
+    ∃ k ≤ 5*(l.flatMap unary).length,
+      Runs lookup ![l.flatMap unary,unary i ++ a,[]]
+        ![l.flatMap unary,unary l[i] ++ a,[]] k := by
+  have split : l = l.take i ++ (l[i] :: l.drop (i+1)) := by
+    rw [← List.drop_eq_getElem_cons h,List.take_append_drop]
+  have e := congrArg (List.flatMap unary) split
+  simp only [List.flatMap_append,List.flatMap_cons] at e
+  have len : ∀ xs : List ℕ,xs.length ≤ (xs.flatMap unary).length := by
+    intro xs
+    induction xs with
+    | nil => simp
+    | cons x xs ih =>
+      rw [List.length_cons,List.flatMap_cons,List.length_append]
+      have : (unary x).length = x+1 := by simp [unary]
+      omega
+  have p := len (l.take i)
+  have q : (unary l[i]).length = l[i]+1 := by simp [unary]
+  refine ⟨4*(((l.take i).flatMap unary).length+l[i])+(l.take i).length+3,?_,?_⟩
+  · rw [e,List.length_append,List.length_append];omega
+  · rw [e]
+    simpa only [List.length_take_of_le h.le] using
+      lookup_run (l.take i) l[i] ((l.drop (i+1)).flatMap unary) a
+
+theorem lookup_item (t : Triples) (i : Fin (3*t.m)) (a : Word) :
+    let input := unary t.m ++ unary t.target ++ (List.ofFn t.item).flatMap unary
+    ∃ k ≤ 5*input.length, Runs lookup ![input,unary (i.val+2) ++ a,[]]
+      ![input,unary (t.item i) ++ a,[]] k := by
+  have h : i.val+2 < (t.m :: t.target :: List.ofFn t.item).length := by
+    simp only [List.length_cons,List.length_ofFn];omega
+  simpa [List.flatMap_cons,List.append_assoc] using
+    lookup_list (t.m :: t.target :: List.ofFn t.item) (i.val+2) h a
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

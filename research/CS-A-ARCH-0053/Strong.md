@@ -248,3 +248,13 @@ state preserves all stacks. `StackCode.readField_run` consumes one
 unary field, pushes its n marks onto stack 1 and preserves stack 2
 and the input suffix in exactly 2n + 2 transitions. The remaining
 reduction program and its total transition bound are still required.
+
+`StackCode.lookup_item` reads a labelled weight without consuming the
+input. Stack 0 holds the original word, stack 1 holds unary(i+2)
+followed by an arbitrary suffix, and stack 2 starts empty. The two
+leading fields are m and the target. The routine replaces the index
+by unary(item i), preserving the suffix and restoring stacks 0 and 2.
+For p bits preceding a field of value n at zero-based field index j,
+`lookup_run` counts 4(p+n)+j+3 transitions. This is at most five times
+the input bit length for every valid index. The bound excludes setting
+up the index and processing the returned weight.
