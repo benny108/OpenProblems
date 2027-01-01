@@ -1,18 +1,42 @@
 """Exact arithmetic checks on the reduction. No GPU access."""
 from strong import compile_instance
 from waves import cost
+from math import isqrt
 
 
 def verify(x):
     ps = x.heights[:-1]
-    for length, _, role, tag in x.rows:
+    assert len(ps) == len(x.edges) == len(set(ps))
+    assert x.heights[-1] == 3 and 3 not in ps
+    assert all(p>3 and all(p%i for i in range(2,isqrt(p)+1)) for p in ps)
+    W = x.width
+    K = max(row[0] for row in x.rows)
+    assert [r[0] for r in x.rows] == sorted((r[0] for r in x.rows),reverse=True)
+    assert sum(l*m for l,m,_,_ in x.rows) == W*sum(x.heights)
+    assert x.params == (K+2,(len(ps)+2)*(K+2),1,1)
+    assert x.deadline == x.params[1]*sum(x.heights)+(len(ps)+1)*(K+2)+K+1
+    def charges(role):
+        pairs = [(i,l*m) for l,m,r,i in x.rows if r==role]
+        assert len(dict(pairs))==len(pairs)
+        return dict(pairs)
+    elements, dummy, anchors = map(charges,('element','dummy','anchor'))
+    assert set(elements) == {v for edge in x.edges for v in edge}
+    assert set(dummy) == set(range(len(ps)))
+    assert set(anchors) == set(range(len(ps)+1))
+    assert min(anchors.values())>W
+    for j,edge in enumerate(x.edges):
+        assert dummy[j] == sum(elements[v] for v in edge)
+        assert anchors[j]+dummy[j] == ps[j]*W
+    assert anchors[len(ps)]+sum(elements.values()) == 3*W
+    for length, mult, role, tag in x.rows:
+        assert length>0 and mult>0 and (role=='anchor' or mult==1)
         allowed = {h for h in x.heights if length % h == 0}
         if role == 'element':
             assert allowed == {ps[j] for j,e in enumerate(x.edges) if tag in e}
         if role == 'dummy':
             assert allowed == {3, ps[tag]}
         if role == 'anchor':
-            assert allowed == {x.heights[tag]}
+            assert length == x.heights[tag] and allowed == {x.heights[tag]}
 
 
 def check():

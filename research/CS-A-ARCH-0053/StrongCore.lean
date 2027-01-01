@@ -765,3 +765,392 @@ theorem anchorCount {m W : ℕ} (p r : Fin (m+1) → ℕ)
   simp only [eq,sum_const,card_univ,Fintype.card_fin,smul_eq_mul] at cap
   exact ⟨by omega,eq⟩
 end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+variable {I : Type} [Fintype I]
+
+def bucket (f w : I → ℕ) (h : ℕ) := ∑ i ∈ univ.filter (fun i => f i = h),w i
+
+theorem fillAll (P : Finset ℕ) (f w : I → ℕ) (W : ℕ) (pos : ∀ i, 0 < w i)
+    (lo : ∀ h ∈ P, W ≤ bucket f w h) (cap : ∑ i,w i ≤ P.card*W) :
+    (∀ h ∈ P, bucket f w h = W) ∧ ∀ i, f i ∈ P := by
+  have total : ∑ h ∈ P, bucket f w h = ∑ i, if f i ∈ P then w i else 0 := by
+    simp only [bucket,sum_filter]
+    rw [sum_comm]
+    simp [sum_ite_eq]
+  have bound (i) (_ : i ∈ (univ : Finset I)) : (if f i ∈ P then w i else 0) ≤ w i := by
+    split <;> simp
+  have a := sum_le_sum bound
+  have b := sum_le_sum lo
+  have u : (∑ _ ∈ P,W) = P.card*W := by simp
+  have eq : ∑ _ ∈ P,W = ∑ h ∈ P,bucket f w h :=
+    le_antisymm b (by rw [total,u];exact a.trans cap)
+  refine ⟨fun h hh => ((sum_eq_sum_iff_of_le lo).mp eq h hh).symm,?_⟩
+  intro i
+  have c := (sum_eq_sum_iff_of_le bound).mp
+    (le_antisymm a (by rw [← total,← eq,u];exact cap)) i (mem_univ i)
+  by_contra no
+  simp [no] at c
+  have := pos i
+  omega
+
+def ExactBins (b : Batch) (P : Finset ℕ) : Prop :=
+  ∃ f : Fin b.B → ℕ, (∀ i, f i ∈ P ∧ f i ∣ b.L i) ∧ ∀ h ∈ P, bucket f b.L h = h*b.W
+
+theorem forcedBins (b : Batch) (P : Finset ℕ) (prime : ∀ h ∈ P,Nat.Prime h)
+    (anchors : ∀ h ∈ P, b.W < bucket b.L (fun _ => h) h)
+    (p : Plan b) (tight : heightSum b p * b.W ≤ ∑ i,b.L i)
+    (cap : layer b p 0 ≤ P.card) : ExactBins b P := by
+  let a := fun i => ceilQ (b.L i) (count p i)
+  let load := bucket a (count p)
+  have div (i) : a i ∣ b.L i := ⟨count p i,((saturated b p tight).1 i).symm⟩
+  have regular (h) (hh : h ∈ P) : b.W ∣ load h := by
+    have pos := (prime h hh).pos
+    have z : h-1+1 = h := by omega
+    have r := fullBins b p tight (h-1)
+    simp only [blocksAt,z] at r
+    simpa only [load,bucket,sum_filter,a] using r
+  let f := fun i => if a i = 1 ∧ load (b.L i) = 0 then b.L i else a i
+  have redirected (h) (hh : h ∈ P) (zero : load h = 0) :
+      b.W < bucket f (count p) h := by
+    apply lt_of_lt_of_le (anchors h hh)
+    simp only [bucket,sum_filter]
+    apply sum_le_sum
+    intro i _
+    by_cases eq : b.L i = h
+    · have ai : a i = 1 := by
+        rcases (Nat.dvd_prime (prime h hh)).mp (eq ▸ div i : a i ∣ h) with v|v
+        · exact v
+        have le : count p i ≤ load h :=
+          single_le_sum (f:=count p) (fun _ _ => Nat.zero_le _)
+            (mem_filter.mpr ⟨mem_univ _,v⟩)
+        have pos : 0 < count p i := Nat.succ_pos _
+        omega
+      have t : a i * count p i = b.L i := (saturated b p tight).1 i
+      rw [ai,one_mul,eq] at t
+      simp [f,ai,eq,zero,t]
+    simp [eq]
+  have lower (h) (hh : h ∈ P) : load h ≤ bucket f (count p) h := by
+    unfold load bucket
+    apply sum_le_sum_of_subset
+    intro i hi
+    have x := (mem_filter.mp hi).2
+    have y := (prime h hh).one_lt
+    simp [f,x,show h ≠ 1 by omega]
+  have lo (h) (hh : h ∈ P) : b.W ≤ bucket f (count p) h := by
+    by_cases z : load h = 0
+    · exact (redirected h hh z).le
+    exact (Nat.le_of_dvd (Nat.pos_of_ne_zero z) (regular h hh)).trans (lower h hh)
+  have limit : ∑ i,count p i ≤ P.card*b.W := by
+    apply (ceilSpec b.widthPos _ _).mp
+    simpa only [layer,zero_mul,b.lengthsPos,↓reduceIte] using cap
+  obtain ⟨full,mem⟩ := fillAll P f (count p) b.W (fun _ => Nat.succ_pos _) lo limit
+  have nonzero (h) (hh : h ∈ P) : load h ≠ 0 :=
+    fun z => (redirected h hh z).ne (full h hh).symm
+  have same : f = a := by
+    funext i
+    have t := mem i
+    unfold f at t ⊢
+    split <;> rename_i c
+    · simp only [c] at t
+      exact (nonzero _ t c.2).elim
+    rfl
+  rw [same] at full mem
+  refine ⟨a,fun i => ⟨mem i,div i⟩,?_⟩
+  intro h hh
+  rw [← full h hh]
+  unfold bucket
+  rw [mul_sum]
+  apply sum_congr rfl
+  intro i hi
+  rw [← (mem_filter.mp hi).2]
+  exact ((saturated b p tight).1 i).symm
+
+theorem fromBins (b : Batch) (P : Finset ℕ) (prime : ∀ h ∈ P,Nat.Prime h)
+    (bins : ExactBins b P) :
+    ∃ p : Plan b, heightSum b p ≤ ∑ h ∈ P,h ∧ layer b p 0 ≤ P.card := by
+  obtain ⟨f,valid,full⟩ := bins
+  have pos (i) := (prime _ (valid i).1).pos
+  have mul (i) : f i * (b.L i / f i) = b.L i := Nat.mul_div_cancel' (valid i).2
+  have kp (i) : 1 ≤ b.L i / f i := Nat.div_pos (Nat.le_of_dvd (b.lengthsPos i) (valid i).2) (pos i)
+  let p : Plan b := fun i => ⟨b.L i/f i-1,by
+    have := kp i
+    have := Nat.div_le_self (b.L i) (f i)
+    omega⟩
+  have cm (i) : f i * count p i = b.L i := by
+    unfold count p
+    simp only [Nat.sub_add_cancel (kp i),mul]
+  have slot (h) (hh : h ∈ P) : bucket f (count p) h = b.W := by
+    apply Nat.eq_of_mul_eq_mul_left (prime h hh).pos
+    rw [← full h hh]
+    unfold bucket
+    rw [mul_sum]
+    exact sum_congr rfl fun i hi => by rw [← (mem_filter.mp hi).2];exact cm i
+  have bound (t : ℕ) : layer b p t ≤ (P.filter fun h => t < h).card := by
+    apply (ceilSpec b.widthPos _ _).mpr
+    apply le_of_eq
+    have h (i) : t * count p i < b.L i ↔ t < f i := by
+      have u : 0 < count p i := Nat.succ_pos _
+      exact (cm i) ▸ (Nat.mul_lt_mul_right u : t * count p i < f i * count p i ↔ t < f i)
+    calc
+      _ = ∑ i, if t < f i then count p i else 0 := by simp only [h]
+      _ = ∑ j ∈ P.filter (fun j => t < j),bucket f (count p) j := by
+        unfold bucket
+        simp only [sum_filter (fun i => f i = _) (count p)]
+        rw [sum_comm]
+        apply sum_congr rfl
+        intro i _
+        simp [sum_ite_eq,(valid i).1]
+      _ = (P.filter fun j => t < j).card * b.W := by
+        rw [sum_congr rfl (g:=fun _ => b.W) (fun j hj => slot j (mem_filter.mp hj).1)]
+        simp
+  refine ⟨p,?_,(bound 0).trans (card_filter_le _ _)⟩
+  unfold heightSum
+  apply le_trans (sum_le_sum fun t _ => bound t)
+  have z (t : ℕ) : (P.filter fun j => t < j).card = ∑ j ∈ P, if t < j then 1 else 0 := by simp
+  simp only [z]
+  rw [sum_comm]
+  apply sum_le_sum
+  intro h _
+  rw [sum_boole,Nat.cast_id]
+  exact le_trans (card_le_card (show _ ⊆ range h from fun _ u =>
+    mem_range.mpr (mem_filter.mp u).2)) (card_range h).le
+
+theorem scheduleIff (b : Batch) (P : Finset ℕ) (prime : ∀ h ∈ P,Nat.Prime h)
+    (anchors : ∀ h ∈ P, b.W < bucket b.L (fun _ => h) h)
+    (K m : ℕ) (kmax : ∀ i, b.L i ≤ K) (size : P.card = m+1)
+    (vol : ∑ i,b.L i = (∑ h ∈ P,h)*b.W) :
+    (∃ p : Plan b, cost b 1 ⟨K+2,((m:ℝ)+2)*(K+2),1,by
+      exact ⟨by positivity,by positivity,one_pos⟩⟩ p ≤
+      ((m:ℝ)+2)*(K+2)*(∑ h ∈ P,h : ℕ) + (m+1:ℝ)*(K+2)+K+1) ↔ ExactBins b P := by
+  constructor
+  · rintro ⟨p,h⟩
+    obtain ⟨height,cap⟩ := deadlineForces b p K _ m vol h
+    exact forcedBins b P prime anchors p (by rw [height,vol]) (by rwa [size])
+  intro bins
+  obtain ⟨p,height,cap⟩ := fromBins b P prime bins
+  rw [size] at cap
+  have u : fan b p ≤ K := Finset.sup_le fun i _ => (p i).isLt.trans_le (kmax i)
+  have d : (if 1 < fan b p then (1:ℝ)+1*fan b p else 0) ≤ (K:ℝ)+1 := by
+    have z : (fan b p:ℝ) ≤ K := by exact_mod_cast u
+    split <;> linarith
+  refine ⟨p,?_⟩
+  simp only [cost]
+  have a : (layer b p 0:ℝ) ≤ (m:ℝ)+1 := by exact_mod_cast cap
+  have t : (heightSum b p:ℝ) ≤ (↑(∑ h ∈ P,h : ℕ):ℝ) := by exact_mod_cast height
+  linarith [mul_le_mul_of_nonneg_left a (show 0 ≤ (K:ℝ)+2 by positivity),
+    mul_le_mul_of_nonneg_left t (show 0 ≤ ((m:ℝ)+2)*(K+2) by positivity)]
+end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+variable {V A : Type} [Fintype V] [Fintype A]
+
+def covers (D : Finset ℕ) (E : ℕ → Finset V) : Prop :=
+  ∃ f : V → ℕ, (∀ v, f v ∈ D) ∧ ∀ h ∈ D,
+    (univ.filter fun v => f v = h) = E h ∨ (univ.filter fun v => f v = h) = ∅
+
+def mass (E : ℕ → Finset V) (w : V → ℕ) (h : ℕ) := ∑ i ∈ E h,w i
+
+omit [Fintype V] in
+theorem allOrNone (w : V → ℕ) (pos : ∀ v, 0 < w v)
+    (S T : Finset V) (sub : S ⊆ T)
+    (h : (∑ v ∈ S,w v) = ∑ v ∈ T,w v ∨ (∑ v ∈ S,w v) = 0) :
+    S = T ∨ S = ∅ := by
+  classical
+  rcases h with h|h
+  · left
+    have a := sum_sdiff (f:=w) sub
+    apply Subset.antisymm sub
+    intro v hv
+    by_contra no
+    have z := single_le_sum (f:=w) (fun _ _ => Nat.zero_le _)
+      (show v ∈ T \ S from mem_sdiff.mpr ⟨hv,no⟩)
+    have := pos v
+    omega
+  right
+  apply eq_empty_of_forall_notMem
+  intro v hv
+  have z := single_le_sum (f:=w) (fun _ _ => Nat.zero_le _) hv
+  have := pos v
+  omega
+
+theorem binCover (b : Batch) (D : Finset ℕ) (out : 3 ∉ D)
+    (E : ℕ → Finset V) (w : V → ℕ) (a : A → ℕ)
+    (e : (V ⊕ (↥D ⊕ A)) ≃ Fin b.B)
+    (vl : ∀ v, b.L (e (.inl v)) = w v)
+    (dl : ∀ j, b.L (e (.inr (.inl j))) = mass E w j.val)
+    (al : ∀ i, b.L (e (.inr (.inr i))) = a i)
+    (prime : ∀ h ∈ insert 3 D, Nat.Prime h)
+    (anchor : ∀ i, a i ∈ insert 3 D)
+    (element : ∀ v, ¬ 3 ∣ w v)
+    (inc : ∀ v, ∀ h ∈ D, h ∣ w v ↔ v ∈ E h)
+    (dummy : ∀ j ∈ D, 3 ∣ mass E w j ∧ ∀ h ∈ D, h ∣ mass E w j ↔ h = j)
+    (space : ∀ h ∈ D, bucket a a h + mass E w h = h*b.W)
+    (sink : bucket a a 3 + (∑ v,w v) = 3*b.W) :
+    ExactBins b (insert 3 D) ↔ covers D E := by
+  classical
+  let P := insert 3 D
+  have wp (v) : 0 < w v := by rw [← vl];exact b.lengthsPos _
+  have ne (j : ↥D) : j.val ≠ 3 := fun h => out (h ▸ j.property)
+  have split (u : Fin b.B → ℕ)
+      (f : V → ℕ) (d : ↥D → ℕ)
+      (fv : ∀ v, u (e (.inl v)) = f v)
+      (fd : ∀ j, u (e (.inr (.inl j))) = d j)
+      (fa : ∀ i, u (e (.inr (.inr i))) = a i) (h : ℕ) :
+      bucket u b.L h = bucket f w h + (bucket d (fun j => mass E w j.val) h + bucket a a h) := by
+    simp only [bucket,sum_filter]
+    rw [← Equiv.sum_comp e,Fintype.sum_sum_type,Fintype.sum_sum_type]
+    simp only [fv,fd,fa,vl,dl,al]
+  have localSum (d : ↥D → ℕ) (legal : ∀ j,d j = 3 ∨ d j = j.val) (j : ↥D) :
+      bucket d (fun i => mass E w i.val) j.val =
+      if d j = j.val then mass E w j.val else 0 := by
+    unfold bucket
+    rw [sum_filter,sum_eq_single_of_mem j (mem_univ _)]
+    intro i _ hij
+    have aux : d i ≠ j.val := by
+      rcases legal i with h|h
+      · exact h ▸ (ne j).symm
+      rw [h]
+      exact fun eq => hij (Subtype.ext eq)
+    simp [aux]
+  constructor
+  · rintro ⟨u,valid,full⟩
+    let f := fun v => u (e (.inl v))
+    let d := fun j => u (e (.inr (.inl j)))
+    have fs (v) : f v ∈ D ∧ f v ∣ w v := by
+      have z := valid (e (.inl v))
+      rw [vl] at z
+      exact ⟨(mem_insert.mp z.1).resolve_left (fun t => element v (t ▸ z.2)),z.2⟩
+    have ds (j : ↥D) : d j = 3 ∨ d j = j.val := by
+      have z := valid (e (.inr (.inl j)))
+      rw [dl] at z
+      exact (mem_insert.mp z.1).imp_right fun h => ((dummy _ j.property).2 _ h).mp z.2
+    have fa (i) : u (e (.inr (.inr i))) = a i := by
+      have z := valid (e (.inr (.inr i)))
+      rw [al] at z
+      exact ((Nat.dvd_prime (prime _ (anchor i))).mp z.2).resolve_left
+        (prime _ z.1).one_lt.ne'
+    refine ⟨f,fun v => (fs v).1,?_⟩
+    intro h hh
+    apply allOrNone w wp
+    · intro v hv
+      have hv' : f v = h := (mem_filter.mp hv).2
+      exact (inc v h hh).mp (hv' ▸ (fs v).2)
+    have z := full h (mem_insert_of_mem hh)
+    rw [split u f d (fun _ => rfl) (fun _ => rfl) fa,localSum d ds ⟨h,hh⟩] at z
+    have t := space h hh
+    change bucket f w h = mass E w h ∨ bucket f w h = 0
+    change bucket f w h + ((if d ⟨h,hh⟩ = h then mass E w h else 0) + bucket a a h) = h*b.W at z
+    split at z
+    · right;omega
+    · left;omega
+  · rintro ⟨f,mem,cover⟩
+    let F := fun h => univ.filter fun v => f v = h
+    let d := fun j : ↥D => if F j.val = E j.val then 3 else j.val
+    let u := fun i : Fin b.B => Sum.elim f (Sum.elim d a) (e.symm i)
+    have fv (v) : u (e (.inl v)) = f v := by simp [u]
+    have fd (j) : u (e (.inr (.inl j))) = d j := by simp [u]
+    have fa (i) : u (e (.inr (.inr i))) = a i := by simp [u]
+    have legal (j) : d j = 3 ∨ d j = j.val := by unfold d;split <;> simp
+    have rest (j : ↥D) (q : F j.val ≠ E j.val) : F j.val = ∅ :=
+      (cover _ j.property).resolve_left q
+    refine ⟨u,?_,?_⟩
+    · intro i
+      obtain ⟨v,rfl⟩ := e.surjective i
+      rcases v with v|j|i
+      · rw [fv,vl]
+        have h : v ∈ F (f v) := mem_filter.mpr ⟨mem_univ _,rfl⟩
+        have eq : F (f v) = E (f v) := (cover _ (mem v)).resolve_right
+          (fun t => (notMem_empty v) (t ▸ h))
+        rw [eq] at h
+        exact ⟨mem_insert_of_mem (mem v),(inc v _ (mem v)).mpr h⟩
+      · rw [fd,dl]
+        rcases legal j with t|t
+        · rw [t]
+          exact ⟨mem_insert_self _ _,(dummy _ j.property).1⟩
+        rw [t]
+        exact ⟨mem_insert_of_mem j.property,((dummy _ j.property).2 _ j.property).mpr rfl⟩
+      rw [fa,al]
+      exact ⟨anchor i,dvd_refl _⟩
+    intro h hh
+    rw [split u f d fv fd fa]
+    rcases mem_insert.mp hh with rfl|hD
+    · have z : bucket f w 3 = 0 := by
+        apply sum_eq_zero
+        intro v hv
+        have t : f v = 3 := (mem_filter.mp hv).2
+        exact (out (t ▸ mem v)).elim
+      have total : bucket d (fun j => mass E w j.val) 3 = ∑ v,w v := by
+        have t : (∑ v,w v) = ∑ j : ↥D, bucket f w j.val := by
+          rw [← sum_fiberwise_of_maps_to (s:=univ) (t:=D) (g:=f) (fun v _ => mem v) w]
+          exact (sum_attach D (bucket f w)).symm
+        rw [t]
+        unfold bucket
+        rw [sum_filter]
+        apply sum_congr rfl
+        intro j _
+        change (if d j = 3 then mass E w j.val else 0) = ∑ v ∈ F j.val,w v
+        by_cases h : F j.val = E j.val
+        · simp [d,h,mass]
+        rw [rest j h]
+        simp [d,h,ne j]
+      rw [z,total]
+      omega
+    let j : ↥D := ⟨h,hD⟩
+    rw [localSum d legal j]
+    have t := space h hD
+    by_cases ht : F h = E h
+    · have mt : bucket f w h = mass E w h := congrArg (fun s => ∑ v ∈ s,w v) ht
+      have dj : d j ≠ h := by simp [d,j,ht,(ne j).symm]
+      change bucket f w h + ((if d j = h then mass E w h else 0) + bucket a a h) = _
+      simp only [mt,dj,↓reduceIte]
+      omega
+    have mt : bucket f w h = 0 := by
+      change ∑ v ∈ F h,w v = _
+      rw [rest j ht];simp
+    have dj : d j = h := by simp [d,j,ht]
+    change bucket f w h + ((if d j = h then mass E w h else 0) + bucket a a h) = _
+    simp only [mt,dj,↓reduceIte]
+    omega
+theorem coverSchedule (b : Batch) (D : Finset ℕ) (out : 3 ∉ D)
+    (E : ℕ → Finset V) (w : V → ℕ) (a : A → ℕ)
+    (e : (V ⊕ (↥D ⊕ A)) ≃ Fin b.B)
+    (vl : ∀ v, b.L (e (.inl v)) = w v)
+    (dl : ∀ j, b.L (e (.inr (.inl j))) = mass E w j.val)
+    (al : ∀ i, b.L (e (.inr (.inr i))) = a i)
+    (prime : ∀ h ∈ insert 3 D, Nat.Prime h)
+    (anchor : ∀ i, a i ∈ insert 3 D)
+    (element : ∀ v, ¬ 3 ∣ w v)
+    (inc : ∀ v, ∀ h ∈ D, h ∣ w v ↔ v ∈ E h)
+    (dummy : ∀ j ∈ D, 3 ∣ mass E w j ∧ ∀ h ∈ D, h ∣ mass E w j ↔ h = j)
+    (space : ∀ h ∈ D, bucket a a h + mass E w h = h*b.W)
+    (sink : bucket a a 3 + (∑ v,w v) = 3*b.W)
+    (many : ∀ h ∈ insert 3 D, b.W < bucket a a h)
+    (K : ℕ) (kmax : ∀ i, b.L i ≤ K) :
+    (∃ p : Plan b, cost b 1 ⟨K+2,((D.card:ℝ)+2)*(K+2),1,by
+      exact ⟨by positivity,by positivity,one_pos⟩⟩ p ≤
+      ((D.card:ℝ)+2)*(K+2)*(∑ h ∈ (insert 3 D),h : ℕ) + (D.card+1:ℝ)*(K+2)+K+1) ↔ covers D E := by
+  have anchors (h) (hh : h ∈ insert 3 D) : b.W < bucket b.L (fun _ => h) h := by
+    apply lt_of_lt_of_le (many h hh)
+    simp only [bucket,sum_filter]
+    rw [← Equiv.sum_comp e,Fintype.sum_sum_type,Fintype.sum_sum_type]
+    simp only [al]
+    apply le_trans _ (Nat.le_add_left _ _)
+    apply le_trans _ (Nat.le_add_left _ _)
+    apply sum_le_sum
+    intro i _
+    by_cases hi : a i = h <;> simp [hi]
+  have total : (∑ h ∈ insert 3 D,bucket a a h) = ∑ i,a i :=
+    sum_fiberwise_of_maps_to (g:=a) (fun i _ => anchor i) a
+  have du : (∑ j : ↥D,mass E w j.val) = ∑ j ∈ D,mass E w j := sum_attach D (mass E w)
+  have z := sum_congr (rfl : D = D) space
+  rw [sum_add_distrib,← sum_mul] at z
+  rw [sum_insert out] at total
+  have vol : (∑ i,b.L i) = (∑ h ∈ insert 3 D,h)*b.W := by
+    rw [← Equiv.sum_comp e,Fintype.sum_sum_type,Fintype.sum_sum_type]
+    simp only [vl,dl,al,du]
+    rw [sum_insert out,add_mul]
+    omega
+  exact (scheduleIff b (insert 3 D) prime anchors K D.card kmax (card_insert_of_notMem out) vol).trans
+    (binCover b D out E w a e vl dl al prime anchor element inc dummy space sink)
+end Boundless.Curated.CS_A_ARCH_0053

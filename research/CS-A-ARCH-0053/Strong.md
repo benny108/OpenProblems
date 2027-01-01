@@ -141,9 +141,25 @@ by the proof above. Run python3 test_strong.py for exact consistency checks.
 The negative examples test source structure, not an exhaustive search of
 all schedules.
 
-[StrongCore.lean](StrongCore.lean) includes the proposed model. Theorems
-deadlineForces, saturated and fullBins verify the two budget bounds,
-item divisibility and exact height-bin multiples. The abstract counting
-step anchorCount rules out missing heights given their unit-block charges.
-The gadgets, construction of the stack machine and its polynomial running
-time are not formalized. This is not a Lean proof of StrongHard.
+[StrongCore.lean](StrongCore.lean) contains the proposed model followed
+by the theorem `coverSchedule`. It takes a sorted batch and a bijection
+from element, dummy and anchor labels to batch positions. It assumes
+the prime and divisibility conditions in Section 2, the anchor capacities
+in Section 3, anchor volume above W per target height, and an upper
+bound K on the lengths. It derives total volume and proves deadline
+feasibility **if and only if** the labelled sets admit an exact cover.
+The predicate `covers` assigns each element to exactly one index and
+requires each fiber to be the entire corresponding set or empty.
+
+The checked proof factors through `ExactBins`. In the reverse direction
+`forcedBins` redirects unit blocks of absent prime heights back to their
+labels for counting. Each label then accounts for at least W blocks,
+strictly more if absent. The total budget forces equality and leaves no
+unassigned blocks. In the forward direction `fromBins` constructs the
+splits and proves the wave bounds using the layer formula. Theorem
+`binCover` handles both directions of the element and dummy assignment.
+
+The code checks the construction hypotheses on finite examples. Their
+general realization by the clone and prime selection algorithms, and the
+polynomial-time stack machine, still require formal proofs. In particular
+`coverSchedule` does not by itself prove `StrongHard`.
