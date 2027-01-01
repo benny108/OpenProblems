@@ -538,3 +538,22 @@ It preserves the original-edge prefix on the third stack. The theorem
 `siteProduct_run` composes this construction with the bridge scan and
 prime product. Constructing the two unary offsets from the degree table
 and arranging the remaining input stacks are still separate obligations.
+
+### Locating a site from the degree table
+
+Read the row number and the slot as two zero-based unary indices.
+For each preceding row, transfer all its marks into the left count.
+In the target row, consume one mark per slot before the target,
+skip the target itself, and start a new count. The residual row
+may be empty. Process it before the loop over later positive rows
+so that its delimiter cannot be mistaken for the table terminator.
+The resulting counts on stack two are R then L. Reflecting the site
+constructor leaves the original-edge prefix underneath untouched.
+
+For total degree S and N = 3m rows, `offsets_vertex` takes exactly
+2S + 3N + 3 transitions. Including delimiter removal and site
+construction, `locateSite_run` takes 4S + 3N + 6. The composed
+`degreeProduct_run` now needs no supplied offsets. It still expects
+two copies of the delimited degree table, the label count, prime
+output, vertex indices and reversed original-edge prefix in the
+specified layout. Preparing this layout remains a separate step.

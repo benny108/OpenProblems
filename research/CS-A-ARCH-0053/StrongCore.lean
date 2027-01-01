@@ -5881,3 +5881,151 @@ theorem siteProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
   exact ⟨_,by omega,Runs.seq (makeSite_run (beforeSite t v) (afterSite t v) _ _ _) q⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def sumRows (front : Bool) := Code.loop (fun h => (if front then h 1 else h 0) == some true)
+  (.seq (transfer false) (.atom fun h => ![[],if front then [] else keep h 1,keep h 2]))
+
+theorem sumRows_run (front : Bool) (xs : List ℕ) (r a b : Word)
+    (pos : 0 ∉ xs) (stop : front = false → r.head? = some false) :
+    Runs (sumRows front)
+      ![xs.flatMap unary ++ r,if front then unary xs.length ++ a else a,b]
+      ![r,if front then false :: a else a,List.replicate xs.sum true ++ b]
+      (2*xs.sum+3*xs.length+1) := by
+  induction xs generalizing b with
+  | nil =>
+    cases front
+    · apply Runs.stop;simp [heads,stop rfl]
+    · exact Runs.stop rfl
+  | cons n xs ih =>
+    have hn : 0 < n := Nat.pos_of_ne_zero (by intro e;apply pos;simp [e])
+    let y := xs.flatMap unary ++ r
+    let w := if front then unary xs.length ++ a else a
+    let z := List.replicate n true ++ b
+    have e : (if front then unary (xs.length+1) ++ a else a) =
+        (if front then true :: w else w) := by cases front <;> simp [w,unary,List.replicate_succ]
+    have p : Runs (.atom fun h => ![[],if front then [] else keep h 1,keep h 2])
+        ![false :: y,if front then true :: w else w,z] ![y,w,z] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases front <;> cases w <;> cases z <;> rfl
+    rw [List.flatMap_cons,List.append_assoc,List.length_cons,e,List.sum_cons,
+      Nat.add_comm n xs.sum,List.replicate_add,List.append_assoc,
+      show 2*(xs.sum+n)+3*(xs.length+1)+1 = 1+(2*n+1+1)+(2*xs.sum+3*xs.length+1) by omega]
+    refine Runs.more ?_ (Runs.seq (transfer_run false n y _ b) p)
+      (ih z (fun h => pos (List.mem_cons_of_mem _ h)))
+    cases front
+    · obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
+      simp [heads,unary,List.replicate_succ]
+    · rfl
+
+def splitSlot := Code.loop (fun h => h 1 == some true)
+  (.atom fun h => ![[],[],true :: keep h 2])
+
+theorem splitSlot_run (i j : ℕ) (r a b : Word) :
+    Runs splitSlot ![unary (i+j+1) ++ r,unary i ++ a,b]
+      ![true :: (unary j ++ r),false :: a,List.replicate i true ++ b] (2*i+1) := by
+  induction i generalizing b with
+  | zero =>
+    rw [Nat.zero_add,show unary (j+1) ++ r = true :: (unary j ++ r) by simp [unary,List.replicate_succ]]
+    exact Runs.stop rfl
+  | succ i ih =>
+    rw [List.replicate_succ',List.append_assoc,show 2*(i+1)+1 = 1+1+(2*i+1) by omega]
+    refine Runs.more (by simp [heads,unary,List.replicate_succ]) (atomEq ?_) (ih (true :: b))
+    rw [show i+1+j+1 = i+j+1+1 by omega]
+    funext k;fin_cases k <;> cases b <;> simp [applyTop,heads,keep,unary,List.replicate_succ]
+
+def offsets := Code.seq (push [] [] [false]) (.seq (sumRows true) (.seq popOne
+  (.seq splitSlot (.seq (.atom fun h => ![[],[],false :: keep h 2])
+  (.seq (transfer false) (.seq dropHead (sumRows false)))))))
+
+theorem offsets_run (xs ys : List ℕ) (i j : ℕ) (r a b : Word)
+    (hx : 0 ∉ xs) (hy : 0 ∉ ys) :
+    Runs offsets ![(xs ++ (i+j+1) :: ys).flatMap unary ++ false :: r,
+      unary xs.length ++ (unary i ++ a),b]
+      ![false :: r,a,unary (j+ys.sum) ++ (unary (xs.sum+i) ++ b)]
+      (2*(xs.sum+i+j+ys.sum)+3*(xs.length+ys.length)+8) := by
+  let y := ys.flatMap unary ++ false :: r
+  let w := unary (i+j+1) ++ y
+  let l := List.replicate xs.sum true ++ false :: b
+  let z := List.replicate i true ++ l
+  have p : Runs popOne ![w,false :: (unary i ++ a),l] ![w,unary i ++ a,l] 1 := by
+    apply atomEq;funext k;fin_cases k <;> cases w <;> cases l <;> rfl
+  have q : Runs (.atom fun h => ![[],[],false :: keep h 2])
+      ![true :: (unary j ++ y),false :: a,z] ![unary j ++ y,a,false :: z] 1 := by
+    apply atomEq;funext k;fin_cases k <;> cases z <;> rfl
+  have d (c : Word) : Runs dropHead ![false :: y,a,c] ![y,a,c] 1 := by
+    apply atomEq;funext k;fin_cases k <;> cases a <;> cases c <;> rfl
+  have u := sumRows_run false ys (false :: r) a (List.replicate j true ++ false :: z) hy (by intro;rfl)
+  have eq : List.replicate ys.sum true ++ (List.replicate j true ++ false :: z) =
+      unary (j+ys.sum) ++ (unary (xs.sum+i) ++ b) := by
+    rw [Nat.add_comm j,Nat.add_comm xs.sum]
+    simp only [unary,List.replicate_add,List.append_assoc,List.singleton_append,z,l]
+  rw [eq] at u
+  rw [List.flatMap_append,List.flatMap_cons,List.append_assoc,List.append_assoc]
+  convert Runs.seq (push_run [] [] [false] _ _ b)
+    (Runs.seq (sumRows_run true xs w (unary i ++ a) _ hx (by simp)) (Runs.seq p
+      (Runs.seq (splitSlot_run i j y a l) (Runs.seq q
+        (Runs.seq (transfer_run false j y a _) (Runs.seq (d _) u)))))) using 1
+  all_goals first | rfl | omega
+
+theorem offsets_vertex (h : 0 ∉ counts t) (v : Vertex t) (r a b : Word) :
+    Runs offsets ![degreeWord t ++ false :: r,unary (rowOf v).val ++ (unary (slotOf v) ++ a),b]
+      ![false :: r,a,unary (afterSite t v) ++ (unary (beforeSite t v) ++ b)]
+      (2*(counts t).sum+3*(3*t.m)+3) := by
+  let us := List.finRange (3*t.m)
+  let m := (rowOf v).val
+  let xs := (us.take m).map (fun u => degreeOf (t:=t) u)
+  let ys := (us.drop (m+1)).map (fun u => degreeOf (t:=t) u)
+  let i := slotOf v
+  let j := degreeOf (t:=t) (rowOf v) - i - 1
+  have e : counts t = xs ++ (i+j+1) :: ys := by
+    unfold counts
+    rw [splitRows (t:=t) (rowOf v),List.map_append,List.map_cons]
+    have lt := slot_lt h v
+    have eq : degreeOf (t:=t) (rowOf v) = i+j+1 := by unfold j i;omega
+    rw [eq]
+  have l : xs.length = m := by simp [xs,us,m]
+  have d : degreeWord t = (counts t).flatMap unary := by
+    simp [counts,degreeWord,List.flatMap_map]
+  have len : xs.length + (ys.length+1) = 3*t.m := by
+    rw [← List.length_cons (a:=i+j+1),← List.length_append,← e]
+    simp [counts]
+  have pos : 0 ∉ xs ∧ 0 ∉ ys := by
+    rw [e] at h
+    simp at h
+    exact h
+  have p := offsets_run xs ys i j r a b pos.1 pos.2
+  rw [d,e,List.sum_append,List.sum_cons,← show xs.length = (rowOf v).val from l]
+  convert p using 1
+  all_goals first | rfl | omega
+
+def locateSite := Code.seq offsets (.seq dropHead (reflectCode makeSite))
+
+theorem locateSite_run (h : 0 ∉ counts t) (v : Vertex t) (r a b : Word) :
+    Runs locateSite ![degreeWord t ++ false :: r,unary (rowOf v).val ++ (unary (slotOf v) ++ a),b]
+      ![r,siteTape t v ++ a,b] (4*(counts t).sum+3*(3*t.m)+6) := by
+  have p := offsets_vertex h v r a b
+  have q (c : Word) : Runs dropHead ![false :: r,a,c] ![r,a,c] 1 := by
+    apply atomEq;funext k;fin_cases k <;> cases a <;> cases c <;> rfl
+  have u := reflect_run (makeSite_run (beforeSite t v) (afterSite t v) b a r)
+  have len := siteLength h v
+  rw [siteTape_eq h]
+  convert Runs.seq p (Runs.seq (q _) u) using 1
+  all_goals first | rfl | omega
+
+def degreeProduct (same : Bool) := Code.seq locateSite (linkProduct same)
+
+theorem degreeProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    let s := labelsNeeded t
+    let w := degreeWord t ++ false :: (unary s ++ primeOutput t)
+    ∃ k ≤ 4*(counts t).sum+3*(3*t.m)+6+(2*(degreeWord t).length+3*t.m+2+
+        (s*(4*s+9)+3+(3*(stepCost s ((primeLimit s)^3)+2)+1))),
+      Runs (degreeProduct v.isRight)
+        ![degreeWord t ++ false :: w,unary (rowOf v).val ++ (unary (slotOf v) ++ false :: a),
+          (baseMask t v).reverse]
+        ![unary (factorProduct h (incident h v)) ++ primeOutput t,false :: a,[]] k := by
+  obtain ⟨k,hk,q⟩ := linkProduct_run h v a
+  dsimp only
+  exact ⟨_,by omega,Runs.seq (locateSite_run h v _ _ _) q⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
