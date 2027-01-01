@@ -8422,3 +8422,193 @@ theorem batchWeights_run (ds fs : List ℕ) (pos : ∀ p ∈ ds,0 < p) (r : Word
   exact weightLoop_run ds fs.reverse [] pos r
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def removeDegrees := Code.loop (fun h => h 0 == some true) discard
+
+theorem removeDegrees_run (xs : List ℕ) (h : 0 ∉ xs) (r : Word) :
+    ∃ k ≤ 3*xs.sum+3*xs.length+1, Runs removeDegrees
+      ![xs.flatMap unary ++ false :: r,[],[]] ![false :: r,[],[]] k := by
+  induction xs with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons x xs ih =>
+    simp at h
+    obtain ⟨_,l,p⟩ := discard_run x (xs.flatMap unary ++ false :: r) []
+    obtain ⟨_,d,q⟩ := ih h.2
+    have e : (unary x ++ (xs.flatMap unary ++ false :: r)).head? = some true := by
+      cases x <;> simp_all [unary,List.replicate_succ]
+    rw [List.flatMap_cons,List.append_assoc,List.sum_cons,List.length_cons]
+    exact ⟨_,by omega,Runs.more (by change ((unary x ++ (xs.flatMap unary ++ false :: r)).head? == some true) = true;rw [e];rfl) p q⟩
+
+def initWeights := Code.seq discard (.seq eraseFlags (.seq dropHead (.seq removeDegrees
+  (.seq dropHead (.seq (push [] [false] []) (.seq readField (.seq (push [false] [] []) raiseField)))))))
+
+def initCost (t : Triples) := 3*(3*t.m)+3*(canonical t).length+3*(counts t).sum+
+  3*(counts t).length+4*labelsNeeded t+16
+
+theorem initWeights_run (h : 0 ∉ counts t) :
+    ∃ k ≤ initCost t, Runs initWeights ![workTable t,[],[]]
+      ![weightTable (primeList (labelsNeeded t)) [] (liveOutput t),[],[]] k := by
+  let s := labelsNeeded t
+  let y := primeOutput t
+  obtain ⟨_,l,p⟩ := discard_run (3*t.m) (flagged (canonical t) (productTable t)) []
+  obtain ⟨_,d,q⟩ := removeDegrees_run (counts t) h (unary s ++ y)
+  rw [show (counts t).flatMap unary = degreeWord t by simp [counts,degreeWord,List.flatMap_map]] at q
+  have u := readField_run s y [false] []
+  rw [show List.replicate s true ++ [false] = unary s ++ [] by simp [unary]] at u
+  have e : weightTable (primeList (labelsNeeded t)) [] (liveOutput t) =
+      unary s ++ (false :: y) := by
+    simp [weightTable,labelTail,primeList_length,y,primeOutput,h,s,List.append_assoc]
+    rfl
+  rw [e]
+  refine ⟨_,?_,Runs.seq p (Runs.seq (eraseFlags_run _ _ _) (Runs.seq (drop_run false _ _)
+    (Runs.seq q (Runs.seq (drop_run false _ _) (Runs.seq (push_run [] [false] [] _ [] [])
+    (Runs.seq u (Runs.seq (push_run [false] [] [] _ _ []) (raiseField_run s _ []))))))))⟩
+  unfold initCost
+  unfold s at *
+  omega
+
+
+def weightMachine := Code.seq rawProducts (.seq
+  (.seq (push [] [] [false,true]) (.seq (spareLast initWeights) (.seq peel peel))) weightLoop)
+
+def incidentFactors (h : 0 ∉ counts t) :=
+  (vertexOrder t).map fun v => factorProduct h (incident h v)
+
+def weightCost (h : 0 ∉ counts t) := rawProductCost t + (9*initCost t+3+
+  streamCost (primeList (labelsNeeded t)) (liveOutput t) (incidentFactors h).reverse [])
+
+def weightedOutput (h : 0 ∉ counts t) :=
+  weightTable (primeList (labelsNeeded t)) (deterministicList h) (liveOutput t)
+
+theorem weightMachine_run (h : 0 ∉ counts t) :
+    ∃ k ≤ weightCost h, Runs weightMachine ![dataWord t,[],[]] ![weightedOutput h,[],[]] k := by
+  obtain ⟨_,l,p⟩ := rawProducts_run h
+  obtain ⟨_,d,q⟩ := initWeights_run h
+  obtain ⟨_,m,u⟩ := spareLast_run q ((vertexOrder t).reverse.flatMap (encodedProduct h))
+  have pos (j) (hj : j ∈ primeList (labelsNeeded t)) : 0 < j :=
+    ((primeList_spec _).2 j (List.mem_toFinset.mpr hj)).1.pos
+  obtain ⟨_,g,v⟩ := batchWeights_run _ (incidentFactors h) pos (liveOutput t)
+  have e : (incidentFactors h).reverse.flatMap (fun F => wrap [] (unary F)) =
+      (vertexOrder t).reverse.flatMap (encodedProduct h) := by
+    rw [incidentFactors,← List.map_reverse,List.flatMap_map];rfl
+  rw [e] at v
+  exact ⟨_,by unfold weightCost;omega,Runs.seq p (Runs.seq u v)⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def maxPick (B : ℕ) := B^3*(12*B+3)
+def tableCap (B : ℕ) := 2*B+2+B*(maxPick B+2)
+def stepCap (B : ℕ) := 3*B^3+12+9*(10*(B^3+B+2)+mulCost 12 B+
+  (chooseCost B (B^3) (tableCap B)+25*(maxPick B+B+B+4)))
+
+theorem pickLimit (ds ws : List ℕ) (F B : ℕ) (s : ds.length ≤ B) (u : F ≤ B^3) :
+    pickWeight ds ws F ≤ maxPick B := by
+  unfold pickWeight maxPick
+  dsimp only
+  apply Nat.mul_le_mul u
+  cases e : (List.range (12*ds.length+3)).find? (fun k => allowed ds ws F (F*k)) with
+  | none => exact Nat.zero_le _
+  | some i =>
+    have hi := List.mem_range.mp (List.mem_of_find?_eq_some e)
+    change i ≤ _
+    omega
+
+theorem streamLimit (ds fs ws : List ℕ) (r : Word) (B : ℕ) (s : ds.length ≤ B)
+    (u : ∀ F ∈ fs,F ≤ B^3) (n : fs.length+ws.length ≤ B)
+    (l : (weightTable ds ws r).length+fs.length*(maxPick B+2) ≤ tableCap B) :
+    streamCost ds r fs ws ≤ fs.length*stepCap B+1 := by
+  induction fs generalizing ws with
+  | nil => simp [streamCost]
+  | cons F fs ih =>
+    have f := u F (by simp)
+    have p := pickLimit ds ws F B s f
+    rw [List.length_cons] at n l
+    have w : ws.length ≤ B := by omega
+    have y : (weightTable ds ws r).length ≤ tableCap B := by omega
+    have d : (weightTable ds (pickWeight ds ws F :: ws) r).length =
+        (weightTable ds ws r).length + pickWeight ds ws F + 2 := by
+      simp [weightTable,labelTail,unary];omega
+    have z := ih (pickWeight ds ws F :: ws) (fun x hx => u x (by simp [hx]))
+      (by rw [List.length_cons];omega) (by rw [d];rw [Nat.succ_mul] at l;omega)
+    have a : chooseCost ds.length F (weightTable ds ws r).length ≤
+        chooseCost B (B^3) (tableCap B) := by
+      unfold chooseCost tryCost testBudget outerLimit edgeBound mulCost
+      dsimp only
+      gcongr
+    have b : mulCost 12 ds.length ≤ mulCost 12 B := by unfold mulCost;gcongr
+    rw [streamCost,List.length_cons,Nat.succ_mul fs.length]
+    unfold putCost
+    unfold stepCap at *
+    omega
+
+
+def weightingUpper (B : ℕ) := 9*(16*B+16)+3+(B*stepCap B+1)
+set_option maxHeartbeats 2000000 in
+theorem weightingUpper_bound (B : ℕ) : weightingUpper B ≤ (B+2)^65 := by
+  unfold weightingUpper stepCap tableCap maxPick chooseCost tryCost testBudget outerLimit edgeBound mulCost
+  dsimp only
+  ring_nf
+  omega
+
+variable {t : Triples}
+
+theorem weightClock (h : 0 ∉ counts t) :
+    weightCost h ≤ ((dataWord t).length+2)^2146 := by
+  obtain ⟨_,_,q,_,_,s,_,c,v,j,z,n,_⟩ := tableEnvelope h
+  let B := envelope t
+  let ds := primeList (labelsNeeded t)
+  let fs := (incidentFactors h).reverse
+  have len : ds.length ≤ B := by simpa [ds,primeList_length] using j
+  have fl : fs.length ≤ B := by simpa [fs,incidentFactors] using v
+  have bound (js : List (EdgeId t)) : factorProduct h js ≤ B^js.length := by
+    induction js with
+    | nil => simp [factorProduct]
+    | cons i js ih =>
+      rw [List.length_cons,pow_succ',factorProduct,List.map_cons,List.prod_cons]
+      exact Nat.mul_le_mul ((((primeList_spec _).2 _ (assignment h i).property).2.2.2).trans z) ih
+  have b : 2 ≤ B := by
+    unfold B envelope
+    exact (show 2 ≤ ((dataWord t).length+2)^1 by simp).trans
+      (Nat.pow_le_pow_right (by omega) (by decide))
+  have u : ∀ F ∈ fs,F ≤ B^3 := by
+    intro F hf
+    simp only [fs,List.mem_reverse,incidentFactors,List.mem_map] at hf
+    obtain ⟨i,_,rfl⟩ := hf
+    exact (bound _).trans (Nat.pow_le_pow_right (by omega) (incident_size h i))
+  have l : (weightTable ds [] (liveOutput t)).length ≤ 2*B+2 := by
+    have e : weightTable ds [] (liveOutput t) = unary ds.length ++ (false :: primeOutput t) := by
+      simp [weightTable,labelTail,primeOutput,h,ds,List.append_assoc];rfl
+    rw [e,List.length_append,List.length_cons,show (unary ds.length).length = ds.length+1 by simp [unary]]
+    unfold B at *
+    omega
+  have w := streamLimit ds fs [] (liveOutput t) B len u (by simpa using fl)
+    (Nat.add_le_add l (Nat.mul_le_mul_right _ fl))
+  have a : initCost t ≤ 16*B+16 := by
+    unfold initCost B
+    rw [counts,List.length_map,List.length_finRange]
+    unfold counts at s
+    omega
+  have small : weightCost h ≤ rawProductCost t + weightingUpper B := by
+    unfold weightCost weightingUpper
+    exact Nat.add_le_add_left (Nat.add_le_add (by omega)
+      (w.trans (Nat.add_le_add (Nat.mul_le_mul_right _ fl) le_rfl))) _
+  have x : B+2 ≤ ((dataWord t).length+2)^33 := by
+    rw [pow_succ _ 32]
+    exact (show B+2 ≤ B*2 by omega).trans (Nat.mul_le_mul_left _ (by omega))
+  have y : weightingUpper B ≤ ((dataWord t).length+2)^2145 :=
+    (weightingUpper_bound B).trans ((Nat.pow_le_pow_left x 65).trans (by rw [← pow_mul]))
+  have r : rawProductCost t ≤ ((dataWord t).length+2)^2145 :=
+    (rawProductClock h).trans (Nat.pow_le_pow_right (Nat.succ_pos _) (by decide : 1650 ≤ 2145))
+  rw [pow_succ _ 2145]
+  apply le_trans _ (Nat.mul_le_mul_left _ (show 2 ≤ (dataWord t).length+2 by omega))
+  omega
+
+theorem weightMachine_computed (h : 0 ∉ counts t) :
+    computes (compile weightMachine) 2146 (dataWord t) (weightedOutput h) := by
+  obtain ⟨_,l,p⟩ := weightMachine_run h
+  exact raw_correct p (l.trans (weightClock h))
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

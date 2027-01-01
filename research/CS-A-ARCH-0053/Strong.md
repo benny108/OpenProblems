@@ -782,3 +782,21 @@ the empty stream (batchWeights_run). The recursive streamCost charges
 each iteration for decoding, isolation and selection. Connecting the
 initial table to rawProducts, bounding total cost in input size and
 encoding the final rows remain to be proved.
+
+### Polynomial time from raw data to weights
+
+On the positive-degree branch, weightMachine now starts on dataWord
+with empty auxiliary stacks. After rawProducts it removes the query
+deck and positive degree records, inserts a zero weight count and
+processes the saved product stream. The output is the label count,
+weight count, deterministic weights, prime list and liveOutput suffix.
+
+For input length L put B = (L + 2)^32. Each factor is at most B³ and
+each selected weight is at most B³(12B + 3). The table starts with at
+most 2B + 2 bits. Each insertion adds two bits plus the value of the
+new weight. Reserving this maximum growth for every unprocessed frame
+gives the invariant in streamLimit. The additional work after rawProducts
+is bounded by (B + 2)^65. Combining both stages gives a conservative
+(L + 2)^2146 step bound in weightMachine_computed. This exponent
+certifies polynomial time only. The theorem ends at the weighted table,
+before construction and serialization of the scheduling instance.
