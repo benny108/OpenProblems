@@ -8314,3 +8314,111 @@ theorem chooseWeight_run (ds ws : List ℕ) (F : ℕ) (pos : ∀ p ∈ ds,0 < p)
   omega
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def setRange := Code.seq (fetch 1) (.seq raiseField (.seq (push (unary 12) [] [])
+  (.seq multiply (push [true,true,true] [] []))))
+
+theorem setRange_run (F s : ℕ) (r a : Word) :
+    let w := unary F ++ (unary s ++ r)
+    ∃ k ≤ 10*(F+s+2)+mulCost 12 s, Runs setRange ![w,a,[]]
+      ![unary (12*s+3) ++ w,a,[]] k := by
+  let w := unary F ++ (unary s ++ r)
+  have p := fetch_run [F] s r a
+  simp at p
+  rw [show (unary F).length = F+1 by simp [unary]] at p
+  obtain ⟨_,l,q⟩ := multiply_run 12 s w a
+  dsimp only
+  rw [show unary (12*s+3) ++ w = [true,true,true] ++ (unary (12*s) ++ w) by
+    simp [unary,List.replicate_succ]]
+  exact ⟨_,by omega,Runs.seq p (Runs.seq (raiseField_run s w a)
+    (Runs.seq (push_run (unary 12) [] [] _ a []) (Runs.seq q
+    (push_run [true,true,true] [] [] _ a []))))⟩
+
+def insertWeight := Code.seq (grab [0,2,1]) (.seq discard (.seq discard (.seq discard
+  (.seq raiseField (.seq raiseField (.seq (push [true] [] []) raiseField))))))
+
+theorem insertWeight_run (x s n : ℕ) (r a : Word) :
+    ∃ k ≤ 25*(x+s+n+4), Runs insertWeight ![unary x ++ (unary s ++ (unary n ++ r)),a,[]]
+      ![unary s ++ (unary (n+1) ++ (unary x ++ r)),a,[]] k := by
+  obtain ⟨_,l,p⟩ := grab_run [x,s,n] r a [0,2,1] (by simp)
+  rw [show ([x,s,n].flatMap unary).length = x+s+n+3 by simp [unary];omega] at l
+  simp at l
+  simp [List.append_assoc] at p
+  let b := unary x ++ (unary n ++ (unary s ++ a))
+  obtain ⟨_,d,q⟩ := discard_run x (unary s ++ (unary n ++ r)) b
+  obtain ⟨_,g,u⟩ := discard_run s (unary n ++ r) b
+  obtain ⟨_,m,v⟩ := discard_run n r b
+  rw [show unary (n+1) ++ (unary x ++ r) = [true] ++ (unary n ++ (unary x ++ r)) by
+    simp [unary,List.replicate_succ]]
+  exact ⟨_,by omega,Runs.seq p (Runs.seq q (Runs.seq u (Runs.seq v
+    (Runs.seq (raiseField_run x r _) (Runs.seq (raiseField_run n _ _)
+    (Runs.seq (push_run [true] [] [] _ _ []) (raiseField_run s _ a)))))))⟩
+
+
+def weightTable (ds ws : List ℕ) (r : Word) := labelTail [ds.length] ws ds r
+def putOne := Code.seq setRange (.seq chooseWeight insertWeight)
+
+def putCost (ds ws : List ℕ) (F : ℕ) (r : Word) :=
+  10*(F+ds.length+2)+mulCost 12 ds.length+
+  (chooseCost ds.length F (weightTable ds ws r).length+
+    25*(pickWeight ds ws F+ds.length+ws.length+4))
+
+theorem putOne_run (ds ws : List ℕ) (F : ℕ) (pos : ∀ p ∈ ds,0 < p) (r : Word) :
+    ∃ k ≤ putCost ds ws F r, Runs putOne ![unary F ++ weightTable ds ws r,[],[]]
+      ![weightTable ds (pickWeight ds ws F :: ws) r,[],[]] k := by
+  let y := ws.flatMap unary ++ (ds.flatMap unary ++ r)
+  have eq : weightTable ds ws r = unary ds.length ++ (unary ws.length ++ y) := by
+    simp [weightTable,labelTail,y,List.append_assoc]
+  obtain ⟨_,l,p⟩ := setRange_run F ds.length (unary ws.length ++ y) []
+  rw [← eq] at p
+  obtain ⟨_,d,q⟩ := chooseWeight_run ds ws F pos r []
+  obtain ⟨_,g,u⟩ := insertWeight_run (pickWeight ds ws F) ds.length ws.length y []
+  rw [← eq,show unary ds.length ++ (unary (ws.length+1) ++ (unary (pickWeight ds ws F) ++ y)) =
+    weightTable ds (pickWeight ds ws F :: ws) r by simp [weightTable,labelTail,y,List.append_assoc]] at u
+  exact ⟨_,Nat.add_le_add l (Nat.add_le_add d g),Runs.seq p (Runs.seq q u)⟩
+
+def weightLoop := Code.loop (fun h => (h 2).isSome)
+  (.seq (push [false] [] []) (.seq readPairs (.seq peel (.seq peel
+    (.seq (push [] [] [false,true]) (.seq (spareLast putOne) (.seq peel peel)))))))
+
+def streamCost (ds : List ℕ) (r : Word) : List ℕ → List ℕ → ℕ
+  | [],_ => 1
+  | F :: fs,ws => 3*F+12+9*putCost ds ws F r + streamCost ds r fs (pickWeight ds ws F :: ws)
+
+def foldWeight (ds ws : List ℕ) (F : ℕ) := pickWeight ds ws F :: ws
+
+theorem weightLoop_run (ds fs ws : List ℕ) (pos : ∀ p ∈ ds,0 < p) (r : Word) :
+    ∃ k ≤ streamCost ds r fs ws, Runs weightLoop
+      ![weightTable ds ws r,[],fs.flatMap (fun F => wrap [] (unary F))]
+      ![weightTable ds (fs.foldl (foldWeight ds) ws) r,[],[]] k := by
+  induction fs generalizing ws with
+  | nil => exact ⟨1,le_rfl,Runs.stop rfl⟩
+  | cons F fs ih =>
+    let b := fs.flatMap (fun F => wrap [] (unary F))
+    let w := weightTable ds ws r
+    have del (x : Bool) (v a : Word) : Runs peel ![v,[],x :: a] ![v,[],a] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases v <;> rfl
+    have eq : (F::fs).flatMap (fun F => wrap [] (unary F)) = wrap b (unary F) := by
+      simp [wrap,b,List.append_assoc]
+    have h : (wrap b (unary F)).head?.isSome = true := by
+      cases F <;> simp [wrap,frameAux,unary,List.replicate_succ]
+    obtain ⟨_,g,p⟩ := putOne_run ds ws F pos r
+    obtain ⟨_,l,q⟩ := spareLast_run p b
+    obtain ⟨_,m,u⟩ := ih (pickWeight ds ws F :: ws)
+    rw [eq,streamCost,List.foldl_cons]
+    exact ⟨_,by omega,Runs.more h (Runs.seq (push_run [false] [] [] w [] _)
+      (Runs.seq (readPairs_run F w b) (Runs.seq (del false _ _) (Runs.seq (del true _ _) q)))) u⟩
+
+theorem batchWeights_run (ds fs : List ℕ) (pos : ∀ p ∈ ds,0 < p) (r : Word) :
+    ∃ k ≤ streamCost ds r fs.reverse [], Runs weightLoop
+      ![weightTable ds [] r,[],fs.reverse.flatMap (fun F => wrap [] (unary F))]
+      ![weightTable ds (runWeights ds fs) r,[],[]] k := by
+  have e : fs.reverse.foldl (foldWeight ds) [] = runWeights ds fs := by
+    induction fs with
+    | nil => rfl
+    | cons F fs ih => simp [List.foldl_append,ih,runWeights,foldWeight]
+  rw [← e]
+  exact weightLoop_run ds fs.reverse [] pos r
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

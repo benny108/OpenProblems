@@ -764,3 +764,21 @@ for arbitrary positive labels and any prior weight list. The explicit
 bound chooseCost includes the copies and restoration. This subroutine
 expects n on the input stack. Iterating it over the product stream and
 assembling the final instance remain separate obligations.
+
+### Batch generation
+
+For an input list of products fs, the third stack holds the framed
+products in reverse order. The first stack stores the label count,
+weight count, weights, labels and a preserved suffix. At each iteration
+setRange computes the search length from the label count. After the
+search, insertWeight increments the weight count and prepends the new
+weight while keeping both lists in their required order. The protected
+third stack retains the unread frames.
+
+The invariant in weightLoop_run is a left fold over the remaining
+frames from an arbitrary initial weight list. Starting empty on the
+reversed stream gives exactly runWeights ds fs by induction, including
+the empty stream (batchWeights_run). The recursive streamCost charges
+each iteration for decoding, isolation and selection. Connecting the
+initial table to rawProducts, bounding total cost in input size and
+encoding the final rows remain to be proved.
