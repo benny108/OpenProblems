@@ -205,7 +205,17 @@ preserved. With occurrence enumerations, nonempty V and 3 dividing
 |V|, `Expansion.unrestrictedDegree` connects exact cover directly to
 Split-KV feasibility without an initial degree cap.
 
-These are mathematical existence and size results. Lean does not
-yet verify the conversion of arbitrary 3-PARTITION inputs to these
-occurrence-enumerated triples or the uniform polynomial-time machine. In particular this is not a
-machine-checked proof of the entire `StrongHard` proposition.
+Theorem `Triples.candidateCover` proves that the original labelled
+packing predicate is equivalent to exact cover by target-sum triples.
+Strict weight bounds force each bin to contain three labels. Counting
+the fibers of the selected cover yields exactly m bins in reverse.
+`Triples.reduction` supplies occurrence enumerations when every item
+appears and proves infeasibility of the fixed one-tile instance for
+the missing-item branch. It yields an instance with feasibility
+equivalent to packing for every valid input.
+
+The Lean candidate set is specified by filtering all subsets. A
+polynomial implementation must instead enumerate triples directly,
+as in the written construction. The existence proof does not verify
+a uniform three-stack machine or its running time. The full
+`StrongHard` proposition remains open in Lean.

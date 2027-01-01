@@ -1948,3 +1948,113 @@ theorem unrestrictedDegree [DecidableEq V] [Fintype J] [Nonempty V]
   exact ⟨D,by simpa [Fintype.card_sigma] using c,p,b,e.trans (expandedCover n F occ)⟩
 end Expansion
 end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+namespace Triples
+variable (t : Triples)
+
+def candidates := (univ : Finset (Finset (Fin (3*t.m)))).filter
+  fun S => S.card = 3 ∧ ∑ i ∈ S,t.item i = t.target
+
+theorem binSize (S : Finset (Fin (3*t.m))) (h : ∑ i ∈ S,t.item i = t.target) :
+    S.card = 3 := by
+  have pos := (t.size ⟨0,by have := t.many;omega⟩).2
+  have ne : S.Nonempty := by
+    by_contra! e
+    rw [e,sum_empty] at h
+    omega
+  have a := sum_lt_sum_of_nonempty ne (fun i _ => (t.size i).1)
+  have b := sum_lt_sum_of_nonempty ne (fun i _ => (t.size i).2)
+  rw [← mul_sum,h,sum_const,smul_eq_mul] at a b
+  have x : S.card < 4 := by nlinarith
+  have y : 2 < S.card := by nlinarith
+  omega
+
+theorem candidateCover : packs t ↔ exactCover (fun j : ↥t.candidates => j.val) := by
+  classical
+  constructor
+  · rintro ⟨f,h⟩
+    let S := fun j => univ.filter fun i => f i = j
+    have a (j) : S j ∈ t.candidates := by
+      have e : ∑ i ∈ S j,t.item i = t.target := by unfold S;rw [sum_filter,h]
+      exact mem_filter.mpr ⟨mem_univ _,t.binSize _ e,e⟩
+    refine ⟨fun c => ∃ j,c.val = S j,fun i => ?_⟩
+    refine ⟨⟨S (f i),a _⟩,⟨⟨f i,rfl⟩,by simp [S]⟩,?_⟩
+    rintro c ⟨⟨j,e⟩,u⟩
+    change i ∈ c.val at u
+    rw [e] at u
+    exact Subtype.ext (e.trans (congrArg S (mem_filter.mp u).2.symm))
+  · rintro ⟨p,h⟩
+    choose g hg u using h
+    let A := univ.filter p
+    have ga (i) : g i ∈ A := mem_filter.mpr ⟨mem_univ _,(hg i).1⟩
+    have fiber (c : ↥A) : (univ.filter fun i => g i = c.val) = c.val.val := by
+      ext i
+      simp only [mem_filter,mem_univ,true_and]
+      exact ⟨fun e => by rw [← e];exact (hg i).2,
+        fun m => (u i c.val ⟨(mem_filter.mp c.property).2,m⟩).symm⟩
+    have count := card_eq_sum_card_fiberwise (s:=univ) (t:=A) (f:=g) (fun i _ => ga i)
+    have ca : Fintype.card ↥A = t.m := by
+      have z : ∀ c ∈ A,(univ.filter fun i => g i = c).card = 3 := by
+        intro c hc
+        rw [fiber ⟨c,hc⟩]
+        exact (mem_filter.mp c.property).2.1
+      rw [sum_congr rfl z,card_univ,Fintype.card_fin,sum_const,smul_eq_mul] at count
+      rw [Fintype.card_coe]
+      omega
+    let e : ↥A ≃ Fin t.m := Fintype.equivOfCardEq (by simpa using ca)
+    refine ⟨fun i => e ⟨g i,ga i⟩,fun j => ?_⟩
+    rw [← sum_filter]
+    have eq : (univ.filter fun i => e ⟨g i,ga i⟩ = j) = (e.symm j).val.val := by
+      rw [← fiber]
+      ext i
+      simp only [mem_filter,mem_univ,true_and,← Equiv.eq_symm_apply,Subtype.ext_iff]
+    rw [eq]
+    exact (mem_filter.mp (e.symm j).val.property).2.2
+
+def reject : Instance :=
+  ⟨⟨1,1,fun _ => 1,by decide,by decide,fun _ => by decide,fun _ _ _ => le_rfl⟩,
+    1,1,1,1,1,by norm_num⟩
+
+theorem reduction :
+    ∃ x : Instance, (packs t ↔ feasible x) ∧
+      (x = reject ∨ ∃ D : Finset ℕ,
+        (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
+        x = makeInstance x.b (insert 3 D) D.card (univ.sup x.b.L)) := by
+  classical
+  let F := fun j : ↥t.candidates => j.val
+  by_cases all : ∀ v, ∃ j,v ∈ F j
+  · let O := fun v => {j // v ∈ F j}
+    let n := fun v => Fintype.card (O v) - 1
+    have occ (v) : Nonempty (Fin (n v + 1) ≃ O v) := by
+      obtain ⟨j,hj⟩ := all v
+      have pos := Fintype.card_pos_iff.mpr (show Nonempty (O v) from ⟨⟨j,hj⟩⟩)
+      exact ⟨Fintype.equivOfCardEq (by rw [Fintype.card_fin];unfold n;omega)⟩
+    let _ : Nonempty (Fin (3*t.m)) := ⟨⟨0,by have := t.many;omega⟩⟩
+    obtain ⟨D,_,pr,b,e⟩ := Expansion.unrestrictedDegree n F
+      (fun v => Classical.choice (occ v)) (fun j => (mem_filter.mp j.property).2.1)
+      (by rw [Fintype.card_fin];exact dvd_mul_right _ _)
+    exact ⟨_,t.candidateCover.trans e.symm,Or.inr ⟨D,pr,rfl⟩⟩
+  · have no : ¬ packs t := by
+      intro pack
+      obtain ⟨p,h⟩ := t.candidateCover.mp pack
+      exact all fun v => ((h v).exists.imp fun _ a => a.2)
+    refine ⟨reject,iff_of_false no ?_,Or.inl rfl⟩
+    rintro ⟨p,h⟩
+    have a (i) : (p i).val = 0 := by have z := (p i).isLt;change _ < 1 at z;omega
+    have l (i) : reject.b.L i = 1 := rfl
+    have y : layer reject.b p 0 = 1 := by
+      simp [layer,count,a,l,ceilQ]
+      rfl
+    have z : heightSum reject.b p = 1 := by
+      have m : (∑ i,reject.b.L i) = 1 := by simp [l];rfl
+      rw [heightSum,m,sum_range_one,y]
+    unfold time cost at h
+    rw [y,z] at h
+    have r : reject.a = 1 ∧ reject.v = 1 ∧ reject.d = 1 ∧ reject.g = 1 ∧ reject.M = 1 :=
+      ⟨rfl,rfl,rfl,rfl,rfl⟩
+    obtain ⟨ra,rv,rd,rg,rm⟩ := r
+    norm_num [ra,rv,rd,rg,rm] at h
+    split at h <;> linarith [Nat.cast_nonneg (α:=ℝ) (fan reject.b p)]
+end Triples
+end Boundless.Curated.CS_A_ARCH_0053
