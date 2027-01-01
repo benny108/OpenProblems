@@ -47,3 +47,32 @@ def minimum(p,edges,target):
         if strict(p,edges,target,mid) is None:lo=mid
         else:hi=mid
     return hi,strict(p,edges,target,hi)
+
+def blocker(p,edges,target,extra=0):
+    """On failure return a cycle as indices into edges. On success return None."""
+    T=Fraction(target)
+    if p<=0 or extra<0:raise ValueError
+    arcs=[(u,v,T.denominator*t-T.numerator*(d+extra*(u!=v))) for u,v,t,d in edges]
+    x=[0]*p
+    path=[()]*p
+    for _ in range(p):
+        y=x.copy()
+        new=path.copy()
+        for i,(u,v,r) in enumerate(arcs):
+            value=x[u]+p*r+1
+            if value>y[v]:
+                y[v]=value
+                new[v]=path[u]+(i,)
+        if y==x:return None
+        x,path=y,new
+    walk=max(path,key=len)
+    assert len(walk)==p
+    seen={arcs[walk[0]][0]:0}
+    for j,e in enumerate(walk,1):
+        v=arcs[e][1]
+        if v in seen:
+            cycle=walk[seen[v]:j]
+            assert sum(arcs[i][2] for i in cycle)>=0
+            return cycle
+        seen[v]=j
+    raise AssertionError("expected repeated vertex")

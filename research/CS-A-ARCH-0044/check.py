@@ -1,4 +1,4 @@
-from threshold import Fraction,strict,minimum,project
+from threshold import blocker,Fraction,strict,minimum,project
 from itertools import permutations,product
 
 def cycles(n,edges):
@@ -31,6 +31,15 @@ for ds in product(range(3),repeat=6):
             assert all(x[v]-x[u]>=3*(T.denominator*t-T.numerator*(d+h*(u!=v)))+1
                 for u,v,t,d in edges)
             if h:assert strict(3,edges,T,h-1) is None
+        boundary=ans[0] if ans else 0
+        if ans:assert blocker(3,edges,T,boundary) is None
+        if not ans or boundary:
+            h=max(0,boundary-1)
+            cycle=blocker(3,edges,T,h)
+            assert cycle and len(cycle)<=3
+            steps=[edges[i] for i in cycle]
+            assert all(a[1]==b[0] for a,b in zip(steps,steps[1:]+steps[:1]))
+            assert sum(t-T*(d+h*(u!=v)) for u,v,t,d in steps)>=0
         count+=1
 print(count,'thresholds checked')
 # A balanced 2+2 cut crosses the fast pair, while a 3+1 cut internalizes it.
