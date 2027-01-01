@@ -17,3 +17,9 @@ The result covers a complementary binary potential-outcome model conditional on 
 Compile Design344 after Random343. The finite design distribution may be arbitrary. Honest.adaptive selects a certificate for each realized design before quantifying over design probabilities and assignment laws. This gives unconditional 95% coverage without using the design density. Honest.randomLower allows even endpoints with access to the latent signs. A single f in the class with nonnegative contrast and expected sum of squared evaluations at most one forces worst-case expected length at least L(f)/6. The proof averages conditional affinities before applying the two-law inequality. Assignment may depend on design but is conditionally independent of the signs.
 
 The upper width depends on realized counts. Comparing its expectation to the lower modulus needs further design assumptions or a sharper argument. These results do not handle general unknown observational nuisance functions.
+
+## Missing target strata
+
+Compile Missing345 after Design344. For two allowed response surfaces differing only at k by a nonnegative gap G, Honest.unseen gives expected length at least G times (Pr[no observation at k] - 0.10) under the higher surface. The two 5% error allowances are subtracted from the probability mass shared on missed designs. Honest.iidMissing computes this probability as (1-p(k))^n under independent sampling.
+
+Honest.cluster considers a single fair coin assigning the entire sample to one of two covariate strata. Each stratum has expected count n/2. Yet for every positive sample size, the worst expected length is at least 4/5 for honest point intervals over the full bounded response class. This rules out a uniformly shrinking width based solely on growing expected counts under dependent sampling. It does not rule out shrinking widths under independent sampling.
