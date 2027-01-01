@@ -8972,3 +8972,200 @@ theorem sortRows_run (xs : List ℕ) (r : Word) (B : ℕ) (bd : ∀ y ∈ xs,y �
   exact ⟨_,l,p⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+theorem emitMapped (xs : List ℕ) (f : ℕ → ℕ) (body : Code) (C : ℕ) (r a : Word)
+    (step : ∀ i (hi : i < xs.length) (z : Word), ∃ k ≤ C,
+      Runs body ![unary i ++ r,z,[]] ![unary i ++ r,unary (f xs[i]) ++ z,[]] k) :
+    ∃ k ≤ xs.length*(C+2)+2, Runs (down body) ![unary xs.length ++ r,a,[]]
+      ![r,(xs.map f).flatMap unary ++ a,[]] k := by
+  let get := fun i : ℕ => xs[i]?.getD 0
+  have eq : (List.range xs.length).map get = xs := by
+    apply List.ext_getElem
+    · simp
+    · intro i _ hi;simp [get,hi]
+  obtain ⟨_,l,p⟩ := down_run body xs.length C r ((unary ∘ f) ∘ get)
+    (fun i hi z => by simpa [get,hi] using step i hi z) a
+  unfold Function.comp at p;rw [← List.flatMap_map get (fun x => unary (f x)),eq,← List.flatMap_map f unary] at p
+  exact ⟨_,l,p⟩
+
+theorem fieldCap (xs : List ℕ) (x : ℕ) (h : x ∈ xs) : x ≤ (xs.flatMap unary).length := by
+  have u := List.single_le_sum (l:=xs.map (fun y => (unary y).length))
+    (by intro i _;exact Nat.zero_le _) _ (List.mem_map_of_mem (f:=fun y => (unary y).length) h)
+  rw [List.length_flatMap]
+  exact le_trans (by simp [unary]) u
+
+def emitVertices := down (.seq (indexedField 0) (.seq (push [] [false] []) readField))
+
+theorem emitVertices_run (ws : List ℕ) (r a : Word) :
+    let w := ws.flatMap unary ++ r
+    ∃ k ≤ ws.length*(10*ws.length+8*(ws.flatMap unary).length+22)+2,
+      Runs emitVertices ![unary ws.length ++ w,a,[]] ![w,ws.flatMap unary ++ a,[]] k := by
+  let w := ws.flatMap unary ++ r
+  have f (i : ℕ) (hi : i < ws.length) (z : Word) :
+      ∃ k ≤ 10*ws.length+8*(ws.flatMap unary).length+20,
+        Runs (.seq (indexedField 0) (.seq (push [] [false] []) readField))
+          ![unary i ++ w,z,[]] ![unary i ++ w,unary ws[i] ++ z,[]] k := by
+    obtain ⟨_,l,p⟩ := indexedField_run [] ws i hi r z
+    simp only [List.flatMap_nil,List.nil_append,List.length_nil] at p l
+    have b := fieldCap ws ws[i] (List.getElem_mem hi)
+    have u := readField_run ws[i] (unary i ++ w) (false :: z) []
+    rw [show List.replicate ws[i] true ++ false :: z = unary ws[i] ++ z by simp [unary]] at u
+    exact ⟨_,by omega,Runs.seq p (Runs.seq (push_run [] [false] [] _ z []) u)⟩
+  simpa [emitVertices,w] using emitMapped ws id _ _ w a f
+
+def massBody := replayMain (.seq (labelAt 0) (.seq (grab [0,2]) (.seq (clearFields 3)
+  (.seq raiseField (.seq raiseField priorScan)))))
+
+theorem massBody_run (ws ds : List ℕ) (i : ℕ) (hi : i < ds.length) (pos : 0 < ds[i]) (r a : Word) :
+    let w := labelInput i [] ws ds r
+    let N := w.length
+    ∃ k ≤ 1000*N+900+9*priorBudget ws ds[i],
+      Runs massBody ![w,a,[]] ![w,unary (prior ws ds[i]) ++ a,[]] k := by
+  let y := ds.flatMap unary ++ r
+  let t := ws.flatMap unary ++ y
+  let w := labelInput i [] ws ds r
+  let p := ds[i]
+  obtain ⟨_,l,u⟩ := labelAt_run [] ws ds i hi r a
+  obtain ⟨_,m,v⟩ := grab_run [p,i,ws.length] t a [0,2] (by simp)
+  obtain ⟨_,d,q⟩ := clearFields_run [p,i,ws.length] t (unary p ++ (unary ws.length ++ a))
+  have eq : [p,i,ws.length].flatMap unary ++ t = unary p ++ w := by
+    simp [w,labelInput,t,y,List.append_assoc]
+  rw [eq] at v q
+  simp only [List.length_cons,List.length_nil,List.map_cons,List.map_nil,List.flatMap_cons,
+    List.flatMap_nil,List.append_nil,List.append_assoc] at v q
+  obtain ⟨_,g,z⟩ := priorScan_run ws p pos y a
+  obtain ⟨_,b,j⟩ := replayMain_run (Runs.seq u (Runs.seq v (Runs.seq q
+    (Runs.seq (raiseField_run p t _) (Runs.seq (raiseField_run ws.length _ a) z))))) rfl
+  have c := fieldCap ds p (List.getElem_mem hi)
+  have len : ([p,i,ws.length].flatMap unary).length = p+i+ws.length+3 := by simp [unary];omega
+  rw [len] at m d
+  simp only [List.length_cons,List.length_nil] at m
+  refine ⟨_,?_,j⟩
+  simp [labelInput,y,unary] at c l b ⊢
+  unfold p at *
+  omega
+
+def massCost (N : ℕ) := 1000*N+900+9*(N*(50*N+58)+3)
+def plainRows := Code.seq (down massBody) emitVertices
+
+theorem plainRows_run (ws ds : List ℕ) (pos : ∀ p ∈ ds,0 < p) (r a : Word) :
+    let w := weightTable ds ws r
+    let N := w.length
+    ∃ k ≤ ds.length*(massCost N+2)+2+(ws.length*(10*ws.length+8*(ws.flatMap unary).length+22)+2),
+      Runs plainRows ![w,a,[]] ![ws.flatMap unary ++ (ds.flatMap unary ++ r),
+        (ws ++ ds.map (prior ws)).flatMap unary ++ a,[]] k := by
+  let w := weightTable ds ws r
+  let t := unary ws.length ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))
+  have e : w = unary ds.length ++ t := by simp [w,t,weightTable,labelTail,List.append_assoc]
+  have step (i : ℕ) (hi : i < ds.length) (z : Word) :
+      ∃ k ≤ massCost w.length, Runs massBody ![unary i ++ t,z,[]]
+        ![unary i ++ t,unary (prior ws ds[i]) ++ z,[]] k := by
+    obtain ⟨_,l,p⟩ := massBody_run ws ds i hi (pos _ (List.getElem_mem hi)) r z
+    rw [show labelInput i [] ws ds r = unary i ++ t by simp [labelInput,t,List.append_assoc]] at l p
+    have u := fieldCap ds ds[i] (List.getElem_mem hi)
+    have len : w.length = ds.length+1+(ws.length+1+((ws.flatMap unary).length+
+        ((ds.flatMap unary).length+r.length))) := by rw [e];simp [t,unary];omega
+    have v : (unary i ++ t).length ≤ w.length := by
+      rw [e];simp only [List.length_append,show ∀ x, (unary x).length = x+1 by simp [unary]];omega
+    refine ⟨_,l.trans ?_,p⟩
+    unfold massCost priorBudget
+    have g : ws.length*(14*ws.length+10*ds[i]+26*(ws.flatMap unary).length+58) ≤
+        w.length*(50*w.length+58) := Nat.mul_le_mul (by omega) (by omega)
+    omega
+  obtain ⟨_,l,p⟩ := emitMapped ds (prior ws) massBody _ t a step
+  rw [← e] at p
+  obtain ⟨_,d,q⟩ := emitVertices_run ws (ds.flatMap unary ++ r) ((ds.map (prior ws)).flatMap unary ++ a)
+  rw [List.flatMap_append,List.append_assoc]
+  exact ⟨_,Nat.add_le_add l d,Runs.seq p q⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def packMarks := Code.loop (fun h => h 1 == some true)
+  (.atom fun h => ![keep h 0,[],true :: true :: keep h 2])
+
+theorem packMarks_run (x : ℕ) (r a b : Word) :
+    Runs packMarks ![r,unary x ++ a,true :: false :: false :: true :: b]
+      ![r,false :: a,wrap b (unary x)] (2*x+1) := by
+  suffices aux : ∀ j : ℕ, Runs packMarks ![r,unary x ++ a,wrap b (unary j)]
+      ![r,false :: a,wrap b (unary (x+j))] (2*x+1) by exact aux 0
+  induction x with
+  | zero => intro j;rw [Nat.zero_add];exact Runs.stop rfl
+  | succ x ih =>
+    intro j
+    have e (n) : wrap b (unary (n+1)) = true :: true :: wrap b (unary n) := by
+      simp [wrap,frameAux,unary,List.replicate_succ]
+    rw [show unary (x+1) ++ a = true :: (unary x ++ a) by simp [unary,List.replicate_succ],
+      show x+1+j = x+(j+1) by omega,show 2*(x+1)+1 = 1+1+(2*x+1) by omega]
+    refine Runs.more rfl (atomEq ?_) (ih (j+1))
+    rw [e]
+    funext i;fin_cases i <;> cases r <;> cases wrap b (unary j) <;> rfl
+
+def packRows := Code.loop (fun h => (h 1).isSome)
+  (.seq (push [] [] [true,false,false,true]) (.seq packMarks popOne))
+
+theorem packRows_run (xs : List ℕ) (r b : Word) :
+    ∃ k ≤ 2*xs.sum+4*xs.length+1, Runs packRows ![r,xs.flatMap unary,b]
+      ![r,[],xs.reverse.flatMap (fun x => wrap [] (unary x)) ++ b] k := by
+  induction xs generalizing b with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons x xs ih =>
+    obtain ⟨_,l,p⟩ := ih (wrap b (unary x))
+    have q : Runs popOne ![r,false :: xs.flatMap unary,wrap b (unary x)]
+        ![r,xs.flatMap unary,wrap b (unary x)] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases r <;> cases wrap b (unary x) <;> rfl
+    have e : (unary x ++ xs.flatMap unary).head?.isSome = true := by
+      cases x <;> simp [unary,List.replicate_succ]
+    rw [List.flatMap_cons,List.reverse_cons,List.flatMap_append,List.append_assoc,
+      show [x].flatMap (fun x => wrap [] (unary x)) ++ b = wrap b (unary x) by simp [wrap,List.append_assoc],
+      List.length_cons,List.sum_cons]
+    exact ⟨_,by omega,Runs.more e (Runs.seq (push_run [] [] [true,false,false,true] r _ b)
+      (Runs.seq (packMarks_run x r _ b) q)) p⟩
+
+def sortFields := Code.seq packRows (.seq (push [false] [] []) sortLoop)
+
+theorem sortFields_run (xs : List ℕ) (r : Word) :
+    ∃ k ≤ 2*xs.sum+4*xs.length+1+(1+(xs.length*sortStep xs.length xs.sum+1)),
+      Runs sortFields ![r,xs.flatMap unary,[]] ![rowTape (descending xs) r,[],[]] k := by
+  obtain ⟨_,d,p⟩ := packRows_run xs r []
+  rw [List.append_nil] at p
+  have bd (y : ℕ) (hy : y ∈ xs.reverse) : y ≤ xs.sum :=
+    List.single_le_sum (by intro i _;exact Nat.zero_le _) _ (List.mem_reverse.mp hy)
+  obtain ⟨zs,e,o,_,l,q⟩ := sortLoop_run xs.reverse [] r xs.length xs.sum
+    (by simp) (by simpa using bd) (by simp)
+  rw [List.reverse_reverse,List.append_nil] at e
+  have u := List.pairwise_mergeSort (le:=fun a b : ℕ => decide (b ≤ a))
+    (by simp;intros;omega) (by simp;intros;omega) xs
+  have eq : zs = descending xs := List.Perm.eq_of_pairwise (le:=beforeRow)
+    (fun _ _ _ _ x y => le_antisymm y x) o (by simp only [decide_eq_true_eq] at u;exact u)
+    (e.trans (List.mergeSort_perm _ _).symm)
+  rw [eq] at q
+  rw [List.length_reverse] at l
+  exact ⟨_,by omega,Runs.seq p (Runs.seq (push_run [false] [] [] r [] _) q)⟩
+
+def anchorValues (ds ws : List ℕ) :=
+  (3::ds).flatMap (fun p => List.replicate (rowQuota ws p) p)
+
+def assembleRows := Code.seq (replayMain plainRows) sortFields
+
+theorem assembleRows_run (ws ds : List ℕ) (pos : ∀ p ∈ ds,0 < p) (r : Word) :
+    let w := weightTable ds ws r
+    let N := w.length
+    let xs := rawRows ds ws
+    let c := ds.length*(massCost N+2)+2+(ws.length*(10*ws.length+8*(ws.flatMap unary).length+22)+2)
+    ∃ k ≤ 9*(8*N+5)+3+9*(c+(2*N+1))+2+
+      (2*xs.sum+4*xs.length+1+(1+(xs.length*sortStep xs.length xs.sum+1))),
+      Runs assembleRows ![w,(anchorValues ds ws).flatMap unary,[]]
+        ![rowTape (descending xs) w,[],[]] k := by
+  obtain ⟨_,l,p⟩ := plainRows_run ws ds pos r ((anchorValues ds ws).flatMap unary)
+  obtain ⟨_,m,q⟩ := replayMain_run p rfl
+  rw [← List.flatMap_append] at q
+  obtain ⟨_,g,u⟩ := sortFields_run (rawRows ds ws) (weightTable ds ws r)
+  have d : (ws.flatMap unary ++ (ds.flatMap unary ++ r)).length ≤ (weightTable ds ws r).length := by
+    unfold weightTable labelTail
+    simp only [List.length_append]
+    omega
+  exact ⟨_,Nat.add_le_add (by omega) g,Runs.seq q u⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

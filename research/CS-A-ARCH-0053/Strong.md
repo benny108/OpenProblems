@@ -835,3 +835,18 @@ rows of length at most B the step bound is n times sortStep(n,B)
 plus one, polynomial in n and B. The sorter preserves the suffix
 after the sentinel. Generating the framed rows from the weight table
 and encoding the remaining instance fields are still separate steps.
+
+### Assembling the row stream given the anchors
+
+For every positive label p the machine retrieves p by index and sums
+the weights divisible by p. Replaying this operation restores the table
+between labels. A second scan prepends the vertex weights, leaving the
+anchor suffix untouched. The resulting sequence is exactly rawRows
+when the suffix contains anchorValues in unary.
+
+packRows converts that sequence to frames on the third stack in
+reverse order. The sort invariant cancels this reversal, so sortFields
+returns the same descending order even with repeated lengths.
+assembleRows_run combines these operations and preserves the original
+weight table after the row sentinel. Its second input stack must still
+be initialized by a separate anchor generator.
