@@ -8766,3 +8766,209 @@ theorem sortedReduction {t : Triples} (h : 0 ∉ counts t) :
     exact ok.trans ((reindexCover _ (assignment h).symm atD).trans (expanded_iff h))
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def ltFlag (h : Heads) : Stacks := ![(h 2 == some true) :: keep h 0,keep h 1,keep h 2]
+def ltFields : Code :=
+  .seq cancel (.seq (.atom ltFlag) (.seq drain (.atom fun h => ![keep h 0,[],[]])))
+
+theorem ltFields_run (x y : ℕ) (r a : Word) :
+    Runs ltFields ![r,unary x ++ a,unary y] ![decide (x<y) :: r,a,[]]
+      (2*max x y+4) := by
+  have eq : applyTop ltFlag ![r,unary (x-y) ++ a,unary (y-x)] =
+      ![decide (x<y) :: r,unary (x-y) ++ a,unary (y-x)] := by
+    have test (n : ℕ) : ((unary n).head? == some true) = decide (0<n) := by
+      cases n <;> simp [unary,List.replicate_succ]
+    funext i
+    fin_cases i
+    · change (((unary (y-x)).head? == some true) :: r.head?.toList) ++ r.tail = decide (x<y) :: r
+      rw [test,show decide (0 < y-x) = decide (x < y) by apply Bool.eq_iff_iff.mpr;simp]
+      cases r <;> rfl
+    · exact congrFun (unchanged ![r,unary (x-y) ++ a,unary (y-x)]) 1
+    · exact congrFun (unchanged ![r,unary (x-y) ++ a,unary (y-x)]) 2
+  rw [show 2*max x y+4 = 2*min x y+1+(1+(2*max (x-y) (y-x)+1+1)) by omega]
+  refine Runs.seq (cancel_run x y r a) (Runs.seq (Runs.atom _ _) ?_)
+  rw [eq]
+  refine Runs.seq (drain_run _ _ _ _) ?_
+  apply atomEq;funext i;fin_cases i <;> rfl
+
+def nextLarger := Code.seq (grab [1,0]) (.seq (push [] [] [false])
+  (.seq (marks true) (.seq popOne ltFields)))
+
+theorem nextLarger_run (x y : ℕ) (r a : Word) :
+    let w := unary x ++ (unary y ++ r)
+    ∃ k ≤ 15*(x+y+3), Runs nextLarger ![w,a,[]] ![decide (x<y) :: w,a,[]] k := by
+  let w := unary x ++ (unary y ++ r)
+  obtain ⟨_,l,p⟩ := grab_run [x,y] r a [1,0] (by simp)
+  rw [show ([x,y].flatMap unary).length = x+y+2 by simp [unary];omega] at l
+  simp at l
+  simp [List.append_assoc] at p
+  have q := marks_run true y w (unary x ++ a) [false]
+  simp only [ite_true] at q
+  have u : Runs popOne ![w,false :: (unary x ++ a),unary y] ![w,unary x ++ a,unary y] 1 := by
+    apply atomEq;funext i;fin_cases i <;> unfold w <;> cases x <;> cases y <;> simp [unary,List.replicate_succ,applyTop,keep,heads]
+  exact ⟨_,by omega,Runs.seq p (Runs.seq (push_run [] [] [false] w _ [])
+    (Runs.seq q (Runs.seq u (ltFields_run x y w a))))⟩
+
+def advanceRow := Code.seq (grab [0,1]) (.seq discard (.seq discard raiseField))
+
+theorem advanceRow_run (x y : ℕ) (r a : Word) :
+    ∃ k ≤ 16*(x+y+3), Runs advanceRow ![unary x ++ (unary y ++ r),a,[]]
+      ![unary x ++ r,unary y ++ a,[]] k := by
+  obtain ⟨_,l,p⟩ := grab_run [x,y] r a [0,1] (by simp)
+  rw [show ([x,y].flatMap unary).length = x+y+2 by simp [unary];omega] at l
+  simp at l
+  simp [List.append_assoc] at p
+  obtain ⟨_,d,q⟩ := discard_run x (unary y ++ r) (unary x ++ (unary y ++ a))
+  obtain ⟨_,g,u⟩ := discard_run y r (unary x ++ (unary y ++ a))
+  exact ⟨_,by omega,Runs.seq p (Runs.seq q (Runs.seq u (raiseField_run x r _)))⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def rowTape (xs : List ℕ) (r : Word) := xs.flatMap unary ++ false :: r
+def beforeRow (x y : ℕ) := y ≤ x
+instance : DecidableRel beforeRow := fun x y => inferInstanceAs (Decidable (y ≤ x))
+
+def seekRow := Code.loop (fun h => h 0 == some true)
+  (.seq dropHead (.seq advanceRow nextLarger))
+
+theorem lookRow (x : ℕ) (xs : List ℕ) (r a : Word) :
+    ∃ k ≤ 15*(x+xs.headD 0+3), Runs nextLarger ![unary x ++ rowTape xs r,a,[]]
+      ![decide (x<xs.headD 0) :: (unary x ++ rowTape xs r),a,[]] k := by
+  cases xs with
+  | nil => exact nextLarger_run x 0 r a
+  | cons y ys =>
+    rw [show rowTape (y::ys) r = unary y ++ rowTape ys r by simp [rowTape,List.append_assoc]]
+    exact nextLarger_run x y _ a
+
+theorem seekRow_run (x : ℕ) (xs : List ℕ) (r a : Word) (B : ℕ)
+    (bx : x ≤ B) (bd : ∀ y ∈ xs,y ≤ B) :
+    ∃ us vs : List ℕ, us ++ vs = xs ∧ us ++ x::vs = xs.orderedInsert beforeRow x ∧
+      ∃ k ≤ xs.length*(32*(2*B+3)+2)+1, Runs seekRow
+        ![decide (x<xs.headD 0) :: (unary x ++ rowTape xs r),a,[]]
+        ![false :: (unary x ++ rowTape vs r),us.reverse.flatMap unary ++ a,[]] k := by
+  induction xs generalizing a with
+  | nil =>
+    simp only [List.headD_nil, Nat.not_lt_zero,decide_false]
+    exact ⟨[],[],rfl,rfl,1,by simp,Runs.stop rfl⟩
+  | cons y ys ih =>
+    simp only [List.headD_cons]
+    by_cases h : x < y
+    · have by' := bd y (by simp)
+      have bz : ys.headD 0 ≤ B := by
+        cases ys with
+        | nil => exact Nat.zero_le _
+        | cons z zs => exact bd z (by simp)
+      obtain ⟨us,vs,e,f,_,m,u⟩ := ih (unary y ++ a) (fun z hz => bd z (by simp [hz]))
+      obtain ⟨_,d,p⟩ := advanceRow_run x y (rowTape ys r) a
+      obtain ⟨_,g,q⟩ := lookRow x ys r (unary y ++ a)
+      refine ⟨y::us,vs,by simp [e],?_,?_⟩
+      · rw [List.orderedInsert_of_not_le beforeRow ys (not_le_of_gt h)]
+        simp [f]
+      simp only [h,decide_true];rw [show rowTape (y::ys) r = unary y ++ rowTape ys r by simp [rowTape,List.append_assoc],
+        List.length_cons,Nat.succ_mul ys.length]
+      simp only [List.reverse_cons,List.flatMap_append,List.flatMap_cons,List.flatMap_nil,
+        List.append_nil,List.append_assoc]
+      exact ⟨_,by omega,Runs.more rfl (Runs.seq (drop_run _ _ _) (Runs.seq p q)) u⟩
+    · simp only [h,decide_false]
+      exact ⟨[],y::ys,rfl,by simp [List.orderedInsert,beforeRow,le_of_not_gt h],1,by omega,Runs.stop rfl⟩
+
+
+def rewindRows := Code.loop (fun h => (h 1).isSome) raiseField
+theorem rewindRows_run (us : List ℕ) (r : Word) (B : ℕ) (bd : ∀ x ∈ us,x ≤ B) :
+    ∃ k ≤ us.length*(2*B+4)+1, Runs rewindRows ![r,us.reverse.flatMap unary ++ [],[]]
+      ![us.flatMap unary ++ r,[],[]] k := by
+  induction us using List.reverseRecOn generalizing r with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | append_singleton xs y ih =>
+    have by' := bd y (by simp)
+    obtain ⟨_,l,p⟩ := ih (unary y ++ r) (fun z hz => bd z (by simp [hz]))
+    have e (w : Word) : (unary y ++ w).head?.isSome = true := by
+      cases y <;> simp [unary,List.replicate_succ]
+    rw [List.length_append,List.length_singleton,Nat.succ_mul xs.length]
+    simp only [List.reverse_append,List.reverse_singleton,List.singleton_append,List.flatMap_cons,
+      List.flatMap_append,List.flatMap_nil,List.append_nil,List.append_assoc]
+    rw [List.append_nil] at p
+    exact ⟨_,by omega,Runs.more (e _) (raiseField_run y r _) p⟩
+
+def insertRow := Code.seq nextLarger (.seq seekRow (.seq dropHead rewindRows))
+def insertionCost (n B : ℕ) := 15*(2*B+3)+(n*(32*(2*B+3)+2)+1+(1+(n*(2*B+4)+1)))
+
+theorem insertRow_run (x : ℕ) (xs : List ℕ) (r : Word) (B : ℕ)
+    (bx : x ≤ B) (bd : ∀ y ∈ xs,y ≤ B) :
+    ∃ k ≤ insertionCost xs.length B, Runs insertRow ![unary x ++ rowTape xs r,[],[]]
+      ![rowTape (xs.orderedInsert beforeRow x) r,[],[]] k := by
+  have h : xs.headD 0 ≤ B := by
+    cases xs with
+    | nil => exact Nat.zero_le _
+    | cons z zs => exact bd z (by simp)
+  obtain ⟨_,l,p⟩ := lookRow x xs r []
+  obtain ⟨us,vs,e,f,_,m,q⟩ := seekRow_run x xs r [] B bx bd
+  obtain ⟨_,d,u⟩ := rewindRows_run us (unary x ++ rowTape vs r) B
+    (fun y hy => bd y (by rw [← e];simp [hy]))
+  have v : us.length*(2*B+4) ≤ xs.length*(2*B+4) :=
+    Nat.mul_le_mul_right _ (by rw [← e,List.length_append];omega)
+  rw [← f,show rowTape (us ++ x::vs) r = us.flatMap unary ++ (unary x ++ rowTape vs r)
+    by simp [rowTape,List.append_assoc]]
+  exact ⟨_,by unfold insertionCost;omega,Runs.seq p (Runs.seq q (Runs.seq (drop_run _ _ _) u))⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+local instance : Std.Total beforeRow := ⟨fun a b => le_total b a⟩
+local instance : IsTrans ℕ beforeRow := ⟨fun _ _ _ h g => le_trans g h⟩
+
+def sortLoop := Code.loop (fun h => (h 2).isSome)
+  (.seq (push [false] [] []) (.seq readPairs (.seq peel (.seq peel
+    (.seq (push [] [] [false,true]) (.seq (spareLast insertRow) (.seq peel peel)))))))
+def sortStep (N B : ℕ) := 3*B+12+9*insertionCost N B
+
+theorem sortLoop_run (xs ys : List ℕ) (r : Word) (N B : ℕ)
+    (len : xs.length+ys.length ≤ N) (bd : ∀ y ∈ xs ++ ys,y ≤ B) (ord : ys.Pairwise beforeRow) :
+    ∃ zs : List ℕ, zs.Perm (xs.reverse ++ ys) ∧ zs.Pairwise beforeRow ∧
+    ∃ k ≤ xs.length*sortStep N B+1, Runs sortLoop
+      ![rowTape ys r,[],xs.flatMap (fun x => wrap [] (unary x))]
+      ![rowTape zs r,[],[]] k := by
+  induction xs generalizing ys with
+  | nil => exact ⟨ys,by simp,ord,1,by simp,Runs.stop rfl⟩
+  | cons x xs ih =>
+    let b := xs.flatMap (fun x => wrap [] (unary x))
+    let w := rowTape ys r
+    have bx := bd x (by simp)
+    have del (x : Bool) (v a : Word) : Runs peel ![v,[],x :: a] ![v,[],a] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases v <;> rfl
+    have eq : (x::xs).flatMap (fun x => wrap [] (unary x)) = wrap b (unary x) := by
+      simp [wrap,b,List.append_assoc]
+    have h : (wrap b (unary x)).head?.isSome = true := by
+      cases x <;> simp [wrap,frameAux,unary,List.replicate_succ]
+    obtain ⟨_,g,p⟩ := insertRow_run x ys r B bx (fun y hy => bd y (by simp [hy]))
+    obtain ⟨_,l,q⟩ := spareLast_run p b
+    rw [List.length_cons] at len
+    have perm := List.perm_orderedInsert beforeRow x ys
+    obtain ⟨zs,e,o,_,m,u⟩ := ih (ys.orderedInsert beforeRow x)
+      (by rw [List.orderedInsert_length];omega)
+      (by intro y hy;apply bd;simp only [List.mem_append,perm.mem_iff,List.mem_cons] at *;tauto)
+      (List.Pairwise.orderedInsert x ys ord)
+    refine ⟨zs,by simpa [List.append_assoc] using e.trans (perm.append_left xs.reverse),o,?_⟩
+    have cap : insertionCost ys.length B ≤ insertionCost N B := by
+      unfold insertionCost;gcongr <;> omega
+    rw [eq,List.length_cons,Nat.succ_mul xs.length]
+    exact ⟨_,by unfold sortStep at *;omega,Runs.more h (Runs.seq (push_run [false] [] [] w [] _)
+      (Runs.seq (readPairs_run x w b) (Runs.seq (del false _ _) (Runs.seq (del true _ _) q)))) u⟩
+
+theorem sortRows_run (xs : List ℕ) (r : Word) (B : ℕ) (bd : ∀ y ∈ xs,y ≤ B) :
+    ∃ k ≤ xs.length*sortStep xs.length B+1, Runs sortLoop
+      ![false :: r,[],xs.flatMap (fun x => wrap [] (unary x))]
+      ![rowTape (descending xs) r,[],[]] k := by
+  obtain ⟨zs,e,o,_,l,p⟩ := sortLoop_run xs [] r xs.length B (by simp) (by simpa) (by simp)
+  rw [List.append_nil] at e
+  have u := List.pairwise_mergeSort (le:=fun a b : ℕ => decide (b ≤ a))
+    (by simp;intros;omega) (by simp;intros;omega) xs
+  have eq : zs = descending xs := List.Perm.eq_of_pairwise (le:=beforeRow)
+    (fun _ _ _ _ x y => le_antisymm y x) o (by simp only [decide_eq_true_eq] at u;exact u)
+    ((e.trans (List.reverse_perm xs)).trans (List.mergeSort_perm _ _).symm)
+  rw [← eq]
+  exact ⟨_,l,p⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

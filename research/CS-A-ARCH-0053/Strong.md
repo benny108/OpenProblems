@@ -817,3 +817,21 @@ For positive degrees, sortedReduction proves that the resulting instance
 is feasible exactly when the original triples admit a packing. This
 identifies the required output of the row constructor. Its three-stack
 implementation and the final parameter serialization remain open.
+
+### Three-stack sorting
+
+The sorter reads framed unary lengths from the third stack. To insert
+x, it moves exactly the initial run of values strictly greater than x
+to the second stack, then restores them above x. The trailing zero
+sentinel always stops this comparison, even for x = 0. Restoration
+uses the emptiness of the second stack, so zero-valued fields can
+also be restored. Equal lengths retain their multiplicities.
+
+The invariant in sortLoop_run records a permutation of the reversed
+unread stream followed by the current sorted list. The final list is
+nonincreasing, which determines it uniquely up to equality. In
+sortRows_run the reference output is descending merge sort. For n
+rows of length at most B the step bound is n times sortStep(n,B)
+plus one, polynomial in n and B. The sorter preserves the suffix
+after the sentinel. Generating the framed rows from the weight table
+and encoding the remaining instance fields are still separate steps.
