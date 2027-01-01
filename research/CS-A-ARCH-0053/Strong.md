@@ -911,3 +911,28 @@ Theorem strongMachine combines this with the zero-degree rejection
 branch and establishes StrongHard for all input triples. This proves
 the first disjunction of OpenProblem. A complete solution still requires
 the binary Gap reduction in the stated machine model.
+
+### Binary gap semantics
+
+The formal binary construction uses a shift by three bits in place
+of the earlier factor six in the exploratory note. For positive inputs
+summing to 2A, set W = 8A + 2. Use lengths 8aᵢ together with 2 and
+8A + 4. Their total is 3W. The larger extra length exceeds W, and a
+subset totaling W must include 2 by reduction modulo eight. The
+capacity certificate BinaryWave.partitionIff is transported through
+the sorting permutation by budgetBridge. Thus the integer base cost
+(launch count plus twice the layer sum) is at most eight for some plan
+exactly when a partition exists.
+
+Write D = 2^(bitlength(A) + 5). For any fixed rational ratio ρ below
+9/8, choose a natural k with ρ(8·2^k + 1) < 9·2^k. Set C = D·2^k,
+launch cost C, streaming cost 2C, both reduction parameters one, and
+deadline 8C + D. The extra charge is at most one plus total volume,
+hence at most D. A yes instance meets the deadline. In a no instance
+the integer base cost is at least nine, so every plan costs at least
+9C, strictly above ρ times the deadline.
+
+Theorem gapWire verifies these inequalities for the actual sorted
+batch and its exact binary serialization. Theorem gapOfCompiler is
+conditional on constructing a polynomial-time machine for gapWord.
+That binary compiler remains outstanding.
