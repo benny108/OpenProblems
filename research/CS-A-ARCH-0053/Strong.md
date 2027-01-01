@@ -402,5 +402,12 @@ two transitions per outstanding remainder mark. The routine consumes
 both fields and restores the scratch stack.
 `StackCode.primeTest_run` loops over divisors 2 through n−1 for n ≥ 2,
 preserves the tested field and pushes the exact trial bit. Its bound
-is 23n² + 49n + 12 transitions. Scanning the bounded interval and
-retaining the requested number of prime labels remain separate steps.
+is 23n² + 49n + 12 transitions. For positive s and H = 128(s+1)², `StackCode.collect_run` takes
+the three unary fields H − 4s, 4s and s above an arbitrary suffix.
+It tests candidates in descending order and prepends each accepted
+field, yielding increasing order. Theorem `scanWord_pool` identifies
+the entire resulting list with the bounded pool. The machine then
+captures exactly s fields, clears the unused tail and restores the
+selected fields above the original suffix. Both scratch stacks end
+empty. The bound `poolCost` is cubic in H. Computing these three
+input fields from the label count remains separate.

@@ -4416,3 +4416,191 @@ theorem primeTest_run (n : ℕ) (hn : 2 ≤ n) (r a : Word) :
   nlinarith
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def branchCopy := Code.seq (.atom fun h => ![keep h 1 ++ keep h 0,[],[]])
+  (.seq (.loop (fun h => h 0 == some true)
+    (.seq dropHead (.seq (fetch 0) (push [false] [] [])))) dropHead)
+
+theorem branchCopy_run (n : ℕ) (b : Bool) (r a : Word) :
+    ∃ c ≤ 4*n+10, Runs branchCopy ![unary n ++ r,b :: a,[]]
+      ![unary n ++ r,(if b then unary n else []) ++ a,[]] c := by
+  let w := unary n ++ r
+  have m : Runs (.atom fun h => ![keep h 1 ++ keep h 0,[],[]])
+      ![w,b :: a,[]] ![b :: w,a,[]] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases w <;> rfl
+  have f := fetch_run [] n r a
+  simp only [List.flatMap_nil,List.nil_append,List.length_nil] at f
+  cases b
+  · exact ⟨_,by omega,Runs.seq m (Runs.seq (Runs.stop rfl) (drop_run _ _ _))⟩
+  · exact ⟨_,by omega,Runs.seq m (Runs.seq (Runs.more rfl
+      (Runs.seq (drop_run _ _ _) (Runs.seq f (push_run [false] [] [] _ _ _)))
+      (Runs.stop rfl)) (drop_run _ _ _))⟩
+
+def offsetTop := Code.seq duplicate (.seq (fetch 2)
+  (.seq (marks false) (.seq popOne (push [true] [] []))))
+
+theorem offset_run (i d : ℕ) (r a : Word) :
+    let w := unary i ++ (unary d ++ r)
+    ∃ c ≤ 14*i+6*d+24, Runs offsetTop ![w,a,[]] ![unary (d+1+i) ++ w,a,[]] c := by
+  let w := unary i ++ (unary d ++ r)
+  have f := fetch_run [i,i] d r a
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.length_cons,
+    List.length_nil,List.length_append,List.append_assoc] at f
+  have l : (unary i).length = i+1 := by simp [unary]
+  have eq : unary (d+1+i) ++ w = [true] ++ (List.replicate d true ++ (unary i ++ w)) := by
+    rw [show d+1+i=d+i+1 by omega]
+    simp only [unary,List.replicate_succ,List.replicate_add,List.append_assoc,List.cons_append,
+      List.nil_append]
+  change ∃ c ≤ _, Runs _ _ ![unary (d+1+i) ++ w,a,[]] c
+  rw [eq]
+  exact ⟨_,by omega,Runs.seq (duplicate_run i _ _) (Runs.seq f (Runs.seq
+    (marks_run false d (unary i ++ w) a []) (Runs.seq (popOne_run _ _) (push_run _ [] [] _ _ _))))⟩
+
+def scanOne := Code.seq offsetTop (.seq primeTest (.seq branchCopy discard))
+def scanPrimes := down scanOne
+def scanWord (d m : ℕ) := (List.range m).flatMap fun i =>
+  if trial (d+1+i) then unary (d+1+i) else []
+
+theorem scanPrimes_run (d m : ℕ) (hd : 0 < d) (r a : Word) :
+    let H := d+m
+    ∃ c ≤ m*(H*(23*H+75)+50)+2,
+      Runs scanPrimes ![unary m ++ (unary d ++ r),a,[]]
+        ![unary d ++ r,scanWord d m ++ a,[]] c := by
+  let H := d+m
+  unfold scanWord scanPrimes
+  apply down_run (limit:=H*(23*H+75)+48)
+  intro i hi b
+  let w := unary i ++ (unary d ++ r)
+  let p := d+1+i
+  have le : p ≤ H := by unfold p H;omega
+  obtain ⟨_,x,f⟩ := offset_run i d r b
+  obtain ⟨_,y,g⟩ := primeTest_run p (by unfold p;omega) w b
+  obtain ⟨_,z,h⟩ := branchCopy_run p (trial p) w b
+  obtain ⟨_,u,v⟩ := discard_run p w ((if trial p then unary p else []) ++ b)
+  refine ⟨_,?_,Runs.seq f (Runs.seq g (Runs.seq h v))⟩
+  have big : p*(23*p+49) ≤ H*(23*H+49) := by gcongr
+  unfold H at *
+  nlinarith
+
+theorem scanWord_pool (s : ℕ) (hs : 0 < s) :
+    scanWord (4*s) (primeLimit s-4*s) = (primePool s).flatMap unary := by
+  have big : 4*s ≤ primeLimit s := by unfold primeLimit;nlinarith [Nat.zero_le (s^2)]
+  let ok := fun p => decide (3 < p ∧ 4*s < p) && trial p
+  have e : (List.range (4*s+1)).filter ok = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro x hx
+    rw [List.mem_range] at hx
+    simp [ok,show ¬4*s < x by omega]
+  change _ = ((List.range (primeLimit s+1)).filter ok).flatMap unary
+  rw [show primeLimit s+1 = (4*s+1)+(primeLimit s-4*s) by omega,
+    List.range_add,List.filter_append,e,List.nil_append]
+  unfold scanWord
+  generalize List.range (primeLimit s-4*s) = l
+  induction l with
+  | nil => rfl
+  | cons i l ih =>
+    have z : ok (4*s+1+i) = trial (4*s+1+i) := by
+      simp [ok,show 3 < 4*s+1+i by omega,show 4*s < 4*s+1+i by omega]
+    rw [List.flatMap_cons,List.map_cons,List.filter_cons,z,ih]
+    split <;> simp
+
+def capture := Code.loop (fun h => h 0 == some true)
+  (.seq dropHead (.seq shiftMarks (.atom fun h => ![keep h 0,[],false :: keep h 2])))
+
+theorem capture_run (xs : List ℕ) (r a b : Word) :
+    Runs capture ![unary xs.length ++ r,xs.flatMap unary ++ a,b]
+      ![false :: r,a,(xs.flatMap unary).reverse ++ b]
+      (2*(xs.flatMap unary).length+2*xs.length+1) := by
+  induction xs generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    have e : unary (xs.length+1) ++ r = true :: (unary xs.length ++ r) := by
+      simp [unary,List.replicate_succ]
+    simp only [List.length_cons,List.flatMap_cons,List.length_append,List.reverse_append,
+      List.append_assoc,e]
+    have l : (unary x).length = x+1 := by simp [unary]
+    rw [show 2*((unary x).length+(xs.flatMap unary).length)+2*(xs.length+1)+1 =
+      1+(1+(2*x+1+1))+(2*(xs.flatMap unary).length+2*xs.length+1) by omega]
+    refine Runs.more rfl (Runs.seq ?_ (Runs.seq (shiftMarks_run x (unary xs.length ++ r)
+      (xs.flatMap unary ++ a) b) ?_)) (ih ((unary x).reverse ++ b))
+    · apply atomEq
+      generalize unary x ++ (xs.flatMap unary ++ a) = w
+      funext i;fin_cases i <;> cases w <;> cases b <;> rfl
+    · apply atomEq
+      have z : (unary x).reverse ++ b = false :: (List.replicate x true ++ b) := by simp [unary]
+      rw [z]
+      generalize List.replicate x true ++ b = w
+      generalize unary xs.length ++ r = u
+      funext i;fin_cases i <;> cases w <;> cases u <;> rfl
+
+def wipeOne := Code.loop (fun h => (h 1).isSome) popOne
+
+theorem wipe_run (r a b : Word) :
+    Runs wipeOne ![r,a,b] ![r,[],b] (2*a.length+1) := by
+  induction a with
+  | nil => exact Runs.stop rfl
+  | cons x a ih =>
+    rw [List.length_cons,show 2*(a.length+1)+1 = 1+1+(2*a.length+1) by omega]
+    refine Runs.more rfl ?_ ih
+    apply atomEq;funext i;fin_cases i <;> cases r <;> cases b <;> rfl
+
+def selectPrefix := Code.seq capture (.seq wipeOne (.seq dropHead restore))
+
+theorem select_run (xs : List ℕ) (r a : Word) :
+    Runs selectPrefix ![unary xs.length ++ r,xs.flatMap unary ++ a,[]]
+      ![xs.flatMap unary ++ r,[],[]]
+      (4*(xs.flatMap unary).length+2*xs.length+2*a.length+4) := by
+  let w := xs.flatMap unary
+  have e := restore_run w.reverse r []
+  rw [List.reverse_reverse,List.length_reverse] at e
+  have h := capture_run xs r a []
+  rw [List.append_nil] at h
+  rw [show 4*(xs.flatMap unary).length+2*xs.length+2*a.length+4 =
+    2*(xs.flatMap unary).length+2*xs.length+1+(2*a.length+1+(1+(2*(xs.flatMap unary).length+1))) by omega]
+  refine Runs.seq h (Runs.seq (wipe_run _ _ _) (Runs.seq ?_ e))
+  apply atomEq;funext i;fin_cases i <;> cases w.reverse <;> rfl
+
+def collect := Code.seq scanPrimes (.seq discard selectPrefix)
+def poolCost (s : ℕ) :=
+  let H := primeLimit s
+  H*(H*(23*H+75)+50)+2+(4*s*3+2+(4*((H+1)*(H+1))+2*s+4))
+
+theorem collect_run (s : ℕ) (hs : 0 < s) (r : Word) :
+    ∃ k ≤ poolCost s,
+      Runs collect ![unary (primeLimit s-4*s) ++ (unary (4*s) ++ (unary s ++ r)),[],[]]
+        ![(primeList s).flatMap unary ++ r,[],[]] k := by
+  let H := primeLimit s
+  have big : 4*s ≤ primeLimit s := by unfold primeLimit;nlinarith [Nat.zero_le (s^2)]
+  obtain ⟨_,b,p⟩ := scanPrimes_run (4*s) (primeLimit s-4*s) (by omega) (unary s ++ r) []
+  rw [Nat.add_sub_of_le big] at b
+  rw [scanWord_pool s hs,List.append_nil] at p
+  let a := ((primePool s).drop s).flatMap unary
+  have eq : (primePool s).flatMap unary = (primeList s).flatMap unary ++ a := by
+    unfold primeList a
+    rw [← List.flatMap_append,List.take_append_drop]
+  obtain ⟨_,d,q⟩ := discard_run (4*s) (unary s ++ r) ((primePool s).flatMap unary)
+  have u := select_run (primeList s) r a
+  rw [primeList_length,← eq] at u
+  have len : ((primePool s).flatMap unary).length ≤ (H+1)*(H+1) := by
+    have g (l : List ℕ) (z : ∀ i ∈ l,i ≤ H) :
+        (l.flatMap unary).length ≤ l.length*(H+1) := by
+      induction l with
+      | nil => simp
+      | cons i l ih =>
+        have := ih (fun j hj => z j (List.mem_cons_of_mem _ hj))
+        have := z i (by simp)
+        rw [List.flatMap_cons,List.length_cons,List.length_append,add_mul,one_mul]
+        have : (unary i).length = i+1 := by simp [unary]
+        omega
+    apply (g _ (fun i hi => ((pool_spec _ _).mp hi).2.2.2)).trans
+    apply Nat.mul_le_mul_right
+    exact (List.length_filter_le _ _).trans (by rw [List.length_range])
+  rw [eq,List.length_append] at len
+  refine ⟨_,?_,Runs.seq p (Runs.seq q u)⟩
+  have top := Nat.mul_le_mul_right (H*(23*H+75)+50) (Nat.sub_le H (4*s))
+  unfold H at *
+  unfold poolCost
+  dsimp only
+  omega
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
