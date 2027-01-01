@@ -557,3 +557,19 @@ construction, `locateSite_run` takes 4S + 3N + 6. The composed
 two copies of the delimited degree table, the label count, prime
 output, vertex indices and reversed original-edge prefix in the
 specified layout. Preparing this layout remains a separate step.
+
+### Reusing a single degree table
+
+On the positive-degree branch, a zero-length row marks the end of
+the table. The machine copies each unary row to both auxiliary
+stacks, then replays the rows from each in reverse order. A separate
+delimiter protects each pre-existing continuation. The resulting
+two tables retain the original order and their own end markers.
+For S marks and N rows, `twinRows_run` costs 3(2S + 3N + 1) + 4
+transitions, independently of the contents below the delimiters.
+
+The composed `singleProduct_run` requires one delimited table,
+the label count and prime output on stack zero. It preserves the
+vertex indices and reversed original-edge prefix during copying,
+then consumes them in the product computation. Assembling this
+input from the earlier stages remains to be proved.

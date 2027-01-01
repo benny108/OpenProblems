@@ -6029,3 +6029,120 @@ theorem degreeProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
   exact ⟨_,by omega,Runs.seq (locateSite_run h v _ _ _) q⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def fanRows := Code.loop (fun h => h 0 == some true)
+  (.seq (transfer true) (.atom fun h => ![[],false :: keep h 1,false :: keep h 2]))
+
+def rowTime (xs : List ℕ) := 2*xs.sum+3*xs.length+1
+
+theorem fanRows_run (xs : List ℕ) (pos : 0 ∉ xs) (r a b : Word) :
+    let w := xs.reverse.flatMap unary
+    Runs fanRows ![xs.flatMap unary ++ false :: r,false :: a,false :: b]
+      ![false :: r,false :: (w ++ a),false :: (w ++ b)] (rowTime xs) := by
+  induction xs generalizing a b with
+  | nil => exact Runs.stop rfl
+  | cons n xs ih =>
+    have hn : n ≠ 0 := by intro e;apply pos;simp [e]
+    let y := xs.flatMap unary ++ false :: r
+    have p : Runs (.atom fun h => ![[],false :: keep h 1,false :: keep h 2])
+        ![false :: y,unary n ++ a,unary n ++ b]
+        ![y,false :: (unary n ++ a),false :: (unary n ++ b)] 1 := by
+      apply atomEq;funext i
+      generalize unary n ++ a = u
+      generalize unary n ++ b = v
+      fin_cases i <;> cases u <;> cases v <;> rfl
+    have q := transfer_run true n y (false :: a) (false :: b)
+    have eq (c : Word) : List.replicate n true ++ false :: c = unary n ++ c := by simp [unary]
+    simp only [ite_true,eq] at q
+    dsimp only
+    rw [show rowTime (n :: xs) = 1+(2*n+1+1)+rowTime xs by simp [rowTime];omega]
+    simp only [List.flatMap_cons,List.reverse_cons,List.flatMap_append,List.flatMap_nil,
+      List.append_nil,List.append_assoc]
+    refine Runs.more ?_ (Runs.seq q p) (ih (fun e => pos (List.mem_cons_of_mem _ e)) _ _)
+    obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
+    simp [heads,unary,List.replicate_succ]
+
+def replayRows (third : Bool) := Code.loop (fun h => (if third then h 2 else h 1) == some true)
+  (.seq (if third then reloadCount else marks false)
+    (.atom fun h => ![false :: keep h 0,if third then keep h 1 else [],if third then [] else keep h 2]))
+
+theorem replayRows_run (third : Bool) (xs : List ℕ) (pos : 0 ∉ xs) (r a b : Word) :
+    let w := xs.flatMap unary ++ false :: a
+    Runs (replayRows third) ![false :: r,if third then b else w,if third then w else b]
+      ![false :: (xs.reverse.flatMap unary ++ r),if third then b else false :: a,
+        if third then false :: a else b] (rowTime xs) := by
+  induction xs generalizing r with
+  | nil => cases third <;> exact Runs.stop rfl
+  | cons n xs ih =>
+    have hn : n ≠ 0 := by intro e;apply pos;simp [e]
+    let y := xs.flatMap unary ++ false :: a
+    let z := unary n ++ r
+    have p : Runs (.atom fun h => ![false :: keep h 0,if third then keep h 1 else [],
+        if third then [] else keep h 2])
+        ![z,if third then b else false :: y,if third then false :: y else b]
+        ![false :: z,if third then b else y,if third then y else b] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases third <;> cases b <;> cases z <;> rfl
+    have q : Runs (if third then reloadCount else marks false)
+        ![false :: r,if third then b else unary n ++ y,if third then unary n ++ y else b]
+        ![z,if third then b else false :: y,if third then false :: y else b] (2*n+1) := by
+      have eq : List.replicate n true ++ false :: r = z := by simp [z,unary]
+      cases third
+      · simpa only [Bool.false_eq_true,ite_false,eq] using marks_run false n (false :: r) y b
+      · simpa only [ite_true,eq] using reloadCount_run n (false :: r) b y
+    dsimp only
+    rw [show rowTime (n :: xs) = 1+(2*n+1+1)+rowTime xs by simp [rowTime];omega]
+    simp only [List.flatMap_cons,List.reverse_cons,List.flatMap_append,List.flatMap_nil,
+      List.append_nil,List.append_assoc]
+    refine Runs.more ?_ (Runs.seq q p) (ih (fun e => pos (List.mem_cons_of_mem _ e)) z)
+    obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
+    cases third <;> simp [heads,unary,List.replicate_succ]
+
+def twinRows := Code.seq (push [] [false,false] [false,false]) (.seq fanRows
+  (.seq (.atom fun h => ![false :: keep h 0,[],[]]) (.seq (replayRows false)
+    (.seq (push [false] [] []) (.seq (replayRows true) (.atom fun _ => ![[],[],[]]))))))
+
+theorem twinRows_run (xs : List ℕ) (pos : 0 ∉ xs) (r a b : Word) :
+    let d := xs.flatMap unary
+    Runs twinRows ![d ++ false :: r,a,b] ![d ++ false :: (d ++ false :: r),a,b]
+      (3*rowTime xs+4) := by
+  let d := xs.flatMap unary
+  let ra := xs.reverse.flatMap unary ++ false :: a
+  let rb := xs.reverse.flatMap unary ++ false :: b
+  have p : Runs (.atom fun h => ![false :: keep h 0,[],[]])
+      ![false :: r,false :: ra,false :: rb] ![false :: false :: r,ra,rb] 1 := by
+    apply atomEq;funext i;fin_cases i <;> rfl
+  have rev : 0 ∉ xs.reverse := by simpa
+  have e : rowTime xs.reverse = rowTime xs := by simp [rowTime]
+  have q := replayRows_run false xs.reverse rev (false :: r) a rb
+  have u := replayRows_run true xs.reverse rev (false :: (d ++ false :: r)) b (false :: a)
+  simp only [List.reverse_reverse,e,Bool.false_eq_true,ite_false,ite_true] at q u
+  have last (w : Word) : Runs (.atom fun _ => ![[],[],[]])
+      ![false :: w,false :: a,false :: b] ![w,a,b] 1 := by
+    apply atomEq;funext i;fin_cases i <;> rfl
+  dsimp only
+  rw [show 3*rowTime xs+4 = 1+(rowTime xs+(1+(rowTime xs+(1+(rowTime xs+1))))) by omega]
+  exact Runs.seq (push_run [] [false,false] [false,false] _ a b)
+    (Runs.seq (fanRows_run xs pos r (false :: a) (false :: b)) (Runs.seq p
+      (Runs.seq q (Runs.seq (push_run [false] [] [] _ _ _) (Runs.seq u (last _))))))
+
+def singleProduct (same : Bool) := Code.seq twinRows (degreeProduct same)
+
+theorem singleProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    let s := labelsNeeded t
+    ∃ k ≤ 3*rowTime (counts t)+4+(4*(counts t).sum+3*(3*t.m)+6+
+      (2*(degreeWord t).length+3*t.m+2+(s*(4*s+9)+3+(3*(stepCost s ((primeLimit s)^3)+2)+1)))),
+      Runs (singleProduct v.isRight)
+        ![degreeWord t ++ false :: (unary s ++ primeOutput t),
+          unary (rowOf v).val ++ (unary (slotOf v) ++ false :: a),(baseMask t v).reverse]
+        ![unary (factorProduct h (incident h v)) ++ primeOutput t,false :: a,[]] k := by
+  obtain ⟨k,hk,q⟩ := degreeProduct_run h v a
+  have p := twinRows_run (counts t) h (unary (labelsNeeded t) ++ primeOutput t)
+    (unary (rowOf v).val ++ (unary (slotOf v) ++ false :: a)) (baseMask t v).reverse
+  have e : (counts t).flatMap unary = degreeWord t := by simp [counts,degreeWord,List.flatMap_map]
+  rw [e] at p
+  dsimp only
+  exact ⟨_,by omega,Runs.seq p q⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
