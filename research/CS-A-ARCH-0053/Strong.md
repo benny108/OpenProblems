@@ -258,3 +258,13 @@ For p bits preceding a field of value n at zero-based field index j,
 `lookup_run` counts 4(p+n)+j+3 transitions. This is at most five times
 the input bit length for every valid index. The bound excludes setting
 up the index and processing the returned weight.
+
+For three distinct labels with weights x, y, z and target T,
+`StackCode.candidate_run` verifies the membership test on prepared
+fields. Stack 0 starts with the three unary weights, stack 1 with
+a false delimiter and stack 2 with unary(T). The routine consumes
+these fields, returns the membership bit on stack 0, preserves the
+two suffixes and empties stack 2. With S = x+y+z the exact cost is
+2S + 2 max(S,T) + 10, at most 6T + 10 by the item bounds. Index
+enumeration, distinctness checks and staging the fields from indexed
+reads are separate from this cost.

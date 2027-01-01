@@ -2485,3 +2485,135 @@ theorem lookup_item (t : Triples) (i : Fin (3*t.m)) (a : Word) :
     lookup_list (t.m :: t.target :: List.ofFn t.item) (i.val+2) h a
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def cancel : Code :=
+  .loop (fun h => h 1 == some true && h 2 == some true)
+    (.atom fun h => ![keep h 0,[],[]])
+
+theorem cancel_run (x y : ℕ) (r a : Word) :
+    Runs cancel ![r,unary x ++ a,unary y]
+      ![r,unary (x-y) ++ a,unary (y-x)] (2*min x y+1) := by
+  induction x generalizing y with
+  | zero =>
+    simp only [Nat.zero_sub,Nat.sub_zero,Nat.zero_min,mul_zero]
+    exact Runs.stop rfl
+  | succ x ih =>
+    cases y with
+    | zero =>
+      simp only [Nat.zero_sub,Nat.sub_zero,Nat.min_zero,mul_zero]
+      exact Runs.stop (by simp [heads,unary,List.replicate_succ])
+    | succ y =>
+      rw [Nat.succ_sub_succ_eq_sub,Nat.succ_sub_succ_eq_sub,
+        show 2*min (x+1) (y+1)+1 = 1+1+(2*min x y+1) by omega]
+      unfold cancel
+      apply Runs.more (by simp [heads,unary,List.replicate_succ]) (Runs.atom _ _)
+      have e : applyTop (fun h => ![keep h 0,[],[]]) ![r,unary (x+1) ++ a,unary (y+1)] =
+          ![r,unary x ++ a,unary y] := by
+        funext i
+        fin_cases i
+        · cases r <;> rfl
+        all_goals simp [applyTop,unary,List.replicate_succ]
+      rw [e]
+      exact ih _
+
+def drain : Code :=
+  .loop (fun h => h 1 == some true || h 2 == some true)
+    (.atom fun h => ![keep h 0,if h 1 == some true then [] else keep h 1,
+      if h 2 == some true then [] else keep h 2])
+
+theorem drain_run (x y : ℕ) (r a : Word) :
+    Runs drain ![r,unary x ++ a,unary y] ![r,false :: a,[false]] (2*max x y+1) := by
+  by_cases z : x = 0 ∧ y = 0
+  · obtain ⟨rfl,rfl⟩ := z
+    exact Runs.stop rfl
+  rw [show 2*max x y+1 = 1+1+(2*max (x-1) (y-1)+1) by omega]
+  unfold drain
+  apply Runs.more (by cases x <;> cases y <;> simp_all [heads,unary,List.replicate_succ]) (Runs.atom _ _)
+  have e : applyTop (fun h => ![keep h 0,if h 1 == some true then [] else keep h 1,
+      if h 2 == some true then [] else keep h 2]) ![r,unary x ++ a,unary y] =
+      ![r,unary (x-1) ++ a,unary (y-1)] := by
+    funext i
+    fin_cases i
+    · cases r <;> rfl
+    · cases x <;> simp [applyTop,keep,heads,unary,List.replicate_succ]
+    · cases y <;> simp [applyTop,keep,heads,unary,List.replicate_succ]
+  rw [e]
+  exact drain_run _ _ _ _
+termination_by x+y
+decreasing_by omega
+
+def flag (h : Heads) : Stacks :=
+  ![(h 1 == some false && h 2 == some false) :: keep h 0,keep h 1,keep h 2]
+
+def compareFields : Code :=
+  .seq cancel (.seq (.atom flag) (.seq drain (.atom fun h => ![keep h 0,[],[]])))
+
+theorem compare_run (x y : ℕ) (r a : Word) :
+    Runs compareFields ![r,unary x ++ a,unary y] ![decide (x=y) :: r,a,[]]
+      (2*max x y+4) := by
+  have eq : applyTop flag ![r,unary (x-y) ++ a,unary (y-x)] =
+      ![decide (x=y) :: r,unary (x-y) ++ a,unary (y-x)] := by
+    have test (n : ℕ) (b : Word) :
+        ((unary n ++ b).head? == some false) = decide (n=0) := by
+      cases n <;> simp [unary,List.replicate_succ]
+    have h := test (y-x) []
+    rw [List.append_nil] at h
+    have e : (decide (x-y=0) && decide (y-x=0)) = decide (x=y) := by
+      by_cases q : x = y
+      · simp [q]
+      rcases lt_or_gt_of_ne q with l|l
+      · simp [q,show y-x ≠ 0 by omega]
+      · simp [q,show x-y ≠ 0 by omega]
+    funext i
+    fin_cases i
+    · change ((((unary (x-y) ++ a).head? == some false) && ((unary (y-x)).head? == some false)) :: r.head?.toList) ++ r.tail = decide (x=y) :: r
+      rw [test,h,e]
+      cases r <;> rfl
+    · exact congrFun (unchanged ![r,unary (x-y) ++ a,unary (y-x)]) 1
+    · exact congrFun (unchanged ![r,unary (x-y) ++ a,unary (y-x)]) 2
+  rw [show 2*max x y+4 = 2*min x y+1+(1+(2*max (x-y) (y-x)+1+1)) by omega]
+  refine Runs.seq (cancel_run x y r a) (Runs.seq (Runs.atom _ _) ?_)
+  rw [eq]
+  refine Runs.seq (drain_run _ _ _ _) ?_
+  have pop (b : Bool) : applyTop (fun h => ![keep h 0,[],[]]) ![b :: r,false :: a,[false]] = ![b :: r,a,[]] := by
+    funext i;fin_cases i <;> rfl
+  exact pop (decide (x=y)) ▸ Runs.atom _ _
+
+def sumTest : Code := .seq readField (.seq readField (.seq readField compareFields))
+
+theorem sumTest_run (x y z t : ℕ) (r a : Word) :
+    Runs sumTest ![unary x ++ (unary y ++ (unary z ++ r)),false :: a,unary t]
+      ![decide (x+y+z=t) :: r,a,[]] (2*(x+y+z)+2*max (x+y+z) t+10) := by
+  rw [show 2*(x+y+z)+2*max (x+y+z) t+10 =
+    2*x+2+(2*y+2+(2*z+2+(2*max (x+y+z) t+4))) by omega]
+  refine Runs.seq (readField_run x _ _ _) (Runs.seq (readField_run y _ _ _)
+    (Runs.seq (readField_run z _ _ _) ?_))
+  have e : List.replicate z true ++ (List.replicate y true ++ (List.replicate x true ++ (false :: a))) =
+      unary (x+y+z) ++ a := by
+    rw [show x+y+z=z+(y+x) by omega]
+    simp only [unary,List.replicate_add,List.append_assoc,List.cons_append,List.nil_append]
+  rw [e]
+  exact compare_run _ _ _ _
+
+theorem candidate_run (t : Triples) (i j k : Fin (3*t.m))
+    (ij : i ≠ j) (ik : i ≠ k) (jk : j ≠ k) (r a : Word) :
+    ∃ n ≤ 6*t.target+10,
+      Runs sumTest ![unary (t.item i) ++ (unary (t.item j) ++ (unary (t.item k) ++ r)),
+        false :: a,unary t.target]
+        ![decide ({i,j,k} ∈ t.candidates) :: r,a,[]] n := by
+  have h : ({i,j,k} : Finset _) ∈ t.candidates ↔
+      t.item i + t.item j + t.item k = t.target := by
+    rw [Triples.mem_candidates]
+    have c : ({i,j,k} : Finset _).card = 3 :=
+      Finset.card_eq_three.mpr ⟨i,j,k,ij,ik,jk,rfl⟩
+    simp [c,ij,ik,jk,add_assoc]
+  have hi := (t.size i).2
+  have hj := (t.size j).2
+  have hk := (t.size k).2
+  have e : decide ({i,j,k} ∈ t.candidates) =
+      decide (t.item i + t.item j + t.item k = t.target) := by simp [h]
+  rw [e]
+  exact ⟨_,by omega,sumTest_run _ _ _ _ _ _⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
