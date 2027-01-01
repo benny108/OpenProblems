@@ -253,3 +253,58 @@ contribution by its mass. The block diagonal residue matrix has invertible
 diagonal blocks, so the lifted real system is surjective. In particular
 for 13–15 bits this beats padding the earlier eight-coordinate shell
 construction. It is an upper bound, not an optimality claim there.
+
+## Asymptotically optimal shared banks with a two-level mass palette
+
+Let K(d,1) be the minimum number of radius-one closed balls covering
+the d-dimensional binary cube. Let S(n) be the minimum number of heads
+with a single fixed set of attention masses capable of realizing all
+truth tables by changing only scalar values. For n≥1 we obtain
+
+    (2^n−1)/n ≤ S(n) ≤ 2 K(n−1,1).
+
+The lower bound was proved above. By [Kabatiansky and Panchenko,
+Unit Sphere Packings and Coverings of the Hamming Space (1988)](https://www.mathnet.ru/php/archive.phtml?jrnid=ppi&option_lang=eng&paperid=717&wshow=paper),
+the optimal binary radius-one covering density (d+1)K(d,1)/2^d tends
+to one. Substituting d=n−1 squeezes n S(n)/2^n to one along all integers.
+This also gives the same asymptotic upper bound in the unrestricted
+model. It does not transfer the fixed-mass lower bound to that model.
+
+### From a covering to a classifier
+
+Take any closed cover C in dimension n−1. Duplicate each center with
+both possible first bits. For each input x=(b,y), pick a covering c for y.
+If c=y, assign x to (1−b,c). Otherwise assign it to (b,c). In either
+case the assigned center differs in exactly one coordinate i. Hence
+assigned pairs (center,i) are distinct. Cover383.lean proves the
+closed-to-open covering step and the density scaling identity.
+
+For each assigned pair take one column of the original shell matrix
+with prime p>n+1. Its entry on row z is p times the mismatch indicator
+at i divided by p−1 plus the distance from z to the center (the entire
+sum is the denominator). The only nonzero distance-one entry is on row
+x. As in the original interpolation proof, the diagonal is one and the
+other entries reduce to zero modulo p. Overlaps between balls cause no
+problem because only one column is assigned per input.
+
+The implementation solves with the columns divided by p. Let
+δ=(n+1)/(p−1). Set query and matching masses to one and mismatch mass
+to 1+δ. The denominator is δ times (p−1+distance). If w is the solved
+coefficient for this pair, assign mismatch value δw/(1+δ) and all
+other contributions zero. Group the columns for each center into one
+head. This uses at most two positive mass levels, both at most two.
+
+Even a single palette independent of n suffices with unrestricted real
+precision. For each n the entries indicator/(n+1+δ·distance) are rational
+functions of δ over the rationals. Their determinant is not identically
+zero by the rational choice above. Any fixed positive transcendental δ
+below one therefore works for every n. This existence argument does
+not assert numerical conditioning. The code uses rational δ.
+
+Run python3 test_cover_heads.py. The tests enumerate minimum covers
+through dimension four (one center can be translated to zero), reject
+an incomplete cover and check exact output gaps on 282 truth tables.
+The covering theorem is an external mathematical input. The compiler
+accepts a supplied cover and does not promise efficient minimum-cover
+search. Neither the determinant argument nor the asymptotic theorem
+has been fully formalized in Lean.
