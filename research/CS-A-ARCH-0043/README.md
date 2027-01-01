@@ -44,3 +44,13 @@ Geometric.lean includes the candidate statement from PR #3365 followed by a proo
     I(C) − I(B) ≤ λ Z (|B| − |C|),    Z = Σ_{i=0}^K q^i.
 
 The proof shows nonemptiness and equality with all optimal placements, including ties, by constructing a minimum-length recovery for each endpoint. This finite formula can enumerate exponentially many subsets. The faster queue implementation above applies specifically to ordered replay. The earlier Geometric.lean snapshot predates the one-step correction at K=1. Use RollbackFull.lean for the current statement and all four proofs.
+
+## Linear-space tree implementation
+
+Run `python3 test_linear.py` to check `tree_linear.tree` against exhaustive placement on 5,238 inputs and against the path-based routine on 600 more. The function takes the same arguments as `rollback.tree` and returns an exact rational objective and a placement.
+
+For a fixed score threshold and charged count t, a leaf has a minimum acceptable checkpoint depth. Reject a negative residual time and clamp negative required depths to zero. Traverse the parent array in reverse. Each subtree passes up the greatest required depth of its unserved leaves, or zero if none need a nonroot write. When this depth equals the current depth, place a checkpoint here and pass up zero. Otherwise propagate that maximum to the parent.
+
+Every selected nonroot checkpoint has a witness leaf whose window ends at it. All propagated requirements at that node are served. A later witness from above cannot descend through this selected subtree, since the node cleared all pending requests. Witnesses in unrelated branches also have disjoint windows. Thus the number of writes is minimal by the disjoint-window bound. The mandatory root handles every remaining leaf. A fixed-count feasibility check uses O(N) integer operations and O(N) space without enumerating leaf paths.
+
+For fee a/b, each outcome has score (at + br)/s, where r is replay length. In absolute mode s=b. In competitive mode s is b times the leaf-aware optimum. Put D=max s and G=D²+1. Search integer thresholds z/G, trying at most M counts per threshold. The root-only upper bound is H grid units. This costs O(N M log(H+1)) integer operations and O(N) space, excluding integer bit costs. An accepted plan that uses fewer writes than charged remains feasible, and every plan is considered at its actual count. The first feasible grid interval contains both the optimum and the returned plan's actual score. Grid.lean proves that two scores in this half-open interval must coincide by cross multiplication. The final traversal evaluates the witness directly, so the returned score is never rounded. This Lean lemma covers the grid argument. The Python implementation was checked by the tests above.
