@@ -2730,3 +2730,137 @@ theorem testIndices_run (t : Triples) (i j k : Fin (3*t.m))
   omega
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def shuttle (back : Bool) : Code :=
+  .loop (fun h => (h (if back then 2 else 1)).isSome)
+    (.atom fun h => ![keep h 0,if back then keep h 2 ++ keep h 1 else [],
+      if back then [] else keep h 1 ++ keep h 2])
+
+theorem shuttle_run (back : Bool) (r a b : Word) :
+    Runs (shuttle back) ![r,if back then b else a,if back then a else b]
+      ![r,if back then a.reverse ++ b else [],if back then [] else a.reverse ++ b]
+      (2*a.length+1) := by
+  induction a generalizing b with
+  | nil => cases back <;> exact Runs.stop rfl
+  | cons x a ih =>
+    rw [List.length_cons,show 2*(a.length+1)+1 = 1+1+(2*a.length+1) by omega]
+    unfold shuttle
+    apply Runs.more (by cases back <;> rfl) (Runs.atom _ _)
+    have e : applyTop (fun h => ![keep h 0,if back then keep h 2 ++ keep h 1 else [],
+        if back then [] else keep h 1 ++ keep h 2])
+        ![r,if back then b else x :: a,if back then x :: a else b] =
+        ![r,if back then x :: b else a,if back then a else x :: b] := by
+      funext i
+      fin_cases i <;> cases back <;> cases r <;> cases b <;> rfl
+    rw [e,List.reverse_cons,List.append_assoc]
+    exact ih _
+
+def saveBit := Code.seq (shuttle false) (.seq (.atom fun h => ![[],keep h 0,keep h 2])
+  (shuttle true))
+
+theorem saveBit_run (x : Bool) (r a : Word) :
+    Runs saveBit ![x :: r,a,[]] ![r,a ++ [x],[]] (4*a.length+3) := by
+  have e : applyTop (fun h => ![[],keep h 0,keep h 2]) ![x :: r,[],a.reverse] =
+      ![r,[x],a.reverse] := by
+    funext i
+    fin_cases i <;> cases a.reverse <;> rfl
+  rw [show 4*a.length+3 = 2*a.length+1+(1+(2*a.reverse.length+1)) by
+    rw [List.length_reverse];omega]
+  refine Runs.seq (shuttle_run false _ _ _) (Runs.seq (Runs.atom _ _) ?_)
+  simp only [Bool.false_eq_true,ite_false,List.append_nil,e]
+  simpa using shuttle_run true r a.reverse [x]
+
+structure Query (t : Triples) where
+  i : Fin (3*t.m)
+  j : Fin (3*t.m)
+  k : Fin (3*t.m)
+  ij : i ≠ j
+  ik : i ≠ k
+  jk : j ≠ k
+
+variable {t : Triples}
+def frame (q : Query t) : Word :=
+  true :: (unary q.k.val ++ (unary q.j.val ++ unary q.i.val))
+def answer (q : Query t) := decide ({q.i,q.j,q.k} ∈ t.candidates)
+def stream (qs : List (Query t)) (a : Word) := qs.flatMap frame ++ (false :: a)
+
+def batchTest := Code.loop (fun h => h 1 == some true)
+  (.seq (.atom fun h => ![keep h 0,[],keep h 2]) (.seq testIndices saveBit))
+
+theorem batch_run (qs : List (Query t)) (a : Word) :
+    ∃ n ≤ qs.length*(46*(dataWord t).length+60+4*(stream qs a).length)+1,
+      Runs batchTest ![dataWord t,stream qs a,[]]
+        ![dataWord t,false :: (a ++ qs.map answer),[]] n := by
+  induction qs generalizing a with
+  | nil => simp only [List.map_nil,List.append_nil];exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons q qs ih =>
+    obtain ⟨n,b,r⟩ := testIndices_run t q.i q.j q.k q.ij q.ik q.jk (stream qs a)
+    obtain ⟨m,c,s⟩ := ih (a ++ [answer q])
+    have l : (stream qs (a ++ [answer q])).length ≤ (stream (q :: qs) a).length := by
+      simp [stream,frame];omega
+    have l' : (stream qs a).length ≤ (stream (q :: qs) a).length := by
+      simp [stream]
+    refine ⟨1+(1+(n+(4*(stream qs a).length+3)))+m,?_,?_⟩
+    · rw [List.length_cons,add_mul,one_mul]
+      have := Nat.mul_le_mul_left qs.length
+        (Nat.add_le_add_left (Nat.mul_le_mul_left 4 l) (46*(dataWord t).length+60))
+      omega
+    have pop (v : Word) : applyTop (fun h => ![keep h 0,[],keep h 2])
+        ![dataWord t,true :: v,[]] = ![dataWord t,v,[]] := by
+      funext i;fin_cases i <;> cases dataWord t <;> rfl
+    have eq : stream (q :: qs) a = true :: (unary q.k.val ++ (unary q.j.val ++
+        (unary q.i.val ++ stream qs a))) := by simp [stream,frame,List.append_assoc]
+    rw [eq]
+    unfold batchTest
+    refine Runs.more (t:=![dataWord t,stream qs a ++ [answer q],[]]) rfl (Runs.seq (Runs.atom _ _) ?_) ?_
+    · rw [pop]
+      exact Runs.seq r (saveBit_run _ _ _)
+    · simpa [stream,List.append_assoc,batchTest] using s
+
+def distinctTuples (t : Triples) :=
+  (Finset.univ : Finset (Fin (3*t.m) × Fin (3*t.m) × Fin (3*t.m))).filter
+    fun x => x.1 ≠ x.2.1 ∧ x.1 ≠ x.2.2 ∧ x.2.1 ≠ x.2.2
+
+def fromTuple (x : ↥(distinctTuples t)) : Query t :=
+  let h := (Finset.mem_filter.mp x.property).2
+  ⟨x.val.1,x.val.2.1,x.val.2.2,h.1,h.2.1,h.2.2⟩
+
+noncomputable def queries (t : Triples) :=
+  (distinctTuples t).attach.toList.map fromTuple
+
+theorem queries_cover (S : Finset (Fin (3*t.m))) :
+    S ∈ t.candidates ↔ ∃ q ∈ queries t, answer q = true ∧ S = {q.i,q.j,q.k} := by
+  constructor
+  · intro h
+    obtain ⟨i,j,k,a,b,c,rfl⟩ := Finset.card_eq_three.mp ((t.mem_candidates _).mp h).1
+    let x : ↥(distinctTuples t) :=
+      ⟨(i,j,k),Finset.mem_filter.mpr ⟨Finset.mem_univ _,a,b,c⟩⟩
+    exact ⟨fromTuple x,List.mem_map.mpr ⟨x,by simp,rfl⟩,decide_eq_true h,rfl⟩
+  · rintro ⟨q,_,a,rfl⟩
+    exact of_decide_eq_true a
+
+theorem fullBatch (t : Triples) :
+    let N := 3*t.m
+    ∃ n ≤ N^3*(46*(dataWord t).length+60+4*(N^3*(3*N+1)+1))+1,
+      Runs batchTest ![dataWord t,stream (queries t) [],[]]
+        ![dataWord t,false :: (queries t).map answer,[]] n := by
+  have count : (queries t).length ≤ (3*t.m)^3 := by
+    simp only [queries,List.length_map,Finset.length_toList,Finset.card_attach]
+    apply (Finset.card_filter_le _ _).trans
+    simp [pow_succ,mul_assoc]
+  have size (l : List (Query t)) : (l.flatMap frame).length ≤ l.length*(3*(3*t.m)+1) := by
+    induction l with
+    | nil => simp
+    | cons q l ih =>
+      have f : (frame q).length ≤ 3*(3*t.m)+1 := by
+        simp [frame,unary];omega
+      rw [List.flatMap_cons,List.length_append,List.length_cons,add_mul,one_mul]
+      omega
+  obtain ⟨n,b,r⟩ := batch_run (queries t) []
+  refine ⟨n,b.trans ?_,r⟩
+  have len : (stream (queries t) []).length ≤ (3*t.m)^3*(3*(3*t.m)+1)+1 := by
+    rw [stream,List.length_append]
+    exact Nat.add_le_add_right ((size _).trans (Nat.mul_le_mul_right _ count)) 1
+  gcongr
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

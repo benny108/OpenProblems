@@ -278,3 +278,14 @@ by one. The target is then field 4 (zero-based). Within 46L + 55
 transitions the program returns the candidate bit above the original
 input, leaves only the suffix on stack 1 and empties stack 2. This
 bound covers one query, excluding generation of the index stream.
+
+`StackCode.batch_run` processes a framed query stream, appending each
+answer behind the remaining frames and a false sentinel. It restores
+the input and returns the answer bits in order. The specification
+`queries` lists all ordered distinct triples. By `queries_cover` the
+positive answers represent precisely the candidate sets, with all six
+permutations retained. For N items and L input bits, `fullBatch`
+bounds the evaluator by N³(46L + 60 + 4(N³(3N+1)+1)) + 1 transitions.
+This includes saving each result. Stack 1 must already contain the
+framed list. Its mathematical enumeration uses Finset.toList and
+does not yet supply a stack program generating that list.
