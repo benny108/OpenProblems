@@ -31,3 +31,26 @@ At A=16, w=4, M=65536 bits, one HBM bit per tick, one MAC every four ticks, and 
 The inputs to a proposed shape-independent threshold are identical. Even in this ideal regime the binding term differs. For square dimension d the compute versus memory comparison is 4 B d² versus 32 B d + 4 d². At d=8 memory always dominates in the single-tile regime, while at d=16 equality occurs at B=2. The Lean file verifies the lower bound and the two attaining tiles.
 
 The general communication lower bound for arbitrary schedules, finite SRAM bandwidth, and hardware overlap remain separate questions.
+
+## Communication for nonrectangular MAC orders
+
+This section adapts the segment argument used in [Smith et al.](https://arxiv.org/abs/1702.02017). It concerns bit traffic, not elapsed time. Assume cold operands, explicit final stores, fixed uncompressed activation and accumulator width A, at least w bits per live weight, and M bits of fast storage with M ≥ 32A. Inputs are distinct indexed operands. Use the classical MAC graph with one running accumulator per output, no recomputation, no coding across operands, and no skipped live products. Each weight group must be fetched with its metadata. A group contains G=1 or 4 positions and occupies P=w or 2w+3 bits. Each transfer is at most M bits. Let J be the number of live MACs, BKN or BKN/2. Let Q be total transferred bits.
+
+Set H=min(M,Q). End each phase as soon as transferred bits reach M, including any trailing work in the last phase if no transfers remain. Each phase transfers at most 2H bits. For Q ≥ M there are at most floor(Q/M)+1 phases, otherwise there is one. Thus phase count times H is at most 2Q. Each activation or weight used was resident at entry or read. Each updated output is resident at exit or written within the phase. In the single small phase use cold start and explicit final stores. Consequently the three projections X,W,Y of each arbitrary operation set obey A|X|, w|W|, A|Y| ≤ 3H.
+
+For a phase with s products, s² ≤ |Y||X||W| by Cauchy-Schwarz over output fibers. A pair of products with common output is identified by the activation of the first and the weight of the second. Also s ≤ |X||Y| since an activation and output identify a product. Summing phases gives
+
+    A² w J² ≤ 108 M Q²
+    A² J    ≤ 18 M Q.
+
+Communication.lean proves both implications from the projection budgets, coverage and phase count constraints. The trace-to-budget argument above is mathematical prose. The second term matters at very low weight precision.
+
+### Matching construction up to constants
+
+Take c=floor(min(M/(16A), sqrt(M/(32w)))) and i=floor(M/(8Ac)). Clip to the actual column and batch dimensions at the end. The footprint is at most 5M/8 + M/4 since G ≤ 4, c ≥ 1 and P ≤ 4A. Also i ≥ M/(16Ac). Put Q₀=AB(N+K)+(P/G)KN. As ceil(N/c) ≤ 1+N/c and similarly for the batch, the traffic beyond Q₀ is bounded by
+
+    ABKN/c + (P/G)BKN/i ≤ 2ABKN/c.
+
+Here P/G ≤ 2w and 32wc² ≤ M. Every schedule must pay at least Q₀/2 even when all columns share the same sparse mask, since at least K/2 activation positions per row are used. Using c ≥ min(M/(16A), sqrt(M/(32w)))/2, the excess is at most the larger of 128 A² J/M and 8 sqrt(32) A J sqrt(w/M). The two inequalities above give a conservative factor of 2306 including compulsory traffic. Thus the construction matches the order of the lower bound with no divisibility constraint on B or N.
+
+Run python3 test_communication.py for 3,456 integer checks. The factor is a proof bound, not an empirical speedup. The construction and bound concern HBM communication only. Finite SRAM throughput and dequantization scheduling require separate timing analysis.
