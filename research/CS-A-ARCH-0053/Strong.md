@@ -522,3 +522,19 @@ stack layout feeds the rank scanner directly. `linkProduct_run`
 proves the final product and preservation of the prime table.
 Its inputs still require construction of the site rows and placement
 of the prefix, degree table and label count on the indicated stacks.
+
+### From two offsets to the incident prime product
+
+Let L be the total degree before the selected row plus the zero-based
+slot in that row. Let R count the remaining slots in the row and all
+subsequent rows. Both vertex types have a valid slot when all degrees
+are positive. Splitting the ordered rows at the selected item proves
+that the site tape is exactly L zeros, one set bit and R zeros. In
+particular L + R + 1 is the sum S of the degrees.
+
+Given unary R followed by unary L, the machine prepends the right
+zeros, the set bit and then the left zeros in 2S + 2 transitions.
+It preserves the original-edge prefix on the third stack. The theorem
+`siteProduct_run` composes this construction with the bridge scan and
+prime product. Constructing the two unary offsets from the degree table
+and arranging the remaining input stacks are still separate obligations.

@@ -5736,3 +5736,148 @@ theorem linkProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
   exact ⟨_,by omega,Runs.seq p (Runs.seq (q _) u)⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def rowOf : Vertex t → Fin (3*t.m)
+  | .inl c => c.1
+  | .inr p => p.1.1
+
+def slotOf : Vertex t → ℕ
+  | .inl c => c.2.val
+  | .inr p => p.1.2.val
+
+theorem siteBit_eq (v : Vertex t) (u : Fin (3*t.m)) (j : ℕ) :
+    siteBit v u j = decide (rowOf v = u ∧ slotOf v = j) := by cases v <;> rfl
+
+theorem slot_lt (h : 0 ∉ counts t) (v : Vertex t) :
+    slotOf v < degreeOf (t:=t) (rowOf v) := by
+  have pos (u : Fin (3*t.m)) : degreeOf (t:=t) u ≠ 0 := fun e => h ((missing_iff t).mpr ⟨u,e⟩)
+  cases v with
+  | inl c =>
+    have e := pos c.1
+    have u := c.2.isLt
+    simp only [slotOf,rowOf]
+    unfold links at u
+    omega
+  | inr p =>
+    have u := p.1.2.isLt
+    simp only [slotOf,rowOf]
+    unfold links at u
+    omega
+
+def oneSite (l r : ℕ) := List.replicate l false ++ true :: List.replicate r false
+
+theorem oneSite_range (i n : ℕ) (hi : i < n) :
+    (List.range n).map (fun j => decide (i = j)) = oneSite i (n-i-1) := by
+  induction i generalizing n with
+  | zero =>
+    cases n with
+    | zero => omega
+    | succ n => simp [List.range_succ_eq_map,oneSite,Function.comp_def]
+  | succ i ih =>
+    cases n with
+    | zero => omega
+    | succ n =>
+      rw [List.range_succ_eq_map,List.map_cons,List.map_map]
+      simp [Function.comp_def,ih n (by omega),oneSite,List.replicate_succ]
+
+def rowSize (t : Triples) (us : List (Fin (3*t.m))) :=
+  (us.map (fun u => degreeOf (t:=t) u)).sum
+
+def beforeSite (t : Triples) (v : Vertex t) :=
+  rowSize t ((List.finRange (3*t.m)).take (rowOf v).val) + slotOf v
+
+def afterSite (t : Triples) (v : Vertex t) :=
+  degreeOf (t:=t) (rowOf v) - slotOf v - 1 +
+    rowSize t ((List.finRange (3*t.m)).drop ((rowOf v).val+1))
+
+theorem blankSites (v : Vertex t) (us : List (Fin (3*t.m))) (h : rowOf v ∉ us) :
+    us.flatMap (sites v) = List.replicate (rowSize t us) false := by
+  induction us with
+  | nil => rfl
+  | cons u us ih =>
+    simp only [List.mem_cons,not_or] at h
+    rw [List.flatMap_cons,ih h.2]
+    have e : siteBit v u = fun _ => false := by funext j;simp [siteBit_eq,h.1]
+    simp [sites,e,rowSize,List.replicate_add,-List.replicate_append_replicate]
+
+theorem splitRows (u : Fin (3*t.m)) :
+    let xs := List.finRange (3*t.m)
+    xs = xs.take u.val ++ u :: xs.drop (u.val+1) := by
+  let xs := List.finRange (3*t.m)
+  have lt : u.val < xs.length := by simp [xs]
+  have e := List.take_append_drop (u.val+1) xs
+  rw [List.take_succ_eq_append_getElem lt,show xs[u.val] = u by simp [xs],List.append_assoc] at e
+  exact e.symm
+
+theorem siteTape_eq (h : 0 ∉ counts t) (v : Vertex t) :
+    siteTape t v = oneSite (beforeSite t v) (afterSite t v) := by
+  let u := rowOf v
+  let xs := List.finRange (3*t.m)
+  have nd := List.nodup_finRange (3*t.m)
+  rw [splitRows (t:=t) u,List.nodup_append,List.nodup_cons] at nd
+  have l : rowOf v ∉ xs.take u.val := fun e => nd.2.2 _ e u (by simp) rfl
+  have r : rowOf v ∉ xs.drop (u.val+1) := nd.2.1.1
+  have mid : sites v u = oneSite (slotOf v) (degreeOf (t:=t) u-slotOf v-1) := by
+    have e : siteBit v u = fun j => decide (slotOf v = j) := by funext j;simp [siteBit_eq,u]
+    rw [sites,e];exact oneSite_range _ _ (slot_lt h v)
+  unfold siteTape
+  rw [splitRows (t:=t) u,List.flatMap_append,List.flatMap_cons,blankSites _ _ l,
+    blankSites _ _ r,mid]
+  simp [oneSite,beforeSite,afterSite,List.replicate_add,-List.replicate_append_replicate,List.append_assoc,u,xs]
+
+def zeroRun := Code.loop (fun h => h 0 == some true)
+  (.atom fun h => ![[],false :: keep h 1,keep h 2])
+
+theorem zeroRun_run (n : ℕ) (r a b : Word) :
+    Runs zeroRun ![unary n ++ r,a,b] ![false :: r,List.replicate n false ++ a,b] (2*n+1) := by
+  induction n generalizing a with
+  | zero => exact Runs.stop rfl
+  | succ n ih =>
+    rw [List.replicate_succ',List.append_assoc,show 2*(n+1)+1 = 1+1+(2*n+1) by omega]
+    refine Runs.more (by simp [heads,unary,List.replicate_succ]) (atomEq ?_) (ih (false :: a))
+    funext i;fin_cases i <;> cases a <;> cases b <;> simp [applyTop,heads,keep,unary,List.replicate_succ]
+
+def makeSite := Code.seq zeroRun (.seq (.atom fun h => ![[],true :: keep h 1,keep h 2])
+  (.seq zeroRun dropHead))
+
+theorem makeSite_run (l k : ℕ) (r a b : Word) :
+    Runs makeSite ![unary k ++ (unary l ++ r),a,b]
+      ![r,oneSite l k ++ a,b] (2*(l+k)+4) := by
+  let y := List.replicate k false ++ a
+  have p : Runs (.atom fun h => ![[],true :: keep h 1,keep h 2])
+      ![false :: (unary l ++ r),y,b] ![unary l ++ r,true :: y,b] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases y <;> cases b <;> rfl
+  have q (w : Word) : Runs dropHead ![false :: r,w,b] ![r,w,b] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases w <;> cases b <;> rfl
+  rw [show 2*(l+k)+4 = 2*k+1+(1+(2*l+1+1)) by omega,oneSite,List.append_assoc]
+  exact Runs.seq (zeroRun_run k _ a b) (Runs.seq p (Runs.seq (zeroRun_run l r _ b) (q _)))
+
+theorem siteLength (h : 0 ∉ counts t) (v : Vertex t) :
+    beforeSite t v + afterSite t v + 1 = (counts t).sum := by
+  have e : (siteTape t v).length = (counts t).sum := by
+    simp [siteTape,counts,List.length_flatMap,sites]
+  rw [siteTape_eq h,oneSite,List.length_append,List.length_cons,List.length_replicate,
+    List.length_replicate] at e
+  omega
+
+def siteProduct (same : Bool) := Code.seq makeSite (linkProduct same)
+def siteInput (t : Triples) (v : Vertex t) :=
+  unary (afterSite t v) ++ (unary (beforeSite t v) ++
+    (degreeWord t ++ false :: (unary (labelsNeeded t) ++ primeOutput t)))
+
+theorem siteProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    let s := labelsNeeded t
+    ∃ k ≤ 2*(counts t).sum+2+(2*(degreeWord t).length+3*t.m+2+
+        (s*(4*s+9)+3+(3*(stepCost s ((primeLimit s)^3)+2)+1))),
+      Runs (siteProduct v.isRight)
+        ![siteInput t v,false :: a,(baseMask t v).reverse]
+        ![unary (factorProduct h (incident h v)) ++ primeOutput t,false :: a,[]] k := by
+  obtain ⟨k,hk,q⟩ := linkProduct_run h v a
+  rw [siteTape_eq h] at q
+  have len := siteLength h v
+  dsimp only
+  exact ⟨_,by omega,Runs.seq (makeSite_run (beforeSite t v) (afterSite t v) _ _ _) q⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
