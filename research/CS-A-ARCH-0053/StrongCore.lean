@@ -2126,6 +2126,24 @@ def reject : Instance :=
   ⟨⟨1,1,fun _ => 1,by decide,by decide,fun _ => by decide,fun _ _ _ => le_rfl⟩,
     1,1,1,1,1,by norm_num⟩
 
+theorem reject_infeasible : ¬ feasible reject := by
+    rintro ⟨p,h⟩
+    have a (i) : (p i).val = 0 := by have z := (p i).isLt;change _ < 1 at z;omega
+    have l (i) : reject.b.L i = 1 := rfl
+    have y : layer reject.b p 0 = 1 := by
+      simp [layer,count,a,l,ceilQ]
+      rfl
+    have z : heightSum reject.b p = 1 := by
+      have m : (∑ i,reject.b.L i) = 1 := by simp [l];rfl
+      rw [heightSum,m,sum_range_one,y]
+    unfold time cost at h
+    rw [y,z] at h
+    have r : reject.a = 1 ∧ reject.v = 1 ∧ reject.d = 1 ∧ reject.g = 1 ∧ reject.M = 1 :=
+      ⟨rfl,rfl,rfl,rfl,rfl⟩
+    obtain ⟨ra,rv,rd,rg,rm⟩ := r
+    norm_num [ra,rv,rd,rg,rm] at h
+    split at h <;> linarith [Nat.cast_nonneg (α:=ℝ) (fan reject.b p)]
+
 theorem reduction :
     ∃ x : Instance, (packs t ↔ feasible x) ∧
       (x = reject ∨ ∃ D : Finset ℕ,
@@ -2165,22 +2183,7 @@ theorem reduction :
       obtain ⟨p,h⟩ := t.candidateCover.mp pack
       exact all fun v => ((h v).exists.imp fun _ a => a.2)
     refine ⟨reject,iff_of_false no ?_,Or.inl rfl⟩
-    rintro ⟨p,h⟩
-    have a (i) : (p i).val = 0 := by have z := (p i).isLt;change _ < 1 at z;omega
-    have l (i) : reject.b.L i = 1 := rfl
-    have y : layer reject.b p 0 = 1 := by
-      simp [layer,count,a,l,ceilQ]
-      rfl
-    have z : heightSum reject.b p = 1 := by
-      have m : (∑ i,reject.b.L i) = 1 := by simp [l];rfl
-      rw [heightSum,m,sum_range_one,y]
-    unfold time cost at h
-    rw [y,z] at h
-    have r : reject.a = 1 ∧ reject.v = 1 ∧ reject.d = 1 ∧ reject.g = 1 ∧ reject.M = 1 :=
-      ⟨rfl,rfl,rfl,rfl,rfl⟩
-    obtain ⟨ra,rv,rd,rg,rm⟩ := r
-    norm_num [ra,rv,rd,rg,rm] at h
-    split at h <;> linarith [Nat.cast_nonneg (α:=ℝ) (fan reject.b p)]
+    exact reject_infeasible
 
 theorem boundedOutput :
     ∃ x : Instance, (packs t ↔ feasible x) ∧
@@ -3726,4 +3729,166 @@ theorem degreeWord_length (t : Triples) :
   unfold degreeWord
   rw [List.length_flatMap,← List.ofFn_eq_map,List.sum_ofFn]
   simp [unary,sum_add_distrib,total]
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def shiftMarks := Code.loop (fun h => h 1 == some true)
+  (.atom fun h => ![keep h 0,[],true :: keep h 2])
+
+theorem shiftMarks_run (n : ℕ) (r a b : Word) :
+    Runs shiftMarks ![r,unary n ++ a,b] ![r,false :: a,List.replicate n true ++ b] (2*n+1) := by
+  induction n generalizing b with
+  | zero => exact Runs.stop rfl
+  | succ n ih =>
+    rw [show 2*(n+1)+1 = 1+1+(2*n+1) by omega,List.replicate_succ',List.append_assoc]
+    refine Runs.more (t:=![r,unary n ++ a,true :: b]) (by simp [heads,unary,List.replicate_succ])
+      ?_ (ih _)
+    apply atomEq
+    funext i
+    fin_cases i
+    · cases r <;> rfl
+    · simp [applyTop,unary,List.replicate_succ]
+    · cases b <;> rfl
+
+def checkFields := Code.loop (fun h => h 1 == some true)
+  (.seq shiftMarks (.atom fun h => ![keep h 0,[],false :: keep h 2]))
+
+theorem check_run (xs : List ℕ) (r b : Word) :
+    ∃ k ≤ 3*(xs.flatMap unary).length+1, ∃ a z : Word,
+      Runs checkFields ![r,xs.flatMap unary,b] ![r,a,z] k ∧
+      a.length + z.length = (xs.flatMap unary).length + b.length ∧
+      (if 0 ∈ xs then a.head? = some false else a = [] ∧ z = (xs.flatMap unary).reverse ++ b) := by
+  induction xs generalizing b with
+  | nil => exact ⟨1,by simp,[],b,Runs.stop rfl,by simp,by simp⟩
+  | cons n xs ih =>
+    rw [List.flatMap_cons]
+    cases n with
+    | zero => exact ⟨1,by omega,false :: xs.flatMap unary,b,Runs.stop rfl,by simp [unary],by simp⟩
+    | succ n =>
+      let u := false :: (List.replicate (n+1) true ++ b)
+      obtain ⟨k,h,a,z,p,e,f⟩ := ih u
+      have l : (unary (n+1)).length = n+2 := by simp [unary]
+      have m : u.length = n+2+b.length := by simp [u];omega
+      refine ⟨1+(2*(n+1)+1+1)+k,by rw [List.length_append];omega,a,z,?_,
+        by rw [List.length_append];omega,?_⟩
+      · refine Runs.more (by simp [heads,unary,List.replicate_succ])
+          (Runs.seq (shiftMarks_run _ _ _ _) ?_) p
+        apply atomEq
+        unfold u
+        generalize List.replicate (n+1) true ++ b = w
+        funext i;fin_cases i <;> cases r <;> cases w <;> rfl
+      · simpa [u,unary,List.append_assoc] using f
+
+def abortMissing := Code.loop (fun h => h 1 == some false)
+  (.seq (shuttle false) (.seq restore (.seq clearInput (push (encode unary Triples.reject) [] []))))
+
+theorem abort_run (r a : Word) (h : a.head? = some false) :
+    Runs abortMissing ![r,a,[]] ![encode unary Triples.reject,[],[]]
+      (6*a.length+2*r.length+6) := by
+  have s := restore_run a.reverse r []
+  rw [List.reverse_reverse,List.length_reverse] at s
+  rw [show 6*a.length+2*r.length+6 =
+    1+(2*a.length+1+(2*a.length+1+(2*(a++r).length+1+1)))+1 by rw [List.length_append];omega]
+  refine Runs.more (t:=![encode unary Triples.reject,[],[]]) (by simp [heads,h])
+    (Runs.seq (shuttle_run false r a []) ?_) (Runs.stop rfl)
+  simp only [Bool.false_eq_true,ite_false,List.append_nil]
+  refine Runs.seq s (Runs.seq (clear_run _) ?_)
+  simpa using push_run (encode unary Triples.reject) [] [] [] [] []
+
+def dispatch := Code.seq checkFields (.seq restore abortMissing)
+
+theorem dispatch_run (xs : List ℕ) (r : Word) :
+    ∃ k ≤ 9*(xs.flatMap unary).length+2*r.length+8,
+      Runs dispatch ![r,xs.flatMap unary,[]]
+        ![if 0 ∈ xs then encode unary Triples.reject else xs.flatMap unary ++ r,[],[]] k := by
+  obtain ⟨c,h,a,z,p,e,f⟩ := check_run xs r []
+  rw [List.length_nil] at e
+  split
+  · rename_i m
+    rw [ite_eq_left m] at f
+    refine ⟨_,?_,Runs.seq p (Runs.seq (restore_run z r a) (abort_run _ _ f))⟩
+    rw [List.length_append,List.length_reverse];omega
+  · rename_i m
+    rw [ite_eq_right m] at f
+    obtain ⟨rfl,rfl⟩ := f
+    have u := restore_run ((xs.flatMap unary).reverse ++ []) r []
+    simp only [List.append_nil,List.reverse_reverse,List.length_reverse] at u
+    rw [List.append_nil] at p
+    exact ⟨_,by omega,Runs.seq p (Runs.seq u (Runs.stop rfl))⟩
+
+def counts (t : Triples) := (List.finRange (3*t.m)).map (fun v => degreeOf (t:=t) v)
+def checked (t : Triples) := if 0 ∈ counts t then encode unary Triples.reject
+  else degreeWord t ++ deck t (dataWord t)
+def preprocess := Code.seq census dispatch
+
+theorem missing_iff (t : Triples) :
+    0 ∈ counts t ↔ ∃ v : Fin (3*t.m), degreeOf (t:=t) v = 0 := by
+  simp [counts]
+
+theorem missing_sound (t : Triples) (h : 0 ∈ counts t) : ¬ packs t := by
+  obtain ⟨v,hv⟩ := (missing_iff t).mp h
+  exact absent_reject v hv
+
+theorem deckSize (t : Triples) :
+    (deck t (dataWord t)).length ≤ 3*t.m+2+2*(3*t.m)^3+(dataWord t).length := by
+  have s := flatBound (canonical t) (fun q => [true,answer q]) 2 (fun _ => le_rfl)
+  have b := canonical_count t
+  simp only [deck,flagged,unary,List.length_append,List.length_cons,List.length_nil,
+    List.length_replicate]
+  omega
+
+def preCost (m L : ℕ) :=
+  let n := 3*m
+  censusCost m L + (9*(n*(n^3+1))+2*(n+2+2*n^3+L)+8)
+
+theorem preprocess_run (t : Triples) :
+    ∃ k ≤ preCost t.m (dataWord t).length, Runs preprocess ![dataWord t,[],[]]
+      ![checked t,[],[]] k := by
+  obtain ⟨c,b,p⟩ := census_run t
+  obtain ⟨k,h,q⟩ := dispatch_run (counts t) (deck t (dataWord t))
+  have e : (counts t).flatMap unary = degreeWord t := by rw [counts,List.flatMap_map];rfl
+  rw [e] at h q
+  have l := degreeWord_bound t
+  have d := deckSize t
+  exact ⟨_,by unfold preCost;dsimp only;omega,Runs.seq p q⟩
+
+theorem preClock (m L : ℕ) (h : m ≤ L) : preCost m L ≤ (L+2)^16 := by
+  have a : preCost m L ≤ preCost L L := by
+    unfold preCost censusCost scanCost degreeCost maskCost nestCost
+    dsimp only
+    gcongr
+  apply a.trans
+  unfold preCost censusCost scanCost degreeCost maskCost nestCost
+  ring_nf
+  omega
+
+theorem preprocess_computed (t : Triples) :
+    computes (compile preprocess) 16 (dataWord t) (checked t) := by
+  obtain ⟨c,b,r⟩ := preprocess_run t
+  have eq : (fun i : Fin 3 => if i = 0 then dataWord t else []) =
+      ![dataWord t,[],[]] := by funext i;fin_cases i <;> rfl
+  rw [← eq] at r
+  exact correct _ _ _ _ _ r (b.trans (preClock _ _ (by
+    simp only [dataWord,raw,List.flatMap_cons,List.length_append,unary,List.length_replicate]
+    omega)))
+
+theorem continues_iff (t : Triples) :
+    0 ∉ counts t ↔ ∀ v : Fin (3*t.m), ∃ j : ↥t.candidates, v ∈ j.val := by
+  rw [missing_iff,not_exists]
+  apply forall_congr'
+  intro v
+  change degreeOf (t:=t) v ≠ 0 ↔ _
+  rw [← Nat.pos_iff_ne_zero,degreeOf,Finset.card_pos]
+  constructor
+  · rintro ⟨s,h⟩
+    obtain ⟨a,b⟩ := Finset.mem_filter.mp h
+    exact ⟨⟨s,a⟩,b⟩
+  · rintro ⟨j,h⟩
+    exact ⟨j.val,Finset.mem_filter.mpr ⟨j.property,h⟩⟩
+
+theorem missing_computed (t : Triples) (h : 0 ∈ counts t) :
+    computes (compile preprocess) 16 (dataWord t) (encode unary Triples.reject) ∧
+      (packs t ↔ feasible Triples.reject) := by
+  refine ⟨by simpa [checked,h] using preprocess_computed t,iff_of_false (missing_sound t h) ?_⟩
+  exact Triples.reject_infeasible
 end Boundless.Curated.CS_A_ARCH_0053.StackCode

@@ -353,3 +353,15 @@ Theorem `degreeWord_length` gives the exact size of the degree prefix:
 N + 3c bits for c candidate sets, since every candidate contributes
 one mark to each of its three labels and every label has one delimiter.
 This output is an intermediate representation for the reduction.
+
+`StackCode.preprocess_computed` checks all degree fields with the
+same fixed clock (L+2)^16. The scan transfers each positive field
+to a temporary stack and stops at an empty field or the end. It
+restores the transferred fields before dispatch. Theorem
+`missing_computed` proves both the machine output and the feasibility
+equivalence for the branch where some label has no candidate. That
+branch writes the fixed negative instance. By `continues_iff` the
+other branch retains the census precisely when every label belongs
+to some candidate. This condition alone does not imply a packing.
+The remaining machine must construct the scheduling instance for
+this latter branch.
