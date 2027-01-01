@@ -214,8 +214,16 @@ appears and proves infeasibility of the fixed one-tile instance for
 the missing-item branch. It yields an instance with feasibility
 equivalent to packing for every valid input.
 
-The Lean candidate set is specified by filtering all subsets. A
-polynomial implementation must instead enumerate triples directly,
-as in the written construction. The existence proof does not verify
-a uniform three-stack machine or its running time. The full
-`StrongHard` proposition remains open in Lean.
+The Lean enumeration takes the image of all ordered label triples,
+then filters for cardinality three and the target sum. Theorem
+`Triples.mem_candidates` proves exact membership, including for
+distinct labels of equal weight. For N = 3m items,
+`Triples.candidateBound` bounds the number c of candidates by N³.
+Theorem `Triples.incidenceCount` counts 3c incidences. When every
+item occurs, the construction therefore uses 3c − N private pairs,
+and its prime label count s satisfies s + 2N = 7c and s ≤ 7N³.
+These bounds are included in `Triples.reduction`.
+
+The enumeration bound counts tuples. It does not bound the cost of
+deduplication or verify a uniform three-stack machine and its running
+time. The full `StrongHard` proposition remains open in Lean.

@@ -1953,9 +1953,41 @@ open Finset
 namespace Triples
 variable (t : Triples)
 
-def candidates := (univ : Finset (Finset (Fin (3*t.m)))).filter
+def labels := (univ : Finset (Fin (3*t.m) × Fin (3*t.m) × Fin (3*t.m))).image
+  fun x => ({x.1,x.2.1,x.2.2} : Finset _)
+
+def candidates := t.labels.filter
   fun S => S.card = 3 ∧ ∑ i ∈ S,t.item i = t.target
 
+theorem mem_candidates (S : Finset (Fin (3*t.m))) :
+    S ∈ t.candidates ↔ S.card = 3 ∧ ∑ i ∈ S,t.item i = t.target := by
+  refine ⟨fun h => (mem_filter.mp h).2,fun h => mem_filter.mpr ⟨?_,h⟩⟩
+  obtain ⟨x,y,z,_,_,_,e⟩ := card_eq_three.mp h.1
+  exact mem_image.mpr ⟨(x,y,z),mem_univ _,e.symm⟩
+
+theorem candidateBound : t.candidates.card ≤ (3*t.m)^3 := by
+  apply (card_filter_le _ _).trans
+  unfold labels
+  apply card_image_le.trans
+  simp [pow_succ,mul_assoc]
+
+theorem incidenceCount :
+    (∑ v : Fin (3*t.m), Fintype.card {j : ↥t.candidates // v ∈ j.val}) =
+      3 * t.candidates.card := by
+  classical
+  calc
+    _ = ∑ v : Fin (3*t.m), ∑ j : ↥t.candidates, if v ∈ j.val then 1 else 0 := by
+      apply sum_congr rfl
+      intro v _
+      rw [← sum_filter]
+      simp [Fintype.card_subtype]
+    _ = ∑ _j : ↥t.candidates, 3 := by
+      rw [sum_comm]
+      apply sum_congr rfl
+      intro j _
+      rw [← sum_filter]
+      simpa using ((t.mem_candidates _).mp j.property).1
+    _ = _ := by simp [mul_comm]
 theorem binSize (S : Finset (Fin (3*t.m))) (h : ∑ i ∈ S,t.item i = t.target) :
     S.card = 3 := by
   have pos := (t.size ⟨0,by have := t.many;omega⟩).2
@@ -1977,7 +2009,7 @@ theorem candidateCover : packs t ↔ exactCover (fun j : ↥t.candidates => j.va
     let S := fun j => univ.filter fun i => f i = j
     have a (j) : S j ∈ t.candidates := by
       have e : ∑ i ∈ S j,t.item i = t.target := by unfold S;rw [sum_filter,h]
-      exact mem_filter.mpr ⟨mem_univ _,t.binSize _ e,e⟩
+      exact (t.mem_candidates _).mpr ⟨t.binSize _ e,e⟩
     refine ⟨fun c => ∃ j,c.val = S j,fun i => ?_⟩
     refine ⟨⟨S (f i),a _⟩,⟨⟨f i,rfl⟩,by simp [S]⟩,?_⟩
     rintro c ⟨⟨j,e⟩,u⟩
@@ -2020,6 +2052,8 @@ theorem reduction :
     ∃ x : Instance, (packs t ↔ feasible x) ∧
       (x = reject ∨ ∃ D : Finset ℕ,
         (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
+        D.card + 2*(3*t.m) = 7*t.candidates.card ∧
+        D.card ≤ 7*(3*t.m)^3 ∧
         x = makeInstance x.b (insert 3 D) D.card (univ.sup x.b.L)) := by
   classical
   let F := fun j : ↥t.candidates => j.val
@@ -2031,10 +2065,19 @@ theorem reduction :
       have pos := Fintype.card_pos_iff.mpr (show Nonempty (O v) from ⟨⟨j,hj⟩⟩)
       exact ⟨Fintype.equivOfCardEq (by rw [Fintype.card_fin];unfold n;omega)⟩
     let _ : Nonempty (Fin (3*t.m)) := ⟨⟨0,by have := t.many;omega⟩⟩
-    obtain ⟨D,_,pr,b,e⟩ := Expansion.unrestrictedDegree n F
+    obtain ⟨D,dc,pr,b,e⟩ := Expansion.unrestrictedDegree n F
       (fun v => Classical.choice (occ v)) (fun j => (mem_filter.mp j.property).2.1)
       (by rw [Fintype.card_fin];exact dvd_mul_right _ _)
-    exact ⟨_,t.candidateCover.trans e.symm,Or.inr ⟨D,pr,rfl⟩⟩
+    have total : (∑ v,n v) + 3*t.m = 3*t.candidates.card := by
+      have one (v) : n v + 1 = Fintype.card (O v) := by
+        simpa using Fintype.card_congr (Classical.choice (occ v))
+      have h := sum_congr (s₁:=univ) rfl (fun v _ => one v)
+      rw [sum_add_distrib] at h
+      simp only [sum_const,card_univ,Fintype.card_fin,smul_eq_mul,mul_one] at h
+      exact h.trans t.incidenceCount
+    rw [Fintype.card_coe] at dc
+    have bound := t.candidateBound
+    exact ⟨_,t.candidateCover.trans e.symm,Or.inr ⟨D,pr,by omega,by omega,rfl⟩⟩
   · have no : ¬ packs t := by
       intro pack
       obtain ⟨p,h⟩ := t.candidateCover.mp pack
