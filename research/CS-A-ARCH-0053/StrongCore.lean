@@ -6146,3 +6146,209 @@ theorem singleProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
   exact ⟨_,by omega,Runs.seq p q⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def frameAux (w : Word) := w.flatMap (fun x => [true,x])
+def protect (a : Word) (s : Stacks) : Stacks :=
+  ![s 0,frameAux (s 1) ++ false :: true :: a,s 2]
+def dataOp (f : Heads → Stacks) := Code.atom fun h =>
+  ![f h 0,false :: false :: frameAux (f h 1),f h 2]
+def emptyOp (f : Heads → Stacks) := Code.atom fun h =>
+  let y := f ![h 0,none,h 2]
+  ![y 0,false :: (frameAux (y 1) ++ [false,true]),y 2]
+def protectedOp (f : Heads → Stacks) :=
+  Code.seq (.loop (fun h => h 1 == some true) (.seq popOne (dataOp f)))
+    (.seq popOne (.seq (.loop (fun h => h 1 == some true) (emptyOp f)) popOne))
+
+theorem popAny (x : Bool) (r a b : Word) :
+    Runs popOne ![r,x :: a,b] ![r,a,b] 1 := by
+  apply atomEq;funext i;fin_cases i <;> cases r <;> cases b <;> rfl
+
+theorem protectedOp_run (f : Heads → Stacks) (a : Word) (s : Stacks) :
+    ∃ k ≤ 7, Runs (protectedOp f) (protect a s) (protect a (applyTop f s)) k := by
+  let r := s 0
+  let b := s 2
+  let y := f (heads s)
+  have src : protect a s = ![r,frameAux (s 1) ++ false :: true :: a,b] := rfl
+  rw [src]
+  cases e : s 1 with
+  | nil =>
+    have op : Runs (emptyOp f) ![r,true :: a,b]
+        ![y 0 ++ r.tail,false :: (frameAux (y 1) ++ false :: true :: a),y 2 ++ b.tail] 1 := by
+      apply atomEq
+      have eq : ![r.head?,none,b.head?] = heads s := by
+        funext i;fin_cases i <;> simp [heads,r,b,e]
+      funext i
+      fin_cases i <;> simp [applyTop,heads,eq,y,List.append_assoc]
+    have out : protect a (applyTop f s) =
+        ![y 0 ++ r.tail,frameAux (y 1) ++ false :: true :: a,y 2 ++ b.tail] := by
+      simp [protect,applyTop,e,y,r,b]
+    rw [out]
+    exact ⟨6,by decide,Runs.seq (Runs.stop rfl) (Runs.seq (popAny false r (true :: a) b)
+      (Runs.seq (Runs.more rfl op (Runs.stop rfl)) (popAny false _ _ _)))⟩
+  | cons x xs =>
+    let w := frameAux xs ++ false :: true :: a
+    have op : Runs (dataOp f) ![r,x :: w,b]
+        ![y 0 ++ r.tail,false :: false :: (frameAux (y 1) ++ w),y 2 ++ b.tail] 1 := by
+      apply atomEq
+      have eq : heads ![r,x :: w,b] = heads s := by
+        funext i;fin_cases i <;> simp [heads,r,b,e]
+      unfold applyTop
+      rw [eq]
+      funext i;fin_cases i <;> rfl
+    have out : protect a (applyTop f s) =
+        ![y 0 ++ r.tail,frameAux (y 1) ++ w,y 2 ++ b.tail] := by
+      simp [protect,applyTop,e,y,r,b,frameAux,w,List.flatMap_append,List.append_assoc]
+    rw [out]
+    exact ⟨7,by decide,Runs.seq (Runs.more rfl (Runs.seq (popAny true r (x :: w) b) op)
+      (Runs.stop rfl)) (Runs.seq (popAny false _ (false :: (frameAux (y 1) ++ w)) _)
+        (Runs.seq (Runs.stop rfl) (popAny false _ _ _)))⟩
+
+def guardOp (g : Heads → Bool) (h : Heads) : Stacks :=
+  ![g h :: keep h 0,keep h 1,keep h 2]
+
+def flagTop (x : Bool) (s : Stacks) : Stacks := ![x :: s 0,s 1,s 2]
+
+theorem guard_run (g : Heads → Bool) (a : Word) (s : Stacks) :
+    ∃ k ≤ 7, Runs (protectedOp (guardOp g)) (protect a s)
+      (flagTop (g (heads s)) (protect a s)) k := by
+  have eq : applyTop (guardOp g) s = flagTop (g (heads s)) s := by
+    have e (i : Fin 3) : keep (heads s) i ++ (s i).tail = s i :=
+      congrFun (unchanged s) i
+    funext i;fin_cases i <;> simp [applyTop,guardOp,flagTop,e]
+  have p := protectedOp_run (guardOp g) a s
+  rw [eq] at p
+  exact p
+
+theorem dropFlag (x : Bool) (s : Stacks) : Runs dropHead (flagTop x s) s 1 := by
+  apply atomEq;funext i;fin_cases i
+  · rfl
+  · exact congrFun (unchanged s) 1
+  · exact congrFun (unchanged s) 2
+
+def guardLoop (g : Heads → Bool) (body : Code) :=
+  Code.loop (fun h => h 0 == some true) (.seq dropHead (.seq body (protectedOp (guardOp g))))
+
+def shield : Code → Code
+  | .atom f => protectedOp f
+  | .seq p q => .seq (shield p) (shield q)
+  | .loop g p => .seq (protectedOp (guardOp g)) (.seq (guardLoop g (shield p)) dropHead)
+
+theorem shield_run (c : Code) (a : Word) {s u : Stacks} {k : ℕ} (run : Runs c s u k) :
+    ∃ m ≤ 9*k, Runs (shield c) (protect a s) (protect a u) m := by
+  induction c generalizing s u k with
+  | atom f =>
+    cases run
+    obtain ⟨m,b,p⟩ := protectedOp_run f a s
+    exact ⟨m,by omega,p⟩
+  | seq p q ih jh =>
+    cases run with
+    | seq x y =>
+      obtain ⟨_,b,e⟩ := ih x
+      obtain ⟨_,d,f⟩ := jh y
+      exact ⟨_,by omega,Runs.seq e f⟩
+  | loop g p ih =>
+    have aux (n : ℕ) (w z : Stacks) (r : Runs (.loop g p) w z n) :
+        ∃ m, m+8 ≤ 9*n ∧ Runs (guardLoop g (shield p))
+          (flagTop (g (heads w)) (protect a w)) (flagTop false (protect a z)) m := by
+      induction n using Nat.strong_induction_on generalizing w z with
+      | ind n recu =>
+        cases r with
+        | stop e => rw [e];exact ⟨1,by decide,Runs.stop rfl⟩
+        | @more _ _ _ mid _ _ _ e x y =>
+          obtain ⟨_,b,d⟩ := ih x
+          obtain ⟨_,l,f⟩ := guard_run g a mid
+          obtain ⟨_,j,t'⟩ := recu _ (by omega) _ _ y
+          rw [e]
+          exact ⟨_,by omega,Runs.more rfl (Runs.seq (dropFlag true _) (Runs.seq d f)) t'⟩
+    obtain ⟨_,b,e⟩ := guard_run g a s
+    obtain ⟨_,j,d⟩ := aux k s u run
+    exact ⟨_,by omega,Runs.seq e (Runs.seq d (dropFlag false _))⟩
+
+def shieldClosed (c : Code) := Code.seq (push [] [false,true] [])
+  (.seq (shield c) (.seq popOne popOne))
+
+theorem shieldClosed_run {c : Code} {r u : Word} {k : ℕ}
+    (p : Runs c ![r,[],[]] ![u,[],[]] k) (a : Word) :
+    ∃ m ≤ 9*k+3, Runs (shieldClosed c) ![r,a,[]] ![u,a,[]] m := by
+  obtain ⟨_,b,q⟩ := shield_run c a p
+  exact ⟨_,by omega,Runs.seq (push_run [] [false,true] [] r a [])
+    (Runs.seq q (Runs.seq (popAny false u (true :: a) []) (popAny true u a [])))⟩
+
+def forkAux := Code.loop (fun h => (h 2).isSome)
+  (.atom fun h => ![keep h 2 ++ keep h 0,keep h 2 ++ keep h 1,[]])
+
+theorem forkAux_run (w r a : Word) :
+    Runs forkAux ![r,a,w] ![w.reverse ++ r,w.reverse ++ a,[]] (2*w.length+1) := by
+  induction w generalizing r a with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    rw [List.reverse_cons,List.append_assoc,List.append_assoc,List.length_cons,
+      show 2*(xs.length+1)+1 = 1+1+(2*xs.length+1) by omega]
+    refine Runs.more rfl (atomEq ?_) (ih (x :: r) (x :: a))
+    funext i;fin_cases i <;> cases a <;> cases r <;> rfl
+
+def retainLabels := Code.seq (shuttle false) forkAux
+
+theorem retainLabels_run (w r : Word) :
+    Runs retainLabels ![r,w,[]] ![w ++ r,w,[]] (4*w.length+2) := by
+  have q := forkAux_run w.reverse r []
+  rw [List.reverse_reverse,List.append_nil,List.length_reverse] at q
+  have p := shuttle_run false r w []
+  simp only [Bool.false_eq_true,ite_false,List.append_nil] at p
+  rw [show 4*w.length+2 = 2*w.length+1+(2*w.length+1) by omega]
+  exact Runs.seq p q
+
+def keptPrimes := Code.seq retainLabels (shieldClosed makePrimes)
+
+theorem keptPrimes_run (h : 0 ∉ counts t) :
+    ∃ k ≤ 4*(labelWord t).length+2+(9*primeCost (labelsNeeded t)+3),
+      Runs keptPrimes ![deck t (dataWord t),labelWord t,[]]
+        ![primeOutput t,labelWord t,[]] k := by
+  have pos : 0 < labelsNeeded t := by
+    have := labelExpansion h
+    have := label_count h
+    have := t.many
+    omega
+  obtain ⟨_,b,p⟩ := makePrimes_run (labelsNeeded t) pos (degreeWord t ++ deck t (dataWord t))
+  have e : liveOutput t = unary (labelsNeeded t) ++ (degreeWord t ++ deck t (dataWord t)) := by
+    rw [liveOutput,labelWord,List.append_assoc]
+  rw [← e] at p
+  obtain ⟨_,d,q⟩ := shieldClosed_run p (labelWord t)
+  simp only [primeOutput,h,ite_false]
+  exact ⟨_,by omega,Runs.seq (retainLabels_run _ _) q⟩
+
+def placeLabels := Code.seq (push [false] [] []) (.seq (marks false)
+  (.seq popOne (.seq (push [false] [] []) exportLabels)))
+
+def productTable (t : Triples) :=
+  degreeWord t ++ false :: (unary (labelsNeeded t) ++ primeOutput t)
+
+theorem placeLabels_run (t : Triples) :
+    Runs placeLabels ![primeOutput t,labelWord t,[]] ![productTable t,[],[]]
+      (2*(labelsNeeded t)+4*(degreeWord t).length+6) := by
+  let s := labelsNeeded t
+  let w := unary s ++ primeOutput t
+  have p := marks_run false s (false :: primeOutput t) (degreeWord t) []
+  have e : List.replicate s true ++ false :: primeOutput t = w := by simp [w,unary]
+  simp only [Bool.false_eq_true,ite_false,e] at p
+  convert Runs.seq (push_run [false] [] [] (primeOutput t) (labelWord t) [])
+    (Runs.seq p (Runs.seq (popOne_run w (degreeWord t))
+      (Runs.seq (push_run [false] [] [] w (degreeWord t) []) (export_run_word _ _)))) using 1
+  all_goals first | rfl | simp only [List.nil_append,s];omega
+
+def tableStage := routeWith (.seq keptPrimes placeLabels)
+def tableCost (t : Triples) := routeCost t.m (dataWord t).length +
+  (4*(labelWord t).length+2+(9*primeCost (labelsNeeded t)+3)+
+  (2*(labelsNeeded t)+4*(degreeWord t).length+6))
+
+theorem tableStage_run (t : Triples) :
+    ∃ k ≤ tableCost t, Runs tableStage ![dataWord t,[],[]]
+      ![if 0 ∈ counts t then encode unary Triples.reject else productTable t,[],[]] k := by
+  apply route_run
+  intro h
+  obtain ⟨_,b,p⟩ := keptPrimes_run h
+  exact ⟨_,by omega,Runs.seq p (placeLabels_run t)⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

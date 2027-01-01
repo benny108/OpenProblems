@@ -573,3 +573,22 @@ the label count and prime output on stack zero. It preserves the
 vertex indices and reversed original-edge prefix during copying,
 then consumes them in the product computation. Assembling this
 input from the earlier stages remains to be proved.
+
+### Preparing the product table from raw input
+
+A general transformation (`shield_run`) stores each bit of stack one
+as a true marker followed by its value. A false-true delimiter separates
+the simulated stack from an arbitrary saved suffix. Distinct paths for
+empty and nonempty reads implement each atomic transition in at most
+seven steps. Evaluating loop guards through the same interface bounds
+the entire simulation by nine times the original transition count.
+For programs starting and ending with empty auxiliary stacks the
+wrapper adds three steps for attaching and removing the delimiter.
+
+The live branch copies the label count and degree table, runs prime
+generation with the saved copy protected, then moves the count and
+delimited degree rows above the prime output. Thus `tableStage_run`
+constructs the required first stack directly from the raw input,
+including the original rejection branch for missing items. Both
+auxiliary stacks end empty. Vertex enumeration and preparation of
+the other two stacks for repeated product calls remain open.
