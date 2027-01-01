@@ -77,3 +77,13 @@ Use c=min(floor(M/(16A)),floor(sqrt(M/(32p)))). Let V=BKN ≤ 2J. The common bas
 Both constructions give Ec≤6Z. The floor in c implies either M≤32Ac or M≤128pc². Substitution into the respective lower bounds gives E≤3456U. For the port budget note that HBM traffic is at most 14Z (baseline traffic at most 8Z and excess at most 6Z), and d≤J. The serialized time is therefore at most (3459+23+1)T=3483T. This conservative comparison establishes matching orders within the stated port model. It makes no claim of a hardware-independent crossover or of an observed speedup.
 
 Timing.lean checks the two excess-charge implications and the final constant comparisons. The mapping from physical operations to these hypotheses is the argument above. Run python3 test_timing.py for 4,860 small checks against explicit tile traversals. The implementation returns both time bounds and the selected schedule.
+
+## Trace-level results for the proposed formalization
+
+Resident.lean includes the statement submitted in [PR #3368](https://github.com/BoundlessResearch/OpenProblems/pull/3368) and three proofs under its explicit port and decoder conventions. Open it separately from the other Lean files. The proofs cover the entire Boundary conjunct and part of Tight.
+
+* roomAnswer characterizes feasibility exactly. A new decode needs a packed and expanded group together. A MAC needs its expanded group, all live inputs and an accumulator. Their maximum suffices by alternating a decode-only frame and a computation frame for each job, spilling outputs between runs.
+* coldLower counts the union of active positions across columns separately for every reduction group. Every such coordinate must enter fast storage once per row. Every weight group must appear expanded and at its first expansion must also be packed. The bounds hold for arbitrary frame order and repeated loads.
+* boundaryAnswer constructs one resident frame attaining both compulsory bounds. It uses only live activations. For a score tie, minimizing HBM bits prevents redundant transfers from creating a false memory bottleneck. The proof also instantiates the dense 8 and 16 example above with SRAM rate 10,000 and rejects even an infinite-valued threshold depending only on the proposed parameters.
+
+The remaining proof obligation is the uniform communication and timing comparison for all schedulable capacities, including nonresident traces.
