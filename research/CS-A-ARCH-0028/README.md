@@ -83,3 +83,30 @@ programming and materialized prefixes. Run python3 exchange.py to verify
 the rectangle, both marginals, and 2,401 four-path assignment instances
 against exhaustive permutations. This code is a combinatorial oracle,
 not a model benchmark.
+
+## Polynomial assignment implementation
+
+[solver.py](solver.py) implements Hungarian assignment on integer rewards.
+At a fixed context call `verify(observed, draw_tree, baseline, size)`.
+The actual tree must be sampled from the same law as draw_tree(rng).
+Use prefix-closed sets of token tuples and make baseline(tree, rng)
+return the complete trajectory from a lossless conditional verifier.
+The wrapper uses full trajectories, so its extra continuation work can
+reach MH next-token draws. The deferred-suffix optimization described
+above is optional and is not implemented here.
+
+For trees supplied as explicit sets of prefixes, building tries takes
+O(MSH) time, followed by O(M²H) scoring and O(M³) assignment. The solver
+checks that each row and column receives exactly one match and that the
+dual row and column potentials dominate every reward with equality on
+all selected edges. This certifies optimality on the realized batch.
+The population comparison is a separate argument in [PR 3360](https://github.com/BoundlessResearch/OpenProblems/pull/3360).
+
+Run `python3 check_solver.py` for 2,401 comparisons against the subset
+oracle and 512 binary matrices. Exact enumeration of two independent
+baseline rows on the Appendix C table gives 333/250 = 1.332 versus
+33/25 = 1.32, preserving both marginals. The gain is 0.08 × 0.15
+from pairing T1's missed bc with T2's a in either order and choosing
+a uniform slot. The table-specific rectangle correction above reaches
+1.40 by transferring all the available mass directly. These are two
+different algorithms. No latency measurements are inferred.
