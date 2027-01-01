@@ -5480,3 +5480,121 @@ theorem cloneSelect_run (h : 0 ∉ counts t) (v : Fin (3*t.m)) (i : Fin (links t
   simpa [baseMask,comparisons,eq] using hitCode_run _ a b i.val hi
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def stashTape := Code.loop (fun h => h 1 == some true)
+  (.seq popOne (.atom fun h => ![true :: keep h 1 ++ keep h 0,[],keep h 2]))
+def unStash := Code.loop (fun h => h 0 == some true)
+  (.seq dropHead (.atom fun h => ![[],true :: keep h 0 ++ keep h 1,keep h 2]))
+
+theorem stashTape_run (bs r a : Word) :
+    Runs stashTape ![false :: r,bitTape bs a,[]]
+      ![bitTape bs.reverse r,false :: a,[]] (3*bs.length+1) := by
+  suffices aux : ∀ (xs ys : Word), Runs stashTape ![bitTape ys r,bitTape xs a,[]]
+      ![bitTape (xs.reverse ++ ys) r,false :: a,[]] (3*xs.length+1) by
+    simpa [bitTape] using aux bs []
+  intro xs
+  induction xs with
+  | nil => intro ys;exact Runs.stop rfl
+  | cons x xs ih =>
+    intro ys
+    rw [List.reverse_cons,List.append_assoc,List.length_cons,
+      show 3*(xs.length+1)+1 = 1+(1+1)+(3*xs.length+1) by omega]
+    refine Runs.more rfl (Runs.seq (t:=![bitTape ys r,x :: bitTape xs a,[]]) ?_ ?_) (ih (x :: ys))
+    · apply atomEq;funext i;fin_cases i <;> cases ys <;> rfl
+    · apply atomEq;funext i;fin_cases i <;> cases ys <;> rfl
+
+theorem unStash_run (bs r a b : Word) :
+    Runs unStash ![bitTape bs.reverse r,false :: a,b]
+      ![false :: r,bitTape bs a,b] (3*bs.length+1) := by
+  suffices aux : ∀ (xs ys : Word), Runs unStash ![bitTape xs r,bitTape ys a,b]
+      ![false :: r,bitTape (xs.reverse ++ ys) a,b] (3*xs.length+1) by
+    simpa [bitTape] using aux bs.reverse []
+  intro xs
+  induction xs with
+  | nil => intro ys;exact Runs.stop rfl
+  | cons x xs ih =>
+    intro ys
+    rw [List.reverse_cons,List.append_assoc,List.length_cons,
+      show 3*(xs.length+1)+1 = 1+(1+1)+(3*xs.length+1) by omega]
+    refine Runs.more rfl (Runs.seq (t:=![x :: bitTape xs r,bitTape ys a,b]) ?_ ?_) (ih (x :: ys))
+    · apply atomEq;funext i;fin_cases i <;> cases ys <;> cases b <;> rfl
+    · apply atomEq;funext i;fin_cases i <;> cases ys <;> cases b <;> rfl
+
+def routeIndex := Code.seq (push [false] [] []) (.seq stashTape
+  (.seq (.atom fun h => ![keep h 0,[],[false]]) (.seq (marks true) (.seq unStash dropHead))))
+
+theorem routeIndex_run (bs r a : Word) (i : ℕ) :
+    Runs routeIndex ![r,bitTape bs (unary i ++ a),[]]
+      ![r,bitTape bs a,unary i] (1+(3*bs.length+1+(1+(2*i+1+(3*bs.length+1+1))))) := by
+  let w := bitTape bs.reverse r
+  have p : Runs (.atom fun h => ![keep h 0,[],[false]])
+      ![w,false :: (unary i ++ a),[]] ![w,unary i ++ a,[false]] 1 := by
+    apply atomEq;funext j;fin_cases j <;> cases w <;> rfl
+  have q : Runs dropHead ![false :: r,bitTape bs a,unary i] ![r,bitTape bs a,unary i] 1 := by
+    apply atomEq;funext j
+    generalize bitTape bs a = y
+    generalize unary i = z
+    fin_cases j <;> cases y <;> cases z <;> rfl
+  exact Runs.seq (push_run [false] [] [] r _ []) (Runs.seq (stashTape_run bs r _)
+    (Runs.seq p (Runs.seq (marks_run true i w a [false]) (Runs.seq (unStash_run bs r a _) q))))
+
+def rev3 {α : Type} (s : Fin 3 → α) : Fin 3 → α := ![s 2,s 1,s 0]
+def reflectCode : Code → Code
+  | .atom f => .atom fun h => rev3 (f (rev3 h))
+  | .seq p q => .seq (reflectCode p) (reflectCode q)
+  | .loop g p => .loop (fun h => g (rev3 h)) (reflectCode p)
+
+theorem reflect_run {c s u k} (p : Runs c s u k) :
+    Runs (reflectCode c) (rev3 s) (rev3 u) k := by
+  have e (w : Stacks) : rev3 (heads (rev3 w)) = heads w := by
+    funext i;fin_cases i <;> rfl
+  induction p with
+  | atom f s =>
+    apply atomEq
+    unfold applyTop
+    simp only [e]
+    funext i;fin_cases i <;> rfl
+  | seq _ _ ih jh => exact Runs.seq ih jh
+  | stop h => apply Runs.stop;simpa only [e] using h
+  | more h _ _ ih jh => exact Runs.more (by rw [e];exact h) ih jh
+
+def clonePrefix := Code.seq compareBody (.seq routeIndex (reflectCode hitCode))
+
+theorem clonePrefix_run (h : 0 ∉ counts t) (v : Fin (3*t.m)) (i : Fin (links t v+1))
+    (r a : Word) :
+    let w := unary v.val ++ deck t r
+    ∃ k ≤ compareCost (3*t.m) + 11*(3*t.m)^3 + 8,
+      Runs clonePrefix ![w,unary i.val ++ a,[]]
+        ![(baseMask t (.inl ⟨v,i⟩)).reverse ++ w,false :: a,[]] k := by
+  let w := unary v.val ++ deck t r
+  obtain ⟨k,hk,p⟩ := compareBody_run v r (unary i.val ++ a)
+  have q := routeIndex_run (comparisons t v) w a i.val
+  have z := reflect_run (cloneSelect_run h v i a w)
+  have len : (comparisons t v).length = ((canonical t).filter answer).length := List.length_map _
+  have cap := (List.length_filter_le answer (canonical t)).trans (canonical_count t)
+  have bound := List.length_filter_le id (comparisons t v)
+  rw [comparisons_count] at bound
+  have u := i.isLt
+  unfold links at u
+  dsimp only
+  exact ⟨_,by omega,Runs.seq p (Runs.seq q z)⟩
+
+def privatePrefix := Code.seq compareBody (reflectCode hitCode)
+
+theorem privatePrefix_run (b : Bridge t) (s : Bool) (r a : Word) :
+    let w := unary b.1.val ++ deck t r
+    ∃ k ≤ compareCost (3*t.m) + 3*(3*t.m)^3 + 1,
+      Runs privatePrefix ![w,a,[]]
+        ![(baseMask t (.inr (b,s))).reverse ++ w,false :: a,[]] k := by
+  let w := unary b.1.val ++ deck t r
+  obtain ⟨k,hk,p⟩ := compareBody_run b.1 r a
+  have q := reflect_run (hitDone (comparisons t b.1) a w)
+  have cap := (List.length_filter_le answer (canonical t)).trans (canonical_count t)
+  have len : (comparisons t b.1).length = ((canonical t).filter answer).length := List.length_map _
+  rw [len] at q
+  simp only [baseMask,List.reverse_replicate]
+  exact ⟨_,by omega,Runs.seq p q⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

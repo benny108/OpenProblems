@@ -485,6 +485,21 @@ keeps their original order. The input deck survives unchanged and the
 scratch stack ends empty (`compareBody_run`, bounded by compareCost).
 The number of positive bits equals the degree (`comparisons_count`),
 so every clone index is valid. On that tape `cloneSelect_run` produces
-the reversed original-edge portion of the incidence vector. Routing
-the index and deck between these two stack layouts and constructing
-the bridge portion remain to be proved.
+the reversed original-edge portion of the incidence vector.
+
+### Composing comparison and selection on three stacks
+
+The clone index starts below the comparison tape on stack one.
+Stashing the framed tape in reverse above a delimiter on stack zero
+exposes that index. The machine moves it to stack two and restores
+the tape in its original order. Reflecting the selector exchanges
+stacks zero and two without changing its transition count. Selection
+now places the reversed prefix directly above the original vertex
+and query deck, empties stack two and leaves the continuation behind
+a delimiter on stack one. For a private vertex the counter starts
+empty, so the same reflected selector emits only zeros.
+
+With N = 3m, the respective bounds are compareCost(N) + 11N³ + 8
+and compareCost(N) + 3N³ + 1 (`clonePrefix_run`, `privatePrefix_run`).
+These include all tape rearrangements. The bridge bits and the
+subsequent routing to the product routine remain to be implemented.
