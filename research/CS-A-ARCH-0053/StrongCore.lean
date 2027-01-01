@@ -4604,3 +4604,146 @@ theorem collect_run (s : ℕ) (hs : 0 < s) (r : Word) :
   dsimp only
   omega
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+theorem repeatedMarks (n k : ℕ) :
+    (List.range n).flatMap (fun _ => List.replicate k true) =
+      List.replicate (k*n) true := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [List.range_succ,List.flatMap_append,ih,Nat.mul_succ,List.replicate_add]
+    simp
+
+def scaleMarks (k : ℕ) := down (push [] (List.replicate k true) [])
+
+theorem scale_run (k n : ℕ) (r a : Word) :
+    ∃ c ≤ n*3+2, Runs (scaleMarks k) ![unary n ++ r,a,[]]
+      ![r,List.replicate (k*n) true ++ a,[]] c := by
+  rw [← repeatedMarks]
+  exact down_run _ n 1 r _ (fun _ _ b => ⟨1,le_rfl,push_run _ _ _ _ b _⟩) a
+
+def block (k l : ℕ) := Code.seq copySecond (.seq (scaleMarks k)
+  (push [] (List.replicate l true) []))
+
+theorem block_run (k l i s : ℕ) (hi : i < s) (r a : Word) :
+    let w := unary i ++ (unary s ++ r)
+    ∃ c ≤ 13*s+15, Runs (block k l) ![w,a,[]]
+      ![w,List.replicate (l+k*s) true ++ a,[]] c := by
+  obtain ⟨_,b,p⟩ := copySecond_run i s r a
+  obtain ⟨_,d,q⟩ := scale_run k s (unary i ++ (unary s ++ r)) a
+  rw [List.replicate_add,List.append_assoc]
+  exact ⟨_,by omega,Runs.seq p (Runs.seq q (push_run [] _ [] _ _ _))⟩
+
+def quadraticField (k l m : ℕ) :=
+  Code.seq duplicate (.seq (push [] (unary m) []) (down (block k l)))
+
+def quadCost (s : ℕ) := 6*s+6+(1+(s*(13*s+15+2)+2))
+
+theorem quadratic_run (k l m s : ℕ) (r a : Word) :
+    ∃ c ≤ quadCost s, Runs (quadraticField k l m) ![unary s ++ r,a,[]]
+      ![unary s ++ r,unary ((l+k*s)*s+m) ++ a,[]] c := by
+  obtain ⟨c,h,g⟩ := down_run (block k l) s (13*s+15) (unary s ++ r)
+    (fun _ => List.replicate (l+k*s) true)
+    (fun i hi b => block_run k l i s hi r b) (unary m ++ a)
+  rw [repeatedMarks] at g
+  have eq : unary ((l+k*s)*s+m) ++ a = List.replicate ((l+k*s)*s) true ++ (unary m ++ a) := by
+    simp only [unary,List.replicate_add,List.append_assoc]
+  rw [eq]
+  exact ⟨_,by unfold quadCost;omega,Runs.seq (duplicate_run _ _ _)
+    (Runs.seq (push_run [] _ [] _ _ _) g)⟩
+
+def bounds := Code.seq (quadraticField 0 4 0) (quadraticField 128 252 128)
+def boundWord (s : ℕ) := unary (primeLimit s-4*s) ++ unary (4*s)
+
+theorem bounds_run (s : ℕ) (r a : Word) :
+    ∃ c ≤ 2*quadCost s, Runs bounds ![unary s ++ r,a,[]]
+      ![unary s ++ r,boundWord s ++ a,[]] c := by
+  obtain ⟨_,b,p⟩ := quadratic_run 0 4 0 s r a
+  simp only [zero_mul,add_zero] at p
+  obtain ⟨_,d,q⟩ := quadratic_run 128 252 128 s r (unary (4*s) ++ a)
+  have e : primeLimit s-4*s = (252+128*s)*s+128 := by
+    have z : primeLimit s = (252+128*s)*s+128+4*s := by unfold primeLimit;ring
+    rw [z,Nat.add_sub_cancel]
+  rw [boundWord,e,List.append_assoc]
+  exact ⟨_,by omega,Runs.seq p q⟩
+
+theorem export_run_word (w r : Word) :
+    Runs exportLabels ![r,w,[]] ![w ++ r,[],[]] (4*w.length+2) := by
+  rw [show 4*w.length+2 = 2*w.length+1+(2*w.reverse.length+1) by rw [List.length_reverse];omega]
+  refine Runs.seq (shuttle_run false _ w []) ?_
+  simpa using restore_run w.reverse r []
+
+def makePrimes := Code.seq duplicate (.seq bounds (.seq exportLabels collect))
+def primeCost (s : ℕ) :=
+  6*s+6+(2*quadCost s+(4*(primeLimit s+2)+2+poolCost s))
+
+theorem makePrimes_run (s : ℕ) (hs : 0 < s) (r : Word) :
+    ∃ c ≤ primeCost s, Runs makePrimes ![unary s ++ r,[],[]]
+      ![(primeList s).flatMap unary ++ (unary s ++ r),[],[]] c := by
+  obtain ⟨_,b,p⟩ := bounds_run s (unary s ++ r) []
+  rw [List.append_nil] at p
+  have q := export_run_word (boundWord s) (unary s ++ (unary s ++ r))
+  have e : (boundWord s).length = primeLimit s + 2 := by
+    have top : 4*s ≤ primeLimit s := by unfold primeLimit;nlinarith [Nat.zero_le (s^2)]
+    simp [boundWord,unary];omega
+  rw [e,boundWord,List.append_assoc] at q
+  obtain ⟨_,d,g⟩ := collect_run s hs (unary s ++ r)
+  exact ⟨_,by unfold primeCost;omega,Runs.seq (duplicate_run _ _ _) (Runs.seq p (Runs.seq q g))⟩
+
+def primeStage := routeWith (.seq exportLabels makePrimes)
+def primeOutput (t : Triples) :=
+  if 0 ∈ counts t then encode unary Triples.reject
+  else (primeList (labelsNeeded t)).flatMap unary ++ liveOutput t
+
+theorem primeStage_run (t : Triples) :
+    ∃ k ≤ routeCost t.m (dataWord t).length +
+      (4*(labelWord t).length+2+primeCost (labelsNeeded t)),
+      Runs primeStage ![dataWord t,[],[]] ![primeOutput t,[],[]] k := by
+  apply route_run
+  intro h
+  have pos : 0 < labelsNeeded t := by
+    have := labelExpansion h
+    have := label_count h
+    have := t.many
+    omega
+  obtain ⟨_,b,p⟩ := makePrimes_run (labelsNeeded t) pos (degreeWord t ++ deck t (dataWord t))
+  have e : liveOutput t = unary (labelsNeeded t) ++ (degreeWord t ++ deck t (dataWord t)) := by
+    rw [liveOutput,labelWord,List.append_assoc]
+  rw [← e] at p
+  exact ⟨_,by omega,Runs.seq (export_run_word _ _) p⟩
+
+theorem primeClock (s : ℕ) : primeCost s ≤ (s+2)^30 := by
+  unfold primeCost poolCost quadCost primeLimit
+  ring_nf
+  omega
+
+theorem primeStage_computed (t : Triples) :
+    computes (compile primeStage) 241 (dataWord t) (primeOutput t) := by
+  obtain ⟨_,b,p⟩ := primeStage_run t
+  apply raw_correct p
+  let L := (dataWord t).length
+  let s := labelsNeeded t
+  have m : t.m ≤ L := raw_size t
+  have a : s ≤ 7*(3*t.m)^3 := (Nat.sub_le _ _).trans (Nat.mul_le_mul_left _ t.candidateBound)
+  have e : s+2 ≤ (L+2)^8 := by
+    have h : 7*(3*t.m)^3 ≤ 7*(3*L)^3 := by gcongr
+    apply (Nat.add_le_add_right (a.trans h) 2).trans
+    ring_nf
+    omega
+  have f : primeCost s ≤ (L+2)^240 := by
+    apply (primeClock s).trans
+    exact (Nat.pow_le_pow_left e 30).trans (by rw [← pow_mul])
+  have g : routeCost t.m L + (4*(labelWord t).length+2) ≤ (L+2)^16 := by
+    have z := routeClock _ _ m
+    have l := degreeWord_bound t
+    simp only [labelWord,List.length_append,unary,List.length_replicate,List.length_singleton]
+    unfold s at a
+    omega
+  apply b.trans
+  rw [← add_assoc]
+  have u := g.trans (Nat.pow_le_pow_right (by omega) (by decide : 16 ≤ 240))
+  apply (Nat.add_le_add u f).trans
+  rw [← mul_two,pow_succ _ 240]
+  exact Nat.mul_le_mul_left _ (by omega)
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

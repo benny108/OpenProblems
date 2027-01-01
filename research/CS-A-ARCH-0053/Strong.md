@@ -409,5 +409,16 @@ field, yielding increasing order. Theorem `scanWord_pool` identifies
 the entire resulting list with the bounded pool. The machine then
 captures exactly s fields, clears the unused tail and restores the
 selected fields above the original suffix. Both scratch stacks end
-empty. The bound `poolCost` is cubic in H. Computing these three
-input fields from the label count remains separate.
+empty. The bound `poolCost` is cubic in H. Theorem `bounds_run` constructs the two additional fields
+from s using the identity H − 4s = (252 + 128s)s + 128.
+The quadratic-field program uses fixed-size pushes within nested
+countdown loops. Theorem `makePrimes_run` consumes only the unary
+count above an arbitrary suffix and prepends its prime list.
+
+Theorem `primeStage_computed` verifies the combined machine from raw
+input. A missing label still yields the negative instance. Otherwise
+stack 0 receives the primes in increasing order followed by the count,
+degree fields, framed flags and raw input. The explicit transition
+bound in `primeStage_run` is dominated by the loose clock (L+2)^241.
+This stage supplies the labels. Constructing the weighted rows and
+encoding the scheduling instance remain to be verified on stacks.
