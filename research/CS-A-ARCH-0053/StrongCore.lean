@@ -1,3 +1,4 @@
+import Mathlib.Data.Nat.Choose.Factorization
 import Mathlib.Data.Fin.Tuple.Sort
 import Mathlib.LinearAlgebra.Matrix.SchurComplement
 import Mathlib.Analysis.Real.Sqrt
@@ -1505,4 +1506,140 @@ theorem sizeBounds (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ)
     rcases mem_insert.mp a.1.property with t|t
     · omega
     exact (top _ t).trans (by omega)
+end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+
+def primeLimit (s : ℕ) := 128*(s+1)^2
+
+theorem primeSupply (s : ℕ) :
+    ∃ D : Finset ℕ, D.card = s ∧
+      ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*s < p ∧ p ≤ primeLimit s := by
+  let n := 64*(s+1)^2
+  let P := (range (2*n+1)).filter Nat.Prime
+  have big : 4 ≤ n := by unfold n;nlinarith [Nat.zero_le s, Nat.zero_le (s^2)]
+  have upper : n.centralBinom ≤ (2*n)^P.card := by
+    let f := fun p => p ^ n.centralBinom.factorization p
+    have eq : ∏ p ∈ P, f p = n.centralBinom := by
+      apply Eq.trans _ (Nat.prod_pow_factorization_centralBinom n)
+      apply prod_filter_of_ne
+      intro p _ h
+      by_contra no
+      exact h (by simp [f,Nat.factorization_eq_zero_of_not_prime _ no])
+    rw [← eq,← prod_const]
+    exact prod_le_prod fun p _ => Nat.pow_factorization_choose_le (by omega : 0 < 2*n)
+  have bound : 2*n ≤ 2^(7+2*s) := by
+    rw [pow_add,mul_comm 2 s,pow_mul]
+    have h : s+1 ≤ 2^s := Nat.lt_two_pow_self
+    calc
+      _ = 2^7*(s+1)^2 := by unfold n;ring
+      _ ≤ _ := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left h _)
+  have many : 5*s+4 < P.card := by
+    by_contra! h
+    have u : n*n.centralBinom ≤ 4^n := by
+      calc
+        _ ≤ 2*n * (2*n)^P.card := Nat.mul_le_mul (by omega) upper
+        _ = (2*n)^(P.card+1) := by rw [pow_succ,mul_comm]
+        _ ≤ (2^(7+2*s))^(5*s+5) := (Nat.pow_le_pow_left bound _).trans
+          (Nat.pow_le_pow_right (by positivity) (by omega))
+        _ ≤ (2^2)^n := by
+          rw [← pow_mul,← pow_mul]
+          apply Nat.pow_le_pow_right (by decide)
+          unfold n
+          nlinarith
+        _ = _ := rfl
+    exact (Nat.four_pow_lt_mul_centralBinom n big).not_ge u
+  have enough : s ≤ (P \ range (4*s+4)).card := by
+    have h := card_sdiff_add_card_inter P (range (4*s+4))
+    have l : (P ∩ range (4*s+4)).card ≤ 4*s+4 :=
+      (card_le_card inter_subset_right).trans (card_range _).le
+    omega
+  obtain ⟨D,sub,c⟩ := exists_subset_card_eq enough
+  refine ⟨D,c,?_⟩
+  intro p hp
+  obtain ⟨u,v⟩ := mem_sdiff.mp (sub hp)
+  obtain ⟨t,pr⟩ := mem_filter.mp u
+  simp only [mem_range] at t v
+  have e : 2*n = primeLimit s := by unfold n primeLimit;ring
+  exact ⟨pr,by omega,by omega,by omega⟩
+
+variable {V J : Type} [Fintype V] [Fintype J] [DecidableEq V]
+
+def exactCover (F : J → Finset V) : Prop :=
+  ∃ picked : J → Prop, ∀ v, ∃! j, picked j ∧ v ∈ F j
+
+theorem boundedReduction [Nonempty V] (F : J → Finset V)
+    (tri : ∀ j,(F j).card = 3) (inj : Function.Injective F)
+    (deg : ∀ v,(univ.filter fun j => v ∈ F j).card ≤ 3)
+    (total : 3 ∣ Fintype.card V) :
+    ∃ D : Finset ℕ, D.card = Fintype.card J ∧
+      (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
+      ∃ E : ℕ → Finset V, ∃ w : V → ℕ, Labelling D E w ∧
+      (∀ v,w v ≤ (primeLimit D.card)^3*(2+12*D.card)) ∧
+      ∃ b : Batch, b.W = width D E w ∧
+      (∃ e : Rows D E w ≃ Fin b.B, ∀ i,b.L (e i) = rowLength D E w i) ∧
+      (feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔ exactCover F) := by
+  classical
+  obtain ⟨D,c,pr⟩ := primeSupply (Fintype.card J)
+  rw [← c] at pr
+  let e : ↥D ≃ J := Fintype.equivOfCardEq (by simpa using c)
+  let E := fun p => if hp : p ∈ D then F (e ⟨p,hp⟩) else ∅
+  have atD (p) (hp : p ∈ D) : E p = F (e ⟨p,hp⟩) := by simp [E,hp]
+  have back (j) : E (e.symm j).val = F j := by
+    rw [atD _ (e.symm j).property]
+    simp
+  have d : ∀ v,(D.filter fun p => v ∈ E p).card ≤ 3 := by
+    intro v
+    apply le_trans _ (deg v)
+    by_cases empty : IsEmpty J
+    · have z : D = ∅ := card_eq_zero.mp (by simpa using c)
+      simp [z]
+    have := not_isEmpty_iff.mp empty
+    apply card_le_card_of_injOn (fun p => if a : p ∈ D then e ⟨p,a⟩ else Classical.arbitrary J)
+    · intro p hp
+      obtain ⟨a,b⟩ := mem_filter.mp hp
+      rw [atD p a] at b
+      simp [a,b]
+    · intro p hp q hq h
+      simp only [dite_eq_left (mem_filter.mp hp).1,dite_eq_left (mem_filter.mp hq).1] at h
+      exact congrArg Subtype.val (e.injective h)
+  have di : Set.InjOn E (D : Set ℕ) := by
+    intro p hp q hq h
+    rw [atD p hp,atD q hq] at h
+    exact congrArg Subtype.val (e.injective (inj h))
+  obtain ⟨w,l,m,b,t,r,iff⟩ := labelledReduction D E
+    (by unfold primeLimit;positivity : 0 < primeLimit D.card) pr
+    (fun p hp => by rw [atD p hp];apply tri) di d total
+  refine ⟨D,c,pr,E,w,l,m,b,t,r,iff.trans ?_⟩
+  constructor
+  · rintro ⟨f,fd,h⟩
+    refine ⟨fun j => (univ.filter fun v => f v = (e.symm j).val) = F j,?_⟩
+    intro v
+    let p : ↥D := ⟨f v,fd v⟩
+    have hv : v ∈ univ.filter (fun u => f u = p.val) := mem_filter.mpr ⟨mem_univ _,rfl⟩
+    have eq := (h p.val p.property).resolve_right (fun z => by rw [z] at hv;simp at hv)
+    rw [atD _ p.property] at eq
+    refine ⟨e p,⟨by simpa using eq,eq ▸ hv⟩,?_⟩
+    rintro j ⟨hj,hv'⟩
+    rw [← hj] at hv'
+    apply e.symm.injective
+    rw [e.symm_apply_apply]
+    exact Subtype.ext (mem_filter.mp hv').2.symm
+  · rintro ⟨pick,h⟩
+    choose g hg hu using h
+    refine ⟨fun v => (e.symm (g v)).val,fun v => (e.symm (g v)).property,?_⟩
+    intro p hp
+    let j := e (⟨p,hp⟩ : ↥D)
+    have eq (v) : (e.symm (g v)).val = p ↔ g v = j :=
+      ⟨fun a => e.symm_apply_eq.mp (Subtype.ext a),fun a => by simp [a,j]⟩
+    by_cases yes : pick j
+    · left
+      rw [atD p hp]
+      ext v
+      simp only [mem_filter,mem_univ,true_and,eq]
+      exact ⟨fun a => by change v ∈ F j;rw [← a];exact (hg v).2,fun a => (hu v j ⟨yes,a⟩).symm⟩
+    · right
+      apply eq_empty_of_forall_notMem
+      intro v hv
+      exact yes ((eq v).mp (mem_filter.mp hv).2 ▸ (hg v).1)
 end Boundless.Curated.CS_A_ARCH_0053

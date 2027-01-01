@@ -179,8 +179,13 @@ for v elements, s triples and all assigned primes at most U, put
 M₀ = U³(2+12s). The three bounds are respectively 3vM₀+1,
 v+s+(s+1)W and vM₀+U+3.
 
+Theorem `primeSupply` supplies s distinct primes above 4s+3 and at
+most 128(s+1)² via the central binomial estimate. Theorem
+`boundedReduction` indexes the triples by those primes, preserves the
+degree constraint and proves feasibility equivalent to choosing a
+subfamily covering each element exactly once.
+
 These are mathematical existence and size results. Lean does not
 yet verify the conversion of arbitrary 3-PARTITION inputs to these
-bounded-degree triples, the supply of polynomially bounded primes,
-or the uniform polynomial-time machine. In particular this is not a
+bounded-degree triples or the uniform polynomial-time machine. In particular this is not a
 machine-checked proof of the entire `StrongHard` proposition.

@@ -6,7 +6,7 @@ Bin Huang (@benny108), ORCID 0009-0003-6759-8393. Assisted by OpenAI Codex.
 [Strong hardness reduction](Strong.md) gives a written proof of strong
 NP-completeness for synchronous sorted waves with maximum reduction.
 It includes a [constructive compiler](strong.py), [unit checks](test_strong.py)
-and [Lean construction and equivalence from prime-labelled bounded-degree exact cover](StrongCore.lean).
+and [Lean construction and equivalence from bounded-degree exact cover including prime selection](StrongCore.lean).
 The separate binary gap reduction below addresses approximation.
 Neither reduction has yet been compiled into the formal stack machine.
 
