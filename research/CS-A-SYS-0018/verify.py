@@ -55,6 +55,8 @@ def verify(n,r,q,target,cuts):
         conflict.append(c)
     def pop(a):
         return bin(a).count('1')
+    rank=sorted(range(len(rows)),key=lambda i:-pop(above[i])*pop(below[i]))
+    bounds=[pop(a)*pop(b) for a,b in zip(above,below)]
     stack=[(0,full)]
     nodes=0
     used=set()
@@ -64,7 +66,7 @@ def verify(n,r,q,target,cuts):
         assert not win&avail
         if pop(win|avail)<target:
             continue
-        key=str(win)
+        key=hex(win)
         if key in cuts:
             terms=cuts[key]
             used.add(key)
@@ -76,16 +78,17 @@ def verify(n,r,q,target,cuts):
                 assert sum(mult*rows[idx][j] for idx,mult in terms)<=0
             continue
         assert pop(win)<target and avail
-        rest=avail
         high=-1
-        while rest:
-            bit=rest&-rest
-            rest-=bit
-            i=bit.bit_length()-1
+        for i in rank:
+            if bounds[i]<high:
+                break
+            if not (avail>>i)&1:
+                continue
             value=pop(avail&above[i])*pop(avail&below[i])
-            if value>high:
+            if value>high or (value==high and i<pivot):
                 high=value
                 pivot=i
+        assert high>0
         assert above[pivot]&~(win|avail)==0
         assert not conflict[pivot]&(win|above[pivot])
         stack.append((win,avail&~below[pivot]))
@@ -115,4 +118,4 @@ def run(limit, data):
 
 if __name__=='__main__':
     data=json.loads(gzip.decompress(Path(__file__).with_name('cuts.json.gz').read_bytes()))
-    run(13, data)
+    run(14, data)
