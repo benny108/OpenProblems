@@ -289,3 +289,14 @@ bounds the evaluator by N³(46L + 60 + 4(N³(3N+1)+1)) + 1 transitions.
 This includes saving each result. Stack 1 must already contain the
 framed list. Its mathematical enumeration uses Finset.toList and
 does not yet supply a stack program generating that list.
+
+`StackCode.build_run` generates a different, canonical stream directly
+from the original input with both work stacks empty. It copies the
+leading m field, forms N = 3m and nests three countdown loops.
+Each iteration prepends its output. The resulting frames have
+0 ≤ i < j < k < N in ascending (k,j,i) order, with indices encoded
+as k,j,i for the evaluator. The input is restored and stack 2 is empty.
+Writing C(n,c) = 6n + 6 + n(c+2) + 2, the transition bound is
+6m + 5 + N(C(N,C(N,24N+28))+2) + 2. This quartic bound covers
+generation alone. Connecting this canonical stream to the batch
+evaluator requires a separate coverage and framing argument.

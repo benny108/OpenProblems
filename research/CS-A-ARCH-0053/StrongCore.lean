@@ -2864,3 +2864,156 @@ theorem fullBatch (t : Triples) :
     exact Nat.add_le_add_right ((size _).trans (Nat.mul_le_mul_right _ count)) 1
   gcongr
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def dropHead := Code.atom fun h => ![[],keep h 1,keep h 2]
+
+theorem drop_run (x : Bool) (r a : Word) :
+    Runs dropHead ![x :: r,a,[]] ![r,a,[]] 1 := by
+  have e : applyTop (fun h => ![[],keep h 1,keep h 2]) ![x :: r,a,[]] =
+      ![r,a,[]] := by funext i;fin_cases i <;> cases a <;> rfl
+  exact e ▸ Runs.atom _ _
+
+def duplicate := Code.seq (push [] [false] []) (.seq (transfer true)
+  (.seq restore (.seq (push [false] [] []) (.seq (marks false)
+    (.atom fun h => ![keep h 0,[],keep h 2])))))
+
+theorem duplicate_run (n : ℕ) (r a : Word) :
+    Runs duplicate ![unary n ++ r,a,[]] ![unary n ++ (unary n ++ r),a,[]] (6*n+6) := by
+  let w := List.replicate n true
+  have len : w.length = n := List.length_replicate
+  rw [show 6*n+6 = 1+(2*n+1+(2*w.length+1+(1+(2*n+1+1)))) by omega]
+  refine Runs.seq (push_run _ _ _ _ _ _) (Runs.seq (transfer_run true n r _ _) ?_)
+  simp only [ite_true,List.nil_append,List.append_nil,List.cons_append]
+  have restoreEq : w.reverse ++ (false :: r) = unary n ++ r := by simp [w,unary]
+  have step := restore_run w (false :: r) (unary n ++ a)
+  rw [restoreEq] at step
+  have e : List.replicate n true ++ (false :: a) = unary n ++ a := by simp [unary]
+  rw [e]
+  refine Runs.seq step (Runs.seq (push_run _ _ _ _ _ _) (Runs.seq (marks_run false n _ _ _) ?_))
+  have pop (u : Word) : applyTop (fun h => ![keep h 0,[],keep h 2]) ![u,false :: a,[]] =
+      ![u,a,[]] := by funext i;fin_cases i <;> cases u <;> rfl
+  simp only [unary,List.append_assoc,List.cons_append,List.nil_append,Bool.false_eq_true,ite_false]
+  exact pop _ ▸ Runs.atom _ _
+
+def down (body : Code) := Code.seq
+  (.loop (fun h => h 0 == some true) (.seq dropHead body)) dropHead
+
+theorem down_run (body : Code) (n limit : ℕ) (r : Word) (emit : ℕ → Word)
+    (step : ∀ i < n, ∀ a, ∃ k ≤ limit,
+      Runs body ![unary i ++ r,a,[]] ![unary i ++ r,emit i ++ a,[]] k)
+    (a : Word) :
+    ∃ k ≤ n*(limit+2)+2, Runs (down body) ![unary n ++ r,a,[]]
+      ![r,(List.range n).flatMap emit ++ a,[]] k := by
+  have go (m : ℕ) (h : m ≤ n) (b : Word) :
+      ∃ k ≤ m*(limit+2)+1, Runs (.loop (fun h => h 0 == some true) (.seq dropHead body))
+        ![unary m ++ r,b,[]] ![false :: r,(List.range m).flatMap emit ++ b,[]] k := by
+    induction m generalizing b with
+    | zero => exact ⟨1,by simp,Runs.stop rfl⟩
+    | succ m ih =>
+      obtain ⟨k,bk,rk⟩ := step m h b
+      obtain ⟨j,bj,rj⟩ := ih (by omega) (emit m ++ b)
+      have e : unary (m+1) ++ r = true :: (unary m ++ r) := by simp [unary,List.replicate_succ]
+      rw [e,List.range_succ,List.flatMap_append]
+      simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc]
+      exact ⟨_,by rw [Nat.succ_mul];omega,Runs.more rfl (Runs.seq (drop_run _ _ _) rk) rj⟩
+  obtain ⟨k,bk,rk⟩ := go n le_rfl a
+  exact ⟨_,by omega,Runs.seq rk (drop_run _ _ _)⟩
+
+def fetch (d : ℕ) := Code.seq (push [] (unary d) []) lookup
+
+theorem fetch_run (xs : List ℕ) (n : ℕ) (r a : Word) :
+    let w := xs.flatMap unary ++ (unary n ++ r)
+    Runs (fetch xs.length) ![w,a,[]] ![w,unary n ++ a,[]]
+      (1+(4*((xs.flatMap unary).length+n)+xs.length+3)) :=
+  Runs.seq (push_run _ _ _ _ _ _) (lookup_run xs n r a)
+
+def emitFrame := Code.seq (fetch 0) (.seq (fetch 1) (.seq (fetch 2) (push [] [true] [])))
+def tripleBits (k j i : ℕ) := true :: (unary k ++ (unary j ++ unary i))
+def blockBits (k j : ℕ) := (List.range j).flatMap (tripleBits k j)
+def rowBits (k : ℕ) := (List.range k).flatMap (blockBits k)
+def allBits (n : ℕ) := (List.range n).flatMap rowBits
+
+theorem emit_run (k j i : ℕ) (r a : Word) (ij : i < j) (jk : j < k) :
+    let w := unary i ++ (unary j ++ (unary k ++ r))
+    ∃ c ≤ 24*k+28, Runs emitFrame ![w,a,[]] ![w,tripleBits k j i ++ a,[]] c := by
+  have x := fetch_run [] i (unary j ++ (unary k ++ r)) a
+  have y := fetch_run [i] j (unary k ++ r) (unary i ++ a)
+  have z := fetch_run [i,j] k r (unary j ++ (unary i ++ a))
+  simp only [List.flatMap_nil,List.flatMap_cons,List.nil_append,List.append_nil,
+    List.append_assoc,List.length_nil,List.length_cons] at x y z
+  have l (m) : (unary m).length = m+1 := by simp [unary]
+  simp only [tripleBits,List.cons_append,List.append_assoc]
+  refine ⟨_,?_,Runs.seq x (Runs.seq y (Runs.seq z (push_run [] [true] [] _ _ _)))⟩
+  simp only [List.length_append,l];omega
+
+def nest (body : Code) := Code.seq duplicate (down body)
+
+theorem nest_run (body : Code) (n limit : ℕ) (r : Word) (emit : ℕ → Word)
+    (step : ∀ i < n, ∀ a, ∃ k ≤ limit,
+      Runs body ![unary i ++ (unary n ++ r),a,[]]
+        ![unary i ++ (unary n ++ r),emit i ++ a,[]] k) (a : Word) :
+    ∃ k ≤ 6*n+6+(n*(limit+2)+2), Runs (nest body) ![unary n ++ r,a,[]]
+      ![unary n ++ r,(List.range n).flatMap emit ++ a,[]] k := by
+  obtain ⟨k,b,h⟩ := down_run body n limit _ emit step a
+  exact ⟨_,by omega,Runs.seq (duplicate_run _ _ _) h⟩
+
+def generate := down (nest (nest emitFrame))
+def nestCost (n c : ℕ) := 6*n+6+(n*(c+2)+2)
+
+theorem generate_run (n : ℕ) (r a : Word) :
+    ∃ c ≤ n*(nestCost n (nestCost n (24*n+28))+2)+2,
+      Runs generate ![unary n ++ r,a,[]] ![r,allBits n ++ a,[]] c := by
+  apply down_run
+  intro k kn b
+  obtain ⟨c,h,u⟩ := nest_run (nest emitFrame) k (nestCost n (24*n+28)) r (blockBits k) (by
+    intro j jk d
+    obtain ⟨m,mh,v⟩ := nest_run emitFrame j (24*n+28) (unary k ++ r) (tripleBits k j) (by
+      intro i ij e
+      obtain ⟨p,ph,z⟩ := emit_run k j i r e ij jk
+      exact ⟨p,by omega,z⟩) d
+    exact ⟨m,mh.trans (by unfold nestCost;gcongr <;> omega),v⟩) b
+  exact ⟨c,h.trans (by unfold nestCost;gcongr),u⟩
+
+def timesThree := Code.loop (fun h => h 1 == some true)
+  (.atom fun h => ![true :: true :: true :: keep h 0,[],[]])
+
+theorem timesThree_run (m : ℕ) (r : Word) :
+    Runs timesThree ![r,unary m,[]] ![List.replicate (3*m) true ++ r,[false],[]]
+      (2*m+1) := by
+  induction m generalizing r with
+  | zero => exact Runs.stop rfl
+  | succ m ih =>
+    rw [show 2*(m+1)+1=1+1+(2*m+1) by omega]
+    unfold timesThree
+    apply Runs.more (by simp [heads,unary,List.replicate_succ]) (Runs.atom _ _)
+    have e : applyTop (fun h => ![true :: true :: true :: keep h 0,[],[]])
+        ![r,unary (m+1),[]] = ![true :: true :: true :: r,unary m,[]] := by
+      funext i
+      fin_cases i
+      · cases r <;> rfl
+      · simp [applyTop,unary,List.replicate_succ]
+      · rfl
+    rw [e,Nat.mul_succ,List.replicate_add,List.append_assoc]
+    exact ih _
+
+def buildStream := Code.seq (push [] [false] []) (.seq (transfer true)
+  (.seq restore (.seq (push [false] [] []) (.seq timesThree generate))))
+
+theorem build_run (t : Triples) :
+    let n := 3*t.m
+    ∃ c ≤ 6*t.m+5+(n*(nestCost n (nestCost n (24*n+28))+2)+2),
+      Runs buildStream ![dataWord t,[],[]] ![dataWord t,allBits n ++ [false],[]] c := by
+  let r := unary t.target ++ (List.ofFn t.item).flatMap unary
+  have e : dataWord t = unary t.m ++ r := rfl
+  obtain ⟨c,h,u⟩ := generate_run (3*t.m) (dataWord t) [false]
+  have g := restore_run (List.replicate t.m true) (false :: r) (unary t.m)
+  rw [List.reverse_replicate,List.length_replicate] at g
+  have z : List.replicate t.m true ++ (false :: r) = dataWord t := by rw [e];simp [unary]
+  rw [z] at g
+  refine ⟨1+(2*t.m+1+(2*t.m+1+(1+(2*t.m+1+c)))),by omega,?_⟩
+  refine Runs.seq (push_run _ _ _ _ _ _) (Runs.seq (transfer_run true t.m r _ _) ?_)
+  simp only [ite_true,List.append_nil]
+  refine Runs.seq g (Runs.seq (push_run _ _ _ _ _ _) (Runs.seq (timesThree_run _ _) ?_))
+  simpa [unary] using u
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
