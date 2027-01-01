@@ -30,3 +30,33 @@ deadlines 1 through 3 with explicit countdown safety iteration.
 
 This establishes the switching subproblem for supplied transitions. Deriving
 the transition system and tag/FIFO bounds for arbitrary mappings remains open.
+
+## Joint synthesis with a static receiver code
+
+Receiver.lean proves a fixed-plan characterization. Join two active message
+identities if the same visible context can demand different operations for
+them. A tag code must properly color this graph, including rejecting self
+conflicts. Conversely a color and context determine a unique required
+operation whenever used. Include the source port in the context only if the
+decoder observes it independently. For each initially empty queue, record
+every prefix's cumulative admissions a and removals r, including transient
+peaks in the specified within-cycle order. Exact capacity feasibility is
+r ≤ a ≤ r+B throughout. This assumes legal, ordered operations and no hidden
+storage. For any n, n different actions under one common context need n tags,
+and n forced admissions before the first removal need depth n. Both bounds
+are attained for those demands. They do not bound a remapped application
+that can serialize or redirect traffic.
+
+Run python3 joint.py. For a finite fully observed model, solve enumerates
+stationary policies, discards unreachable decoding demands, constructs a
+decoder by backtracking and minimizes worst completion gaps. Inputs must
+encode every alternative outcome, its decoding requirements and maximum
+occupancy in the supplied action summaries. A failed action is unavailable.
+Fixing a static code and capacity first leaves a switching game. By exactRank
+a winning countdown invariant yields stationary decisions, so enumeration
+loses no feasible deadline. Choosing one common code over reachable actions
+is essential. Separately optimizing each state's decoder can be unsound.
+The search is exponential. The toy example achieves two ticks at one tag
+and one slot, one tick with either resource doubled. The action summaries
+are illustrative inputs, not measurements. Lean covers the two equivalences,
+not Python execution or generation of the game from hardware.
