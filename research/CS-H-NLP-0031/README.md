@@ -17,3 +17,19 @@ Call lookahead.two(s) for an exact window or lookahead.encode(s,k) for the best 
 For fixed rules, expand each final symbol into its original word. The only possible tiles are singletons, the first pair and the fully expanded second pair. Conversely, every tiling with these words yields a valid partial plan by expanding the final tokens in reverse rule order. Unused rules can be dropped. The shortest tiling therefore gives the exact maximum utility. The prefix recurrence tries each of the three tile types ending at the current position, storing the predecessor for reconstruction. There are O(n) first pairs and O(n) second pairs per first pair, so the window takes O(n³) symbol operations with expected constant-time dictionary access, and O(n) auxiliary space. This statement concerns two steps only. The general portfolio retains the earlier half guarantee.
 
 Run python3 test_lookahead.py. All 2116 enumerated two-step cases (binary lengths 0–9 and ternary lengths 0–6, counting common cases twice) match the exponential oracle. On the earlier 4092 binary string/budget cases, repeated windows combined with the old solver recover all 100 missed optima. Extending to 0001100111 with budget 3 gives 5 versus optimum 6. The two-step guarantee does not extend to repeated windows.
+
+## Dictionary search and per-input certificates
+
+Use dictionary.exact(s,k) for small instances or dictionary.certified(s,k,limit=256) for a bounded search. The latter returns a plan, visited state count and an upper bound U. If its gain G equals U it certifies optimality. For U positive the ratio is at least G/U. The search starts with the half-guarantee portfolio, so every cutoff retains that guarantee.
+
+A state is the set of composite words obtained by expanding rules to the original alphabet. A productive word must be a substring. Every new word is a concatenation of two available words, allowing singletons. For a fixed dictionary the shortest prefix tiling gives the minimum final length. Expanding token IDs in reverse rule order reconstructs legal partial steps. Duplicate expansions can be identified with the earlier ID and unused rules deleted. Equal sets have the same future word extensions and tilings regardless of their derivation. Keeping one representative is sufficient.
+
+Three upper bounds apply to every extension of a representative with b remaining rules.
+
+* Original boundaries removed by existing rules have known ordered pair labels. Count all occurrences of those labels and add the b largest counts of unused labels.
+* Each rule's occurrences are disjoint in the original string because its expansion cannot contain another occurrence of the same rule in its derivation tree. Sum the disjoint occurrence capacities of existing words and allow the maximum original pair frequency per future rule.
+* If the longest current word has length L, final words have length at most L times 2^b. At least ceil(n/(L times 2^b)) tokens survive.
+
+Take the minimum at each node. A bound below the incumbent permits pruning. For cutoff subtrees track the maximum unresolved upper bound. With alphabet size σ, branching is at most (σ+k)^2 and depth at most k. Uncapped search is polynomial for fixed k, with exponential dependence on the budget in the general bound. A fixed state cap gives a polynomial search without establishing a uniform gain over 1/2. The reference implementation uses recursion and targets small budgets.
+
+Run python3 test_dictionary.py. Across 10580 cases with budgets 0 through 4 and the same two alphabet ranges as above, uncapped utility matches exhaustive partial replacements. The previous counterexample 0001100111 compresses to four tokens via 00, 11 and their concatenation. Across 1536 capped runs on length-nine binary strings at k=3 and limits 1, 4 and 16, the exact optimum always lies in [G,U]. Ninety runs certify equality. No claim of prior-art priority or formal verification of this code.
