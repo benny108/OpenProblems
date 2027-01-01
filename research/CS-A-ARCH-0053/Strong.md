@@ -5,9 +5,12 @@ Bin Huang (@benny108), ORCID 0009-0003-6759-8393. Assisted by OpenAI Codex.
 **Claim.** For the sorted synchronous-wave, maximum-reduction model of
 [CS-A-ARCH-0053](https://boundlessresearch.github.io/OpenProblems/data/p/CS-A-ARCH-0053.json)
 with variable batch size and wave width, deadline feasibility is strongly
-NP-complete. This is a written reduction with some machine-checked steps.
+NP-complete. The Lean theorem `StackCode.strongMachine` proves the complete unary
+reduction required by `StrongHard`. The NP membership argument below
+is in prose. The separate binary `Gap` clause remains open in Lean.
 It does not analyze dynamic LPT. The construction is for complexity
-classification, not a realistic benchmark.
+classification. The later development notes record intermediate
+obligations in chronological order. The final section gives their status.
 
 For a split k of an integer length L, k blocks of height ceil(L/k) are
 formed. Write Q for the number of waves, Y for the sum of their maxima
@@ -890,3 +893,21 @@ checks this identity against the original encoder for distinct labels
 excluding 3. The three-stack routine parameterCode_run consumes K, m, S
 and prepends these fields to the second stack. Extracting those inputs,
 emitting the header and composing the final clock remain to be done.
+
+### Completed unary reduction
+
+The live branch drops the preprocessing scratch data, constructs the
+weighted table and sorts the rows. The encoder saves the first length
+K, skips the rows and the counted weight list, then sums the prime
+labels. It restores the row tape and emits the parameter suffix.
+A second pass counts the rows, copies their lengths and prefixes the
+width and count. Finally it clears the work tape and reverses the
+output twice to place the exact unary word on stack zero.
+
+The final encoding step costs at most (T + 2)^26 for row tape length T,
+including its preserved suffix. The live branch uses at most (L + 2)^46334
+steps for raw input length L. The exponent is deliberately loose.
+Theorem strongMachine combines this with the zero-degree rejection
+branch and establishes StrongHard for all input triples. This proves
+the first disjunction of OpenProblem. A complete solution still requires
+the binary Gap reduction in the stated machine model.

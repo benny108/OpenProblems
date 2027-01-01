@@ -9698,3 +9698,348 @@ theorem parameterCode_run (K m S : ℕ) (r a : Word) :
   omega
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def skipRows := Code.seq (push [] [false] []) (.seq countRowsCode (.seq dropHead
+  (permCode flip01 discard)))
+
+theorem skipRows_run (xs : List ℕ) (pos : 0 ∉ xs) (r a : Word) :
+    ∃ k ≤ 3*xs.sum+7*xs.length+5, Runs skipRows ![rowTape xs r,a,[]] ![r,a,[]] k := by
+  obtain ⟨_,l,p⟩ := countRowsCode_run xs pos r a
+  obtain ⟨_,d,q⟩ := discard_run xs.length a r
+  have e (x y z : Word) : ![x,y,z] ∘ flip01 = ![y,x,z] := by funext i;fin_cases i <;> rfl
+  have u := perm_run _ flip01_inv q
+  rw [e,e] at u
+  exact ⟨_,by omega,Runs.seq (push_run [] [false] [] _ a [])
+    (Runs.seq p (Runs.seq (drop_run _ _ _) u))⟩
+
+def skipCounted := Code.seq (emitNumber []) (.seq skip (.seq (permCode flip12 wipeOne) popOne))
+
+theorem skipCounted_run (xs : List ℕ) (r a : Word) :
+    ∃ k ≤ 4*(xs.flatMap unary).length+3*xs.length+6, Runs skipCounted
+      ![unary xs.length ++ (xs.flatMap unary ++ r),a,[]] ![r,a,[]] k := by
+  have p := skip_run xs r a []
+  rw [List.append_nil] at p
+  have q := perm_run _ flip12_inv (wipe_run r (xs.flatMap unary).reverse (false :: a))
+  have e (x y z : Word) : ![x,y,z] ∘ flip12 = ![x,z,y] := by funext i;fin_cases i <;> rfl
+  rw [e,e,List.length_reverse] at q
+  exact ⟨_,by omega,Runs.seq (emitNumber_run xs.length [] _ a)
+    (Runs.seq p (Runs.seq q (popOne_run r a)))⟩
+
+def paramInput := Code.seq skipRows (.seq (emitNumber []) (.seq skipCounted
+  (.seq raiseField (.seq (fetch 0) (.seq (push [false] [] []) totalField)))))
+
+def dataCost (N : ℕ) := 300*N+300+9*(N*(50*N+68)+3)
+
+theorem paramInput_run (xs ws ds : List ℕ) (pos : 0 ∉ xs) (r a : Word) :
+    let w := rowTape xs (weightTable ds ws r)
+    let y := false :: (unary ds.length ++ (ds.flatMap unary ++ r))
+    ∃ k ≤ dataCost w.length, Runs paramInput ![w,a,[]]
+      ![y,unary ds.sum ++ (unary ds.length ++ a),[]] k := by
+  let y := ds.flatMap unary ++ r
+  let v := weightTable ds ws r
+  let w := rowTape xs v
+  obtain ⟨_,l,p⟩ := skipRows_run xs pos v a
+  obtain ⟨_,d,q⟩ := skipCounted_run ws y (unary ds.length ++ a)
+  have u := fetch_run [] ds.length y a
+  simp only [List.flatMap_nil,List.nil_append,List.length_nil] at u
+  obtain ⟨_,m,t⟩ := totalField_run 0 ds r (unary ds.length ++ a)
+  have e : v = unary ds.length ++ (unary ws.length ++ (ws.flatMap unary ++ y)) := by
+    simp [v,weightTable,labelTail,y,List.append_assoc]
+  have f := emitNumber_run ds.length [] (unary ws.length ++ (ws.flatMap unary ++ y)) a
+  rw [← e] at f
+  refine ⟨_,?_,Runs.seq p (Runs.seq f (Runs.seq q (Runs.seq (raiseField_run ds.length y a)
+    (Runs.seq u (Runs.seq (push_run [false] [] [] _ _ []) t)))))⟩
+  have h : ds.length*(14*ds.length+10*1+26*(ds.flatMap unary).length+58) ≤
+      w.length*(50*w.length+68) := by
+    apply Nat.mul_le_mul <;> simp [w,rowTape,e,y,unary] <;> omega
+  unfold dataCost
+  change _ ≤ 300*w.length+300+9*(w.length*(50*w.length+68)+3)
+  unfold priorBudget at m
+  simp [w,rowTape,e,y,unary] at m h d ⊢
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def writeParams := Code.seq (fetch 0) (.seq (replayMain paramInput)
+  (.seq raiseField (.seq raiseField (.seq raiseField parameterCode))))
+
+def writeCost (N K m S : ℕ) := 4*K+4+(9*(8*N+5)+3+9*(dataCost N+(2*N+1))+2+
+  (1+(2*S+1+1)+(1+(2*m+1+1)+(1+(2*K+1+1)+parameterCost K m S))))
+
+theorem writeParams_run (xs ws ds : List ℕ) (pos : 0 ∉ xs) (ne : xs ≠ []) (r a : Word) :
+    let w := rowTape xs (weightTable ds ws r)
+    let K := xs.headD 0
+    ∃ k ≤ writeCost w.length K ds.length ds.sum, Runs writeParams ![w,a,[]]
+      ![w,(parameterFields K ds.length ds.sum).flatMap unary ++ a,[]] k := by
+  let w := rowTape xs (weightTable ds ws r)
+  let K := xs.headD 0
+  have p : Runs (fetch 0) ![w,a,[]] ![w,unary K ++ a,[]] (4*K+4) := by
+    cases xs with
+    | nil => contradiction
+    | cons x ys =>
+      have f := fetch_run [] x (rowTape ys (weightTable ds ws r)) a
+      simp only [List.flatMap_nil,List.nil_append,List.length_nil] at f
+      rw [show 1+(4*(0+x)+0+3) = 4*x+4 by omega] at f;simpa [K,w,rowTape,List.append_assoc] using f
+  obtain ⟨_,l,q⟩ := paramInput_run xs ws ds pos r (unary K ++ a)
+  obtain ⟨_,m,u⟩ := replayMain_run q rfl
+  obtain ⟨_,d,v⟩ := parameterCode_run K ds.length ds.sum w a
+  have e : (false :: (unary ds.length ++ (ds.flatMap unary ++ r))).length ≤ w.length := by
+    simp [w,rowTape,weightTable,labelTail,unary];omega
+  have cap : _ := Nat.add_le_add l (Nat.add_le_add (Nat.mul_le_mul_left 2 e) (le_refl 1))
+  refine ⟨_,Nat.add_le_add le_rfl (Nat.add_le_add (m.trans ?_)
+    (Nat.add_le_add le_rfl (Nat.add_le_add le_rfl (Nat.add_le_add le_rfl d)))),
+    Runs.seq p (Runs.seq u (Runs.seq (raiseField_run ds.sum w _)
+      (Runs.seq (raiseField_run ds.length _ _) (Runs.seq (raiseField_run K _ a) v))))⟩
+  exact Nat.add_le_add (Nat.add_le_add le_rfl (Nat.mul_le_mul_left 9 cap)) le_rfl
+
+def loadCount := Code.seq (replayMain (.seq (push [] [false] []) countRowsCode)) raiseField
+
+theorem loadCount_run (xs : List ℕ) (pos : 0 ∉ xs) (r a : Word) :
+    let w := rowTape xs r
+    ∃ k ≤ 150*w.length+100, Runs loadCount ![w,a,[]] ![unary xs.length ++ w,a,[]] k := by
+  obtain ⟨_,l,p⟩ := countRowsCode_run xs pos r a
+  obtain ⟨_,m,q⟩ := replayMain_run (Runs.seq (push_run [] [false] [] _ a []) p) rfl
+  refine ⟨_,?_,Runs.seq q (raiseField_run xs.length _ a)⟩
+  simp [rowTape,unary] at m ⊢
+  omega
+
+def loadWidth := Code.seq discard (.seq skipRows (.seq totalField (push [] [true] [])))
+
+theorem loadWidth_run (xs ws ds : List ℕ) (pos : 0 ∉ xs) (r a : Word) :
+    let w := rowTape xs (weightTable ds ws r)
+    ∃ k ≤ dataCost w.length, Runs loadWidth ![unary xs.length ++ w,a,[]]
+      ![weightTable ds ws r,unary (ws.sum+1) ++ a,[]] k := by
+  let v := weightTable ds ws r
+  let w := rowTape xs v
+  obtain ⟨_,l,p⟩ := discard_run xs.length w a
+  obtain ⟨_,d,q⟩ := skipRows_run xs pos v a
+  obtain ⟨_,m,u⟩ := totalField_run ds.length ws (ds.flatMap unary ++ r) a
+  rw [show unary ds.length ++ (unary ws.length ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))) = v by
+    simp [v,weightTable,labelTail,List.append_assoc]] at m u
+  rw [show unary (ws.sum+1) ++ a = [true] ++ (unary ws.sum ++ a) by simp [unary,List.replicate_succ]]
+  refine ⟨_,?_,Runs.seq p (Runs.seq q (Runs.seq u (push_run [] [true] [] _ _ [])))⟩
+  have h : ws.length*(14*ws.length+10*1+26*(ws.flatMap unary).length+58) ≤
+      w.length*(50*w.length+68) := by
+    apply Nat.mul_le_mul <;> simp [w,rowTape,v,weightTable,labelTail,unary] <;> omega
+  unfold priorBudget at m
+  unfold dataCost
+  simp [w,rowTape,v,weightTable,labelTail,unary] at m h ⊢
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def flushFields := Code.seq clearMain (.seq (shuttle false) restore)
+
+theorem flushFields_run (r a : Word) :
+    ∃ k ≤ 2*r.length+4*a.length+3, Runs flushFields ![r,a,[]] ![a,[],[]] k := by
+  have p := shuttle_run false [] a []
+  simp only [Bool.false_eq_true,ite_false,List.append_nil] at p
+  have q := restore_run a.reverse [] []
+  rw [List.reverse_reverse,List.append_nil,List.length_reverse] at q
+  exact ⟨_,by omega,Runs.seq (clearMain_run _ _ _) (Runs.seq p q)⟩
+
+def replayBound (N C : ℕ) := 9*(8*N+5)+3+9*(C+(2*N+1))+2
+def headCode := Code.seq loadCount (.seq (replayMain emitVertices)
+  (.seq (replayMain loadWidth) (fetch 0)))
+
+def headCost (N : ℕ) :=
+  150*N+100+(replayBound (2*N+1) (N*(10*N+8*N+22)+2)+
+    (replayBound (2*N+1) (dataCost N)+(4*N+4)))
+
+theorem headCode_run (xs ws ds : List ℕ) (pos : 0 ∉ xs) (r a : Word) :
+    let w := rowTape xs (weightTable ds ws r)
+    ∃ k ≤ headCost w.length, Runs headCode ![w,a,[]]
+      ![unary xs.length ++ w,unary xs.length ++ (unary (ws.sum+1) ++ (xs.flatMap unary ++ a)),[]] k := by
+  let v := weightTable ds ws r
+  let w := rowTape xs v
+  let N := w.length
+  obtain ⟨_,l,p⟩ := loadCount_run xs pos v a
+  obtain ⟨_,d,q⟩ := emitVertices_run xs (false :: v) a
+  obtain ⟨_,m,u⟩ := replayMain_run q rfl
+  obtain ⟨_,g,z⟩ := loadWidth_run xs ws ds pos r (xs.flatMap unary ++ a)
+  obtain ⟨_,b,y⟩ := replayMain_run z rfl
+  have f := fetch_run [] xs.length w (unary (ws.sum+1) ++ (xs.flatMap unary ++ a))
+  simp only [List.flatMap_nil,List.nil_append,List.length_nil] at f
+  have e : xs.length ≤ N := by simp [N,w,rowTape,unary];omega
+  have h : (xs.flatMap unary).length ≤ N := by simp [N,w,rowTape]
+  have c : v.length ≤ N := by simp [N,w,rowTape];omega
+  have j : (unary xs.length ++ w).length ≤ 2*N+1 := by
+    rw [List.length_append,show (unary xs.length).length = xs.length+1 by simp [unary]]
+    unfold N at *;omega
+  have t : xs.length*(10*xs.length+8*(xs.flatMap unary).length+22) ≤ N*(10*N+8*N+22) := by gcongr
+  refine ⟨_,?_,Runs.seq p (Runs.seq u (Runs.seq y f))⟩
+  change _ ≤ headCost N
+  unfold headCost replayBound
+  unfold N w v rowTape at *
+  omega
+
+def finishRows := Code.seq writeParams (.seq headCode flushFields)
+def finalFields (xs ws ds : List ℕ) := unary xs.length ++ (unary (ws.sum+1) ++
+  (xs.flatMap unary ++ (parameterFields (xs.headD 0) ds.length ds.sum).flatMap unary))
+
+def finishCost (xs ws ds : List ℕ) (r : Word) :=
+  let N := (rowTape xs (weightTable ds ws r)).length
+  writeCost N (xs.headD 0) ds.length ds.sum + (headCost N+
+    (2*(xs.length+1+N)+4*(finalFields xs ws ds).length+3))
+
+theorem finishRows_run (xs ws ds : List ℕ) (pos : 0 ∉ xs) (ne : xs ≠ []) (r : Word) :
+    ∃ k ≤ finishCost xs ws ds r, Runs finishRows ![rowTape xs (weightTable ds ws r),[],[]]
+      ![finalFields xs ws ds,[],[]] k := by
+  obtain ⟨_,l,p⟩ := writeParams_run xs ws ds pos ne r []
+  rw [List.append_nil] at p
+  obtain ⟨_,d,q⟩ := headCode_run xs ws ds pos r ((parameterFields (xs.headD 0) ds.length ds.sum).flatMap unary)
+  obtain ⟨_,m,u⟩ := flushFields_run (unary xs.length ++ rowTape xs (weightTable ds ws r)) (finalFields xs ws ds)
+  rw [List.length_append,show (unary xs.length).length = xs.length+1 by simp [unary]] at m
+  exact ⟨_,Nat.add_le_add l (Nat.add_le_add d m),Runs.seq p (Runs.seq q u)⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+open Finset
+
+def finalUpper (N : ℕ) :=
+  let A := N+2
+  let V := (N+2)*A
+  writeCost N N N N+(headCost N+(2*(N+1+N)+4*(N+1+(N+2+(N+(A+V+V*(N+4)+17))))+3))
+
+theorem finishCap (xs ws ds : List ℕ) (r : Word) :
+    finishCost xs ws ds r ≤ ((rowTape xs (weightTable ds ws r)).length+2)^26 := by
+  let N := (rowTape xs (weightTable ds ws r)).length
+  have len : N = xs.sum+xs.length+1+(ds.length+1+(ws.length+1+
+      (ws.sum+ws.length+(ds.sum+ds.length+r.length)))) := by
+    simp [N,rowTape,weightTable,labelTail,unary];omega
+  have hx : xs.headD 0 ≤ N := by
+    have y : xs.headD 0 ≤ xs.sum := by cases xs <;> simp
+    omega
+  have x : xs.length ≤ N := by omega
+  have d : ds.length ≤ N := by omega
+  have s : ds.sum ≤ N := by omega
+  have v : ws.sum ≤ N := by omega
+  have a : (xs.flatMap unary).length ≤ N := by simp [unary];omega
+  have f : (finalFields xs ws ds).length ≤
+      N+1+(N+2+(N+(N+2+(N+2)*(N+2)+(N+2)*(N+2)*(N+4)+17))) := by
+    have z : (ds.length+2)*(xs.headD 0+2) ≤ (N+2)*(N+2) := by gcongr
+    have u := Nat.mul_le_mul z (Nat.add_le_add s (le_refl 4))
+    have l := Nat.sub_le ((ds.length+2)*(xs.headD 0+2)*(ds.sum+4)) 1
+    simp only [finalFields,parameterFields,List.flatMap_cons,List.flatMap_nil,List.length_append,
+      List.length_nil,show ∀ n, (unary n).length = n+1 by simp [unary]]
+    omega
+  apply le_trans (b:=finalUpper N)
+  · unfold finishCost finalUpper writeCost parameterCost paramCost scaleCost mulCost
+    dsimp only
+    unfold N at *
+    gcongr
+  · change finalUpper N ≤ (N+2)^26
+    unfold finalUpper writeCost headCost replayBound dataCost parameterCost paramCost scaleCost mulCost
+    dsimp only
+    ring_nf
+    omega
+
+theorem tapeCap (ds ws : List ℕ) (r : Word) :
+    (rowTape (descending (rawRows ds ws)) (weightTable ds ws r)).length + 2 ≤
+      ((weightTable ds ws r).length+2)^6 := by
+  let N := (weightTable ds ws r).length
+  obtain ⟨l,u⟩ := rawCaps ds ws r
+  have p : (descending (rawRows ds ws)).Perm (rawRows ds ws) := List.mergeSort_perm _ _
+  have h : maxRowSum N + maxRows N + 1 + N + 2 ≤ (N+2)^6 := by
+    unfold maxRowSum maxRows;ring_nf;omega
+  rw [rowTape,List.length_append,List.length_cons,
+    show ((descending (rawRows ds ws)).flatMap unary).length =
+      (descending (rawRows ds ws)).sum+(descending (rawRows ds ws)).length by simp [unary],
+    p.sum_eq,p.length_eq]
+  unfold N at *
+  omega
+
+theorem encodeFinal (b : Batch) (ws ds : List ℕ) (bw : b.W = ws.sum+1)
+    (dn : ds.Nodup) (out : 3 ∉ ds) :
+    finalFields (List.ofFn b.L) ws ds =
+      encode unary (makeInstance b (insert 3 ds.toFinset) ds.length (univ.sup b.L)) := by
+  rw [finalFields,List.length_ofFn,maxRowHead,parameterWire b ds dn out,bw]
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+open Finset
+variable {t : Triples}
+
+theorem lastClock (h : 0 ∉ counts t) :
+    let ds := primeList (labelsNeeded t)
+    let ws := deterministicList h
+    finishCost (descending (rawRows ds ws)) ws ds (liveOutput t) ≤
+      ((dataWord t).length+2)^46332 := by
+  let B := envelope t
+  have b : 2 ≤ B := by
+    unfold B envelope
+    exact (show 2 ≤ ((dataWord t).length+2)^1 by simp).trans
+      (Nat.pow_le_pow_right (by omega) (by decide))
+  have x : B+2 ≤ ((dataWord t).length+2)^33 := by
+    rw [pow_succ _ 32]
+    exact (show B+2 ≤ B*2 by omega).trans (Nat.mul_le_mul_left _ (by omega))
+  have y : tableCap B+2 ≤ (B+2)^9 := by unfold tableCap maxPick;ring_nf;omega
+  have z : (weightedOutput h).length+2 ≤ ((dataWord t).length+2)^297 :=
+    ((Nat.add_le_add_right (weightedCap h) 2).trans y).trans
+      ((Nat.pow_le_pow_left x 9).trans (by rw [← pow_mul]))
+  apply (finishCap _ _ _ _).trans
+  apply (Nat.pow_le_pow_left ((tapeCap _ _ _).trans (Nat.pow_le_pow_left z 6)) 26).trans
+  rw [← pow_mul,← pow_mul]
+
+def liveMachine := Code.seq wipeOne (.seq discard (.seq eraseFlags (.seq dropHead
+  (.seq rowsMachine finishRows))))
+
+theorem growClock (L a b : ℕ) (h : a ≤ b) : (L+2)^a ≤ (L+2)^b :=
+  Nat.pow_le_pow_right (Nat.succ_pos _) h
+
+theorem liveMachine_run (h : 0 ∉ counts t) :
+    ∃ (x : Instance) (k : ℕ), k ≤ ((dataWord t).length+2)^46334 ∧
+      Runs liveMachine ![deck t (dataWord t),labelWord t,[]] ![encode unary x,[],[]] k ∧
+      (packs t ↔ feasible x) := by
+  let ds := primeList (labelsNeeded t)
+  let ws := deterministicList h
+  have pr (j) (hj : j ∈ ds) := ((primeList_spec _).2 j (List.mem_toFinset.mpr hj)).2.1
+  have dn : ds.Nodup := (primeList_sorted _).imp (fun z => ne_of_lt z)
+  have out : 3 ∉ ds := fun hj => (lt_irrefl 3) (pr _ hj)
+  obtain ⟨_,_,w,ew,_,lab⟩ := deterministicList_spec h
+  have av : (vertexOrder t).toFinset = univ := by ext v;simp [vertexOrder_mem]
+  have div := lab.total
+  rw [← (row_sums _ (vertexOrder_nd t) av lab).1,ew] at div
+  obtain ⟨b,bw,eq,ok⟩ := sortedReduction h
+  obtain ⟨_,l,p⟩ := weightMachine_run h
+  obtain ⟨_,m,q⟩ := buildRows_run ws ds pr div (liveOutput t)
+  change List.ofFn b.L = descending (rawRows ds ws) at eq
+  rw [← eq] at q
+  have pos : 0 ∉ List.ofFn b.L := by
+    intro hyp
+    obtain ⟨i,e⟩ := List.mem_ofFn.mp hyp
+    exact (b.lengthsPos i).ne' e
+  have ne : List.ofFn b.L ≠ [] := by
+    intro e
+    have a := congrArg List.length e
+    rw [List.length_ofFn,List.length_nil] at a
+    exact b.batchPos.ne' a
+  obtain ⟨_,d,u⟩ := finishRows_run (List.ofFn b.L) ws ds pos ne (liveOutput t)
+  rw [encodeFinal b ws ds bw dn out] at u
+  obtain ⟨_,g,v⟩ := discard_run (3*t.m) (flagged (canonical t) (dataWord t)) []
+  refine ⟨_,_,?_,Runs.seq (wipe_run (deck t (dataWord t)) (labelWord t) [])
+    (Runs.seq v (Runs.seq (eraseFlags_run _ _ _) (Runs.seq (drop_run false _ _)
+      (Runs.seq (Runs.seq p q) u)))),ok.symm⟩
+  rw [eq] at d
+  let L := (dataWord t).length
+  have a := ((Nat.add_le_add l m).trans (rowsClock h)).trans (growClock L 7723 46332 (by decide))
+  have f := d.trans (lastClock h)
+  obtain ⟨_,_,_,lablen,_,_,_,c,_,_,_,n,_⟩ := tableEnvelope h
+  have small : 2*(labelWord t).length+1+(3*t.m*3+2+(3*(canonical t).length+1+1)) ≤ (L+2)^46332 := by
+    have j : 8*envelope t+5 ≤ (L+2)^36 := by
+      have z : 1 ≤ envelope t := Nat.one_le_pow _ _ (by omega)
+      rw [show 36 = 32+4 by decide,pow_add]
+      have y := Nat.pow_le_pow_left (show 2 ≤ L+2 by omega) 4
+      exact le_trans (show 8*envelope t+5 ≤ envelope t*2^4 by omega) (Nat.mul_le_mul_left _ y)
+    exact (show 2*(labelWord t).length+1+(3*t.m*3+2+(3*(canonical t).length+1+1)) ≤ 8*envelope t+5 by omega).trans (j.trans (growClock L 36 46332 (by decide)))
+  change _ ≤ (L+2)^46334
+  rw [show 46334 = 46332+2 by decide,pow_add]
+  apply le_trans _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (show 2 ≤ L+2 by omega) 2))
+  unfold L at *;omega
+
+theorem strongMachine : StrongHard := strong_of_live liveMachine 46334 (fun _ h => liveMachine_run h)
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
