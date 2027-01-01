@@ -135,3 +135,82 @@ A nonbasic step with multiple replacements has a fixed trigram across its remove
 After i greedy choices covering C_i blocks, at least B−C_i competitor blocks remain uncovered. For h>0 some label gains at least (B−C_i)/h when positive. Pad a finished sequence with zero gains. Iteration gives C_h ≥ (1−exp(−1))B. For h=0, B=0. Unless saturated the corresponding plan gains at least C_h+k−h, proving the claim. Cover368.lean checks the residual recurrence estimate and final 5/8 arithmetic under explicit hypotheses. The combinatorial reduction is a paper proof.
 
 Run python3 test_cover.py. All 26,635 small oracle cases passed expansion, budget, and additive ratio checks, including 13,205 with D=E=0. This does not settle unrestricted OPE. Retain the better of this plan and pairs.solve for the general half guarantee.
+
+## Removing the run penalty by rounding a labelled path matching
+
+For every input there is a deterministic polynomial algorithm with gain at least
+(3149/6144)(OPT−E), with E the trigram penalty above. In particular this beats
+one half for arbitrary runs when no trigram occurs twice disjointly. This
+does not bound E on general inputs. The enumeration exponent below makes
+this a theoretical algorithm.
+
+For each h from zero through min(k,number of labels), seek a matching using
+at most h distinct bigrams. For h<64 enumerate all h-label subsets and take
+earliest finish on the allowed edges. For larger h solve the following rational
+LP exactly in polynomial time. Maximize X=sum x_i over edge variables and
+label variables in [0,1], with sum y_p ≤ h, x_i ≤ y_label(i), and adjacent
+edge sums at most one, strengthened to at most y_p for adjacent equal labels.
+Every feasible integral matching gives a feasible LP point.
+
+Initially activate labels independently with probabilities y_p. Given activation,
+sample one independent uniform number per label. Select each edge of that
+label on an interval of length x_i/y_p, skipping zero probabilities. Alternate
+left and right ends along each consecutive same-label run, starting left.
+Thus same-label neighbors cannot collide. At any intermediate activation
+probabilities z let q_i=z_p x_i/y_p. In the following local score set a,b to
+the neighboring q values, using zero for missing or same-as-center neighbors.
+An isolated selected edge has probability at least q_i(1−a)(1−b). Indeed
+the two different-from-center neighbors are independent if differently
+labelled. If they share a label, their runs both start at the neighbor facing
+the center or consist of single edges for a non-self bigram. More precisely,
+equal flanking bigrams force a four-letter pattern ABAB. If A differs from B
+neither flank has an equal adjacent bigram, so both use left intervals and
+their events are nested. Otherwise both are the center label.
+
+The maximum matching size on active edges is at least half the selected count
+plus half the isolated count by alternating in each selected run. At the
+initial probabilities write I=sum x_i(1−a)(1−b). The local inequality
+
+    x/2 + 2x² ≤ 3x(1−a)(1−b) + x(a+b)
+
+follows by using (1−a)(1−b) ≥ x² twice and ≥ 1−a−b once, then
+2x(x−1/2)² ≥ 0. Summing and using 2uv ≤ u²+v² on each adjacency gives
+I ≥ X/6. Thus the expected matching lower bound is at least 7X/12.
+
+If N labels activate, keep the h largest groups in an active maximum matching.
+The fractional loss is at most max(N−h,0)/h. Apply this fraction to the
+selected-edge lower bound, itself at most the selected count, so the charge
+in expectation is at most the expectation of
+
+    max(N−h,0)/h times sum over active p of (sum of x_i for p)/y_p.
+
+Initially, conditional on p active, d=N−h has variance ≤h and mean ≤1.
+If sum y<h, pad with independent dummy activations to reach h for this
+upper bound only. Padding can only increase the positive part and puts
+the conditional mean in [0,1]. Since 32 max(d,0) ≤ (d+8)², expected
+positive part is at most (h+81)/32 ≤ 145h/2048. Hence the total charge
+is at most 145X/2048 and the net bound is 3149X/6144.
+
+Derandomize by maximizing the local score sum q_i(1+(1−a)(1−b))/2 minus
+the expected charge one probability at a time. The charge is multi-affine
+by conditioning and computable by a count distribution tracking first
+moments of active mass. Each local term is affine in the center and convex
+in every other coordinate (the only square has nonnegative coefficient).
+One endpoint always preserves the score. At integral activation use earliest
+finish and keep the h largest groups. No interval sampling is needed.
+
+Use the optimal plan's number h of multi-replacement basic steps. Their
+matching has size at least OPT−E−(k−h) by the previous trigram argument.
+Completing the rounded groups with singleton steps recovers k−h unless
+already saturated. Taking the best h proves the claim.
+
+Implementation: rounding.solve_path defaults to cutoff 4 for small checks.
+Use cutoff=63 for the theoretical split. SciPy supplies numerical LP points,
+reconstructed and checked for exact feasibility, not certified optimality.
+The rounding certificate applies to the reconstructed objective. The
+theoretical OPT comparison assumes an exact LP optimum. Round369.lean
+checks the isolation, truncation and ratio arithmetic, not the LP algorithm
+or probability argument. Run python3 test_rounding.py with SciPy. Checks
+cover 1,270 binary OPE cases with budgets 0–4, separate rounding tests
+including 46 fractional label solutions, and a feasible h=64 fractional
+fixture. These are correctness checks only.
