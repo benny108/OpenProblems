@@ -3,13 +3,13 @@ from components import families
 from dictionary import parse, recover
 
 
-def encode(rows,k):
+def _sweep(rows,k,allowed=None):
     s=tuple(rows)
     if type(k)!=int or k<0 or any(type(x)!=int or x<0 for x in s):
         raise ValueError("Expected nonnegative integer symbols and budget")
     n=len(s)
     if k==0 or n<2:
-        return [],0,1
+        return [],0,1,{0:0}
     k=min(k,n-1)
     starts=[[] for _ in range(n+1)]
     ends=[[] for _ in range(n+1)]
@@ -17,6 +17,8 @@ def encode(rows,k):
     longest=1
     for group in families(s):
         for w in group:
+            if allowed is not None and w not in allowed:
+                continue
             L=len(w)
             longest=max(longest,L)
             hits=[j for j in range(L,n+1) if s[j-L:j]==w]
@@ -76,4 +78,11 @@ def encode(rows,k):
         c=first+len(recipe)+j
         t=(c,)+t[2:]
         plan.append((a,b,c,t))
-    return plan,width,peak
+    frontier={}
+    for (_,j,_),(v,_) in states.items():
+        frontier[j]=max(frontier.get(j,0),v)
+    return plan,width,peak,frontier
+
+
+def encode(rows,k):
+    return _sweep(rows,k)[:3]
