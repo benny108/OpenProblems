@@ -392,5 +392,15 @@ then takes the first s survivors. Theorems `trial_spec`,
 order and exact cardinality, including the empty request.
 `Triples.reduction` now specifies this exact label set on its
 constructed branch. The Python implementation stops after s primes
-and tests divisors through the integer square root. The Lean selector
-is executable, but its three-stack implementation is still pending.
+and tests divisors through the integer square root. The Lean selector is executable.
+
+`StackCode.nondivisor_run` tests whether p mod d is nonzero for a
+positive unary divisor d in at most 7p + 2d + 6 transitions. Each
+dividend mark transfers one divisor mark to stack 2. An exhausted
+divisor is refilled from that stack. The amortized bound charges
+two transitions per outstanding remainder mark. The routine consumes
+both fields and restores the scratch stack.
+`StackCode.primeTest_run` loops over divisors 2 through n−1 for n ≥ 2,
+preserves the tested field and pushes the exact trial bit. Its bound
+is 23n² + 49n + 12 transitions. Scanning the bounded interval and
+retaining the requested number of prime labels remain separate steps.

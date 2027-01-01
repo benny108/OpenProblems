@@ -4244,3 +4244,175 @@ theorem strong_of_live (body : Code) (d : ℕ)
       (Nat.pow_le_pow_right (by omega) (le_max_right _ _))
     _ ≤ _ := by rw [← mul_two];exact Nat.mul_le_mul_left _ l
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def refill := Code.loop (fun h => h 1 == some false) (shuttle true)
+def consume := Code.seq (.atom fun h => ![[],[],true :: keep h 2]) refill
+def modulo := Code.loop (fun h => h 0 == some true) consume
+
+def residue (d u : ℕ) (r a : Word) : Stacks :=
+  ![r,unary (d-u) ++ a,List.replicate u true]
+
+theorem partial_step (d u : ℕ) (h : u < d) (r a : Word) :
+    Runs (.atom fun h => ![[],[],true :: keep h 2])
+      (residue d u (true :: r) a) (residue d (u+1) r a) 1 := by
+  apply atomEq
+  have e : unary (d-u) ++ a = true :: (unary (d-(u+1)) ++ a) := by
+    rw [show d-u = d-(u+1)+1 by omega]
+    simp [unary,List.replicate_succ]
+  unfold residue
+  rw [e,List.replicate_succ]
+  funext i
+  fin_cases i <;> cases List.replicate u true <;> rfl
+
+theorem refill_run (d : ℕ) (h : 0 < d) (r a : Word) :
+    Runs refill (residue d d r a) (residue d 0 r a) (2*d+3) := by
+  have s := shuttle_run true r (List.replicate d true) (false :: a)
+  simp only [ite_true,List.reverse_replicate,List.length_replicate] at s
+  have e : List.replicate d true ++ (false :: a) = unary d ++ a := by simp [unary]
+  rw [e] at s
+  rw [show 2*d+3=1+(2*d+1)+1 by omega]
+  unfold residue
+  rw [Nat.sub_self,Nat.sub_zero]
+  refine Runs.more rfl s (Runs.stop ?_)
+  obtain ⟨m,rfl⟩ := Nat.exists_eq_succ_of_ne_zero h.ne'
+  simp [heads,unary,List.replicate_succ]
+
+theorem mod_run (d n u : ℕ) (h : u < d) (r a : Word) :
+    ∃ k, k + 2*((u+n)%d) ≤ 7*n + 2*u + 1 ∧
+      Runs modulo (residue d u (unary n ++ r) a)
+        (residue d ((u+n)%d) (false :: r) a) k := by
+  induction n generalizing u with
+  | zero =>
+    rw [Nat.add_zero,Nat.mod_eq_of_lt h]
+    exact ⟨1,by omega,Runs.stop rfl⟩
+  | succ n ih =>
+    have e : unary (n+1) ++ r = true :: (unary n ++ r) := by simp [unary,List.replicate_succ]
+    rw [e,show u+(n+1)=u+1+n by omega]
+    have p := partial_step d u h (unary n ++ r) a
+    by_cases full : u+1=d
+    · obtain ⟨k,b,g⟩ := ih 0 (by omega)
+      rw [Nat.zero_add] at b g
+      rw [full,Nat.add_mod_left]
+      rw [full] at p
+      exact ⟨_,by omega,Runs.more rfl (Runs.seq p (refill_run d (by omega) _ _)) g⟩
+    · obtain ⟨k,b,g⟩ := ih (u+1) (by omega)
+      have z : Runs refill (residue d (u+1) (unary n ++ r) a)
+          (residue d (u+1) (unary n ++ r) a) 1 := by
+        apply Runs.stop
+        have l : 0 < d-(u+1) := by omega
+        obtain ⟨m,eq⟩ := Nat.exists_eq_succ_of_ne_zero l.ne'
+        simp [heads,residue,eq,unary,List.replicate_succ]
+      exact ⟨_,by omega,Runs.more rfl (Runs.seq p z) g⟩
+
+def remainderFlag := Code.atom fun h => ![[(h 2).isSome],keep h 1,keep h 2]
+def finishMod := Code.seq remainderFlag (.seq (shuttle true)
+  (.seq (push [] [] [false]) (.seq drain (.atom fun h => ![keep h 0,[],[]]))))
+def nondivisor := Code.seq modulo finishMod
+
+theorem finish_run (d u : ℕ) (h : u < d) (r a : Word) :
+    Runs finishMod (residue d u (false :: r) a)
+      ![decide (u ≠ 0) :: r,a,[]] (2*u+2*d+5) := by
+  let w := decide (u ≠ 0) :: r
+  have f : Runs remainderFlag (residue d u (false :: r) a) (residue d u w a) 1 := by
+    apply atomEq
+    funext i
+    fin_cases i
+    · cases u <;> simp [w,residue,applyTop,heads,unary,List.replicate_succ]
+    · exact congrFun (unchanged (residue d u (false :: r) a)) 1
+    · exact congrFun (unchanged (residue d u (false :: r) a)) 2
+  have s := shuttle_run true w (List.replicate u true) (unary (d-u) ++ a)
+  simp only [ite_true,List.length_replicate,List.reverse_replicate] at s
+  have e : List.replicate u true ++ (unary (d-u) ++ a) = unary d ++ a := by
+    simp only [unary,List.append_assoc]
+    rw [← List.append_assoc,List.replicate_append_replicate,show u+(d-u)=d by omega]
+  rw [e] at s
+  have z := drain_run d 0 w a
+  rw [Nat.max_zero] at z
+  rw [show 2*u+2*d+5=1+(2*u+1+(1+(2*d+1+1))) by omega]
+  refine Runs.seq f (Runs.seq s (Runs.seq (push_run [] [] [false] _ _ _) (Runs.seq z ?_)))
+  apply atomEq;funext i;fin_cases i <;> rfl
+
+theorem nondivisor_run (p d : ℕ) (hd : 0 < d) (r a : Word) :
+    ∃ k ≤ 7*p+2*d+6, Runs nondivisor ![unary p ++ r,unary d ++ a,[]]
+      ![decide (p % d ≠ 0) :: r,a,[]] k := by
+  obtain ⟨k,h,g⟩ := mod_run d p 0 hd r a
+  rw [Nat.zero_add] at h g
+  exact ⟨_,by omega,Runs.seq g (finish_run d _ (Nat.mod_lt _ hd) _ _)⟩
+
+def andBit := Code.atom fun h => ![[],[h 0 == some true && h 1 == some true],[]]
+
+def testFactor := Code.seq (fetch 0) (.seq copySecond
+  (.seq (push [true,true] [true,true] []) (.seq nondivisor andBit)))
+
+theorem factor_run (p i : ℕ) (hi : i < p) (r a : Word) (b : Bool) :
+    let w := unary i ++ (unary p ++ r)
+    ∃ k ≤ 23*p+41, Runs testFactor ![w,b :: a,[]]
+      ![w,(decide ((p+2)%(i+2) ≠ 0) && b) :: a,[]] k := by
+  let w := unary i ++ (unary p ++ r)
+  have f := fetch_run [] i (unary p ++ r) (b :: a)
+  simp only [List.flatMap_nil,List.nil_append,List.length_nil] at f
+  obtain ⟨_,h,g⟩ := copySecond_run i p r (unary i ++ (b :: a))
+  obtain ⟨_,l,z⟩ := nondivisor_run (p+2) (i+2) (by omega) w (b :: a)
+  have e (n : ℕ) (u : Word) : unary (n+2) ++ u = [true,true] ++ (unary n ++ u) := by
+    simp [unary,List.replicate_succ]
+  rw [e p,e i] at z
+  have m (x : Bool) : Runs andBit ![x :: w,b :: a,[]] ![w,(x && b) :: a,[]] 1 := by
+    apply atomEq;funext j;fin_cases j <;> cases x <;> cases b <;> rfl
+  exact ⟨_,by omega,Runs.seq f (Runs.seq g (Runs.seq (push_run _ _ [] _ _ _) (Runs.seq z (m _))))⟩
+
+def factors := down testFactor
+def passes (p n : ℕ) := (List.range n).all fun i => decide ((p+2)%(i+2) ≠ 0)
+
+theorem factors_run (p n : ℕ) (h : n ≤ p) (r a : Word) (b : Bool) :
+    ∃ k ≤ n*(23*p+43)+2,
+      Runs factors ![unary n ++ (unary p ++ r),b :: a,[]]
+        ![unary p ++ r,(passes p n && b) :: a,[]] k := by
+  have aux (m : ℕ) (hm : m ≤ p) (x : Bool) :
+      ∃ k ≤ m*(23*p+43)+1,
+        Runs (.loop (fun h => h 0 == some true) (.seq dropHead testFactor))
+          ![unary m ++ (unary p ++ r),x :: a,[]]
+          ![false :: (unary p ++ r),(passes p m && x) :: a,[]] k := by
+    induction m generalizing x with
+    | zero => cases x <;> exact ⟨1,by simp,Runs.stop rfl⟩
+    | succ m ih =>
+      obtain ⟨k,u,g⟩ := factor_run p m hm r a x
+      obtain ⟨j,z,q⟩ := ih (by omega) (decide ((p+2)%(m+2) ≠ 0) && x)
+      have e : unary (m+1) ++ (unary p ++ r) = true :: (unary m ++ (unary p ++ r)) := by
+        simp [unary,List.replicate_succ]
+      rw [e,show (passes p (m+1) && x) = (passes p m && (decide ((p+2)%(m+2) ≠ 0) && x))
+        by simp [passes,List.range_succ,Bool.and_assoc]]
+      exact ⟨_,by rw [Nat.succ_mul];omega,Runs.more rfl (Runs.seq (drop_run _ _ _) g) q⟩
+  obtain ⟨_,l,g⟩ := aux n h b
+  exact ⟨_,by omega,Runs.seq g (drop_run _ _ _)⟩
+
+theorem passes_spec (p : ℕ) : passes p p = true ↔ Nat.Prime (p+2) := by
+  simp only [passes,List.all_eq_true,List.mem_range,decide_eq_true_eq,
+    Nat.prime_def_lt',Nat.dvd_iff_mod_eq_zero]
+  constructor
+  · intro h
+    refine ⟨by omega,fun d lo hi => ?_⟩
+    have e := h (d-2) (by omega)
+    rwa [Nat.sub_add_cancel lo] at e
+  · rintro ⟨_,h⟩ i l
+    exact h _ (by omega) (by omega)
+
+def primeTest := Code.seq dropHead (.seq dropHead (.seq duplicate
+  (.seq (push [] [true] []) (.seq factors (push [true,true] [] [])))))
+
+theorem primeTest_run (n : ℕ) (hn : 2 ≤ n) (r a : Word) :
+    ∃ k ≤ n*(23*n+49)+12, Runs primeTest ![unary n ++ r,a,[]]
+      ![unary n ++ r,trial n :: a,[]] k := by
+  obtain ⟨p,rfl⟩ : ∃ p,n=p+2 := ⟨n-2,by omega⟩
+  have eq : passes p p = trial (p+2) := by
+    exact Bool.eq_iff_iff.mpr ((passes_spec p).trans (trial_spec _).symm)
+  obtain ⟨k,b,g⟩ := factors_run p p le_rfl r a true
+  rw [eq,Bool.and_true] at g
+  have e : unary (p+2) ++ r = true :: true :: (unary p ++ r) := by simp [unary,List.replicate_succ]
+  rw [e]
+  refine ⟨_,?_,Runs.seq (drop_run _ _ _) (Runs.seq (drop_run _ _ _) (Runs.seq
+    (duplicate_run p r a) (Runs.seq (push_run [] [true] [] _ _ _)
+      (Runs.seq g (push_run [true,true] [] [] _ _ _)))))⟩
+  nlinarith
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
