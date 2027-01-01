@@ -5598,3 +5598,141 @@ theorem privatePrefix_run (b : Bridge t) (s : Bool) (r a : Word) :
   exact ⟨_,by omega,Runs.seq p q⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def pairsOf (same : Bool) (f : ℕ → Bool) (n : ℕ) : Word :=
+  (List.range n).flatMap fun j => [f j,if same then f j else f (j+1)]
+
+def slide (same : Bool) := Code.loop (fun h => h 0 == some true)
+  (.atom fun h => ![[],[],keep h 1 ++ (if same then keep h 2 else keep h 1) ++ keep h 2])
+
+def linkRow (same : Bool) := Code.seq (.atom fun h => ![[],[],keep h 1 ++ keep h 2])
+  (.seq (slide same) peel)
+
+theorem slide_run (same : Bool) (n : ℕ) (f : ℕ → Bool) (r a b : Word) :
+    ∃ x, Runs (slide same) ![unary n ++ r,(List.range n).map (fun j => f (j+1)) ++ a,f 0 :: b]
+      ![false :: r,a,x :: ((pairsOf same f n).reverse ++ b)] (2*n+1) := by
+  induction n generalizing f b with
+  | zero => exact ⟨_,Runs.stop rfl⟩
+  | succ n ih =>
+    let g := fun j => f (j+1)
+    let z := (if same then f 0 else f 1) :: f 0 :: b
+    obtain ⟨x,q⟩ := ih g z
+    have u : pairsOf same f (n+1) = [f 0,if same then f 0 else f 1] ++ pairsOf same g n := by
+      simp [pairsOf,List.range_succ_eq_map,g,List.flatMap_map]
+    have p : Runs (.atom fun h => ![[],[],keep h 1 ++ (if same then keep h 2 else keep h 1) ++ keep h 2])
+        ![unary (n+1) ++ r,(List.range (n+1)).map (fun j => f (j+1)) ++ a,f 0 :: b]
+        ![unary n ++ r,(List.range n).map (fun j => g (j+1)) ++ a,g 0 :: z] 1 := by
+      apply atomEq
+      rw [List.range_succ_eq_map]
+      funext i
+      fin_cases i <;> cases same <;> simp [applyTop,keep,heads,g,z,unary,List.replicate_succ,Function.comp_def]
+    rw [u,List.reverse_append,List.append_assoc,show 2*(n+1)+1 = 1+1+(2*n+1) by omega]
+    exact ⟨x,Runs.more (by simp [heads,unary,List.replicate_succ]) p q⟩
+
+theorem linkRow_run (same : Bool) (n : ℕ) (f : ℕ → Bool) (r a b : Word) :
+    Runs (linkRow same) ![unary (n+1) ++ r,(List.range (n+1)).map f ++ a,b]
+      ![false :: r,a,(pairsOf same f n).reverse ++ b] (1+(2*n+1+1)) := by
+  obtain ⟨x,q⟩ := slide_run same n f r a b
+  refine Runs.seq (atomEq ?_) (Runs.seq q (atomEq ?_))
+  · rw [List.range_succ_eq_map]
+    funext i
+    fin_cases i <;> cases b <;> simp [applyTop,keep,heads,unary,List.replicate_succ,Function.comp_def]
+  · funext i;fin_cases i <;> cases a <;> rfl
+
+def siteBit (v : Vertex t) (u : Fin (3*t.m)) (j : ℕ) :=
+  match v with
+  | .inl c => decide (c.1 = u ∧ c.2.val = j)
+  | .inr p => decide (p.1.1 = u ∧ p.1.2.val = j)
+
+def bridgeBits (v : Vertex t) (u : Fin (3*t.m)) :=
+  pairsOf v.isRight (siteBit v u) (links t u)
+
+theorem site_eq {α : Type} {n : α → ℕ} (c : Σ z, Fin (n z)) (u : α) (i : Fin (n u)) :
+    c = ⟨u,i⟩ ↔ c.1 = u ∧ c.2.val = i.val := by
+  constructor
+  · rintro rfl;exact ⟨rfl,rfl⟩
+  · rcases c with ⟨w,k⟩
+    rintro ⟨e,h⟩
+    change w = u at e
+    subst w
+    rw [show k = i from Fin.ext h]
+
+theorem bridgeBits_spec (v : Vertex t) :
+    maskBits t v = baseMask t v ++ (List.finRange (3*t.m)).flatMap (bridgeBits v) := by
+  have range_eq (n : ℕ) : List.range n = (List.finRange n).map Fin.val := by
+    apply List.ext_getElem <;> simp
+  rw [maskBits,bridges,List.flatMap_assoc]
+  congr 1
+  apply List.flatMap_congr
+  intro u _
+  unfold bridgeBits pairsOf
+  rw [range_eq,List.flatMap_map,List.flatMap_map]
+  apply List.flatMap_congr
+  intro i _
+  cases v with
+  | inl c => simp [Expansion.endpoint,siteBit,site_eq]
+  | inr p => simp [siteBit,site_eq]
+
+def linkScan (same : Bool) := Code.loop (fun h => h 0 == some true)
+  (.seq (linkRow same) dropHead)
+def sites (v : Vertex t) (u : Fin (3*t.m)) :=
+  (List.range (degreeOf (t:=t) u)).map (siteBit v u)
+
+theorem linkScan_run (h : 0 ∉ counts t) (v : Vertex t) (us : List (Fin (3*t.m))) (r a b : Word) :
+    let d := us.flatMap (fun u => unary (degreeOf (t:=t) u))
+    Runs (linkScan v.isRight) ![d ++ false :: r,us.flatMap (sites v) ++ a,b]
+      ![false :: r,a,(us.flatMap (bridgeBits v)).reverse ++ b] (2*d.length+us.length+1) := by
+  induction us generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons u us ih =>
+    have z : degreeOf (t:=t) u ≠ 0 := fun e => h ((missing_iff t).mpr ⟨u,e⟩)
+    have e : degreeOf (t:=t) u = links t u + 1 := by unfold links;omega
+    let w := us.flatMap (fun y => unary (degreeOf (t:=t) y)) ++ false :: r
+    let y := us.flatMap (sites v) ++ a
+    let out := (bridgeBits v u).reverse ++ b
+    have p := linkRow_run v.isRight (links t u) (siteBit v u) w y b
+    have q : Runs dropHead ![false :: w,y,out] ![w,y,out] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases y <;> cases out <;> rfl
+    dsimp only
+    rw [List.flatMap_cons,List.flatMap_cons,List.flatMap_cons,List.reverse_append,
+      List.length_append,List.length_cons,List.append_assoc,List.append_assoc,List.append_assoc]
+    rw [show sites v u = (List.range (links t u+1)).map (siteBit v u) by unfold sites;rw [e],e]
+    have len : (unary (links t u+1)).length = links t u+2 := by simp [unary]
+    rw [len]
+    convert Runs.more (g:=fun h => h 0 == some true)
+      (by simp [heads,unary,List.replicate_succ]) (Runs.seq p q) (ih out) using 1
+    all_goals first | rfl | omega
+
+def siteTape (t : Triples) (v : Vertex t) := (List.finRange (3*t.m)).flatMap (sites v)
+
+theorem completeMask_run (h : 0 ∉ counts t) (v : Vertex t) (r a b : Word) :
+    Runs (linkScan v.isRight) ![degreeWord t ++ false :: r,siteTape t v ++ a,
+      (baseMask t v).reverse ++ b]
+      ![false :: r,a,((edgeOrder t).map fun j => decide (v ∈ expanded h j)).reverse ++ b]
+      (2*(degreeWord t).length+3*t.m+1) := by
+  rw [← maskBits_spec h,bridgeBits_spec,List.reverse_append,List.append_assoc]
+  simpa only [List.length_finRange,degreeWord,siteTape] using
+    linkScan_run h v (List.finRange (3*t.m)) r a ((baseMask t v).reverse ++ b)
+
+def linkProduct (same : Bool) := Code.seq (linkScan same) (.seq dropHead maskProduct)
+
+theorem linkProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    let s := labelsNeeded t
+    ∃ k ≤ 2*(degreeWord t).length+3*t.m+2+
+        (s*(4*s+9)+3+(3*(stepCost s ((primeLimit s)^3)+2)+1)),
+      Runs (linkProduct v.isRight)
+        ![degreeWord t ++ false :: (unary s ++ primeOutput t),siteTape t v ++ false :: a,
+          (baseMask t v).reverse]
+        ![unary (factorProduct h (incident h v)) ++ primeOutput t,false :: a,[]] k := by
+  let w := unary (labelsNeeded t) ++ primeOutput t
+  have p := completeMask_run h v w (false :: a) []
+  simp only [List.append_nil] at p
+  have q (b : Word) : Runs dropHead ![false :: w,false :: a,b] ![w,false :: a,b] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases b <;> rfl
+  obtain ⟨k,hk,u⟩ := maskProduct_run h v a
+  dsimp only
+  exact ⟨_,by omega,Runs.seq p (Runs.seq (q _) u)⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

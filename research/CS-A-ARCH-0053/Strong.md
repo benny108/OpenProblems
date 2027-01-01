@@ -503,3 +503,22 @@ With N = 3m, the respective bounds are compareCost(N) + 11N³ + 8
 and compareCost(N) + 3N³ + 1 (`clonePrefix_run`, `privatePrefix_run`).
 These include all tape rearrangements. The bridge bits and the
 subsequent routing to the product routine remain to be implemented.
+
+### Bridge scan and product
+
+Give each item of degree d a row of d bits. The chosen vertex marks
+its own position in its item’s row, with all other positions zero.
+For a clone, each adjacent pair supplies the two endpoint indicators.
+For a private vertex, repeat the left bit instead. This gives precisely
+the bridge part of the expansion by `bridgeBits_spec`. The machine
+retains the previous bit on top of the output stack and discards it at
+each row boundary. A singleton row contributes no pair.
+
+For positive degrees, `completeMask_run` uses exactly 2D + 3m + 1
+transitions, where D is the unary degree table length including its
+row delimiters. The reversed original-edge prefix sits underneath
+the emitted bridge bits. After removing one separator, the resulting
+stack layout feeds the rank scanner directly. `linkProduct_run`
+proves the final product and preservation of the prime table.
+Its inputs still require construction of the site rows and placement
+of the prefix, degree table and label count on the indicated stacks.
