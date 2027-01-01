@@ -107,3 +107,13 @@ In any competing plan, original token intervals always partition the input. Each
 If C≤2 and g=k the plan is optimal. Otherwise, unless length one was already reached, 7 OPT ≤ 5(2k)+2(k+6g) = 12(k+g). Pack366.lean proves the counting implication with explicit marking, maximality, capacity and gain hypotheses. The string-to-boundary argument and algorithm implementation are not formalized. Use packing.portfolio to retain the previous half guarantee outside this regime.
 
 Run python3 test_packing.py. Across 26635 cases (binary lengths 0–10 and ternary lengths 0–7, budgets 0–4, common inputs counted in both ranges), 20015 satisfy C≤2. All expansion, budget and upper-bound checks passed, as did the 7/12 checks in the specified regime. No uniform improvement for arbitrary C is asserted.
+
+## A checkable 7/12 regime with unbounded pair frequencies
+
+Use slot_bound.portfolio(s,k) for a plan, upper bound U and reservation sizes. Cap k at max(0,n−1). For each original pair type let f count all occurrences and c count a maximum disjoint subset by earliest finish. Create slots c and f−c. Since taking alternating starts suffices, c ≥ f−c. A competitor using r steps of this boundary type removes at most min(f,rc) boundaries in total. Charge the first slot if r≥1 and both if r≥2. The largest k slots therefore bound OPT. Equivalently price each step at the kth largest weight t (zero for excess budget), adding the positive excess of every slot over t. For zero budget use the largest weight or zero for empty input.
+
+Reserve a maximum disjoint set of the most abundant free type while its size is at least two and budget remains. For each scanned prefix, T original edges touch blocked positions and a competing step takes at most M unmarked edges, where M is the largest free disjoint count. Minimize U over the slot bound and all T+kM bounds. With g groups of sizes m and b = sum(m−2), the packing gains A = min(max(0,n−1),k+g+b) after singleton completion. The portfolio can only improve this.
+
+If 5U ≤ 10k+6b then 7 OPT ≤ 12A. Indeed, if unsaturated and g<k, maximality gives OPT ≤ k+6g+3b by counting three incident edges per reserved occurrence. Add twice this inequality to 5 OPT ≤ 10k+6b. If g=k, use A=2k+b directly. This covers arbitrarily frequent types, e.g. (01)^m for m≥2 and k=1. Slot367.lean verifies the abstract pricing and ratio inequalities given the counting hypotheses. The algorithm and boundary correspondence remain informal.
+
+Run python3 test_slots.py. All 26,635 small cases above passed against the exact oracle. The test certified eligibility for 25,882 cases, including 4,543 with positive budget and C>2. These are exhaustive small-input checks, not corpus benchmarks. The unrestricted approximation question remains open.
