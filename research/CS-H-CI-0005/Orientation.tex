@@ -1,0 +1,53 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=26mm,bottom=26mm,headheight=15pt,headsep=14pt]{geometry}
+\usepackage{tikz}\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype,xcolor,fancyhdr,hyperref}
+\definecolor{ink}{RGB}{24,55,88}
+\hypersetup{pdftitle={When DAG Orientation Reduces to Guessing},pdfauthor={Bin Huang},colorlinks=true,citecolor=ink,linkcolor=ink,urlcolor=ink}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape When DAG Orientation Reduces to Guessing}\fancyhead[R]{\small Bin Huang}
+\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\linespread{1.075}\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2.4pt}
+\setlength{\emergencystretch}{1.2em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\gap}{\operatorname{gap}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\paperstart}[1]{\thispagestyle{plain}\begin{center}
+{\LARGE\bfseries #1\par}\vspace{12pt}
+{\large\href{https://github.com/benny108}{Bin Huang}}\par\vspace{4pt}
+{\small\href{https://orcid.org/0009-0003-6759-8393}{ORCID 0009-0003-6759-8393}\quad$\cdot$\quad CS-H-CI-0005}\par\vspace{4pt}{\small Research note}\end{center}\vspace{4pt}}
+\begin{document}
+\paperstart{When DAG Orientation Reduces to Guessing}
+\noindent\textbf{Abstract.} For a known skeleton with $M$ candidate acyclic orientations, we show that non-Gaussianity alone permits worst-case exact recovery probability only $1/M$ at every finite sample size. Independent binary disturbances suffice. We also compute the exact error in a two-node experiment.
+
+\section*{A common observation history}
+Fix $n$ independent observations of all vertices $V$. Each orientation $d$ has a linear structural model $X_j=Z_j+\sum_{i\to j} B_{ij}X_i$ with nonzero edge weights. Allow arbitrary independent nondegenerate finite-support disturbances. For any $\epsilon>0$, choose independent Bernoulli disturbances with common parameter
+\[
+ q=\min\{1/2,\epsilon/(1+n|V|)\}.
+\]
+\begin{center}
+\begin{tikzpicture}[font=\small]
+\foreach \y/\a/\b in {1/->/->,0/<-/->,-1/<-/<-}{
+\foreach \x/\t in {0/A,1.25/B,2.5/C}{\node[draw=ink,circle] (n\t) at (\x,\y){$\t$};}
+\draw[\a,thick] (nA)--(nB);\draw[\b,thick] (nB)--(nC);
+\draw[->,ink] (nC.east)--(5.2,0);}
+\node[draw=ink,rounded corners,align=center,anchor=west,inner sep=8pt] at (5.2,0){All outcomes zero\\Probability $\ge 1-\epsilon$};
+\end{tikzpicture}
+\end{center}
+\noindent{\small\textbf{Figure 1.} Three orientations of a path share the same observations when all shocks vanish. The illustrated family excludes the collider.}
+
+\begin{theorem}
+The supremum over randomized rules of their worst-case success probability for recovering the entire orientation equals $1/M$.
+\end{theorem}
+\begin{proof}
+The union bound gives probability at least $1-\epsilon$ that no shock occurs. Inducting in topological order, every observed value then vanishes. A rule assigns probability at most $1/M$ to some orientation on the zero history. Its success there, averaged over all histories under that orientation, is at most $1/M+\epsilon$. Send $\epsilon$ to zero. Guessing uniformly attains $1/M$.
+\end{proof}
+
+\noindent\textbf{Two nodes.} For independent Bernoulli$(p)$ shocks $U,W$, observe $(U,U+W)$ or its reversal. A strict ordering identifies the root as the smaller coordinate. With probability $(1-p)^n$ all pairs tie, giving identical histories in both worlds. The average error on ties is $1/2$ under equal prior odds. Fair tie breaking thus attains minimax error $(1-p)^n/2$.
+
+\small\noindent\textbf{Scope.} Variance may vanish along the sequence of laws. This leaves fixed-margin rates open. See \href{https://www.jmlr.org/papers/v7/shimizu06a.html}{Shimizu et al. (2006)}, \href{https://arxiv.org/abs/2608.15840}{Jin (2026)} and \href{https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0005.json}{Boundless Research A11}. OpenAI Codex assisted with derivation, Lean verification and writing.
+\end{document}
