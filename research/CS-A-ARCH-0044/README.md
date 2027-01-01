@@ -49,3 +49,7 @@ Taking H=2 proves strong hardness at threshold two. For general integer inputs m
 When idle processors are allowed, placing all vertices on one processor gives a P-approximation for nonnegative costs. Its objective is total work W, while some self arc has duration at least W/P in any placement. The hard family above relies on surjectivity, so its impossibility statement cannot be carried over. No optimality claim is made for this idle-allowed bound.
 
 PlacementGap.lean verifies the equivalence between exact packing of vertex fibers and local placements, the lower bound in the infeasible case, and the upper and lower endpoints for the symmetric family. The cycle argument, complexity reduction and asymptotic conclusions are mathematical arguments outside Lean. Run python3 check_packing.py for 30544 distinct cluster assignments checked against the static cycle test. The exact packing search is exponential.
+
+## Combined proof for the proposed statement
+
+Full.lean includes the proposed formalization in [PR 3380](https://github.com/BoundlessResearch/OpenProblems/pull/3380). The connection theorem links the clique duration inequalities to actual negative residuals on closed walks by testing both directions of each arc. BR.solution combines the gap, strict test, path envelope and buffer results. The local Lean audit uses propext, Classical.choice and Quot.sound. The formal reduction assumes nonempty partitions. The general idle-allowed approximation question remains separate.
