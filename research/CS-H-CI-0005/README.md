@@ -19,3 +19,7 @@ The companion two-node example has coefficient one. With independent Bernoulli(p
 ## Scope and sources
 
 [Shimizu et al. (2006)](https://www.jmlr.org/papers/v7/shimizu06a.html) study population identification. [Jin (2026)](https://arxiv.org/abs/2608.15840) analyzes quantitative bivariate direction recovery. Here disturbance variance may approach zero and the distributions have atoms. The statement leaves rates under extra regularity, continuous-noise restrictions or fixed likelihood margins open. It makes no priority claim.
+
+## Centered unit-variance extension
+
+Compile Target340.lean first, then Unit341.lean independently of Full340.lean. The theorem UnitVariance.minimax uses mass 1−q at zero and q/2 at each of ±1/√q. Even with mean zero and variance one, the all-zero sample can be arbitrarily likely at any fixed sample size. The fourth moment is 1/q, so the argument leaves uniformly bounded fourth moments open.
