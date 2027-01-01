@@ -31,6 +31,37 @@ T = 2. For n ≤ r+1, rT < n implies r(T−1) < 1.
 These are formalized special cases of the cited problem, with no
 priority claim for the mathematical arguments.
 
+## Two reads for arbitrary n and budget
+
+`Storage.pairReads` proves the original comparison with r = 2 in Lean.
+At 2T ≥ n use halves everywhere. Otherwise set k = floor(2T) and
+m = floor(k/2). Compare the following counts and use the larger.
+
+| Allocation | Successful unordered pairs |
+|---|---|
+| Half a unit on k nodes | C(k,2) |
+| One unit on m nodes | C(n,2) − C(n−m,2) |
+
+Here C denotes the binomial coefficient. Node identities are arbitrary.
+For example, at n = 9 and T = 3.5 both schemes recover 21 pairs.
+At n = 10 with the same budget the whole units win 24 to 21.
+
+**Why this works.** Sort any competitor in descending order, indexed
+from zero. Among indices 0 through k, some mirrored entries at a and
+k−a with a ≤ k−a sum to less than one. Otherwise summing all k+1
+mirrored inequalities would give 2T ≥ k+1. The middle entry may be
+paired with itself for this averaging step only. Every successful pair
+must touch the first a nodes or lie entirely in the next k−2a nodes
+(`pairCut`). The count is bounded by
+
+    F(a) = C(n,2) − C(n−a,2) + C(k−2a,2).
+
+The quadratic coefficient is 3/2, so on [0,m] the maximum occurs at
+an endpoint. Lean proves this discrete comparison in `endpoints`.
+The endpoints are exactly the two counts above, including odd k.
+This is a direct formal argument for the pair case. It does not rely
+on the finite search or claim priority for the underlying graph bound.
+
 ## Exact prefix certificates for n through 14
 
 Run `python3 verify.py` alongside `cuts.json.gz` with no third-party
