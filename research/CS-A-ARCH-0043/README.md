@@ -28,3 +28,11 @@ Process the remaining paths by decreasing depth of their top endpoint. For each 
 This compares a static plan to an offline writer knowing the accepted leaf. With the tree known and no feedback before writes finish, a deterministic online writer can execute the same plan during traversal and any such writer induces a static set. Their optimal worst costs coincide. Unknown topology or intermediate acceptance signals require a different information model.
 
 Run python3 test_rollback.py for exhaustive comparisons against all feasible placements on small instances, including all parent-before-child arrays through six vertices.
+
+## Fixed devices and exact geometric optima
+
+Geometric.lean includes the candidate statement from PR #3365 followed by a proof of its Geometric conjunct. For each legal C and endpoint v there is a feasible root program of length |v|. The least feasible length equals the sum over 0 ≤ r < |v| of the indicators that C misses every snapshot capable of producing v in at most r instructions. This also allows coincident states and exact block instructions. Summing these finite expressions with geometric weights gives an intercept I(C). At write fee λ retain C precisely when for each legal B,
+
+    I(C) − I(B) ≤ λ Z (|B| − |C|),    Z = Σ_{i=0}^K q^i.
+
+The proof shows nonemptiness and equality with all optimal placements, including ties, by constructing a minimum-length recovery for each endpoint. This finite formula can enumerate exponentially many subsets. The faster queue implementation above applies specifically to ordered replay. The other conjuncts of the proposed target remain separate.
