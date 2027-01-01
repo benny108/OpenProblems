@@ -731,3 +731,14 @@ by adding its field count to the requested index. The generic
 the copy and restoration steps. Its specialization `edgeChecks_run`
 proves the inner conjunction for arbitrary positive labels and p.
 The outer modulus scan and bounded candidate search remain open.
+
+### Testing a candidate weight
+
+The outer scan is now verified. For each positive label p dividing F,
+the machine skips the exclusion checks. Otherwise it rejects x if p
+divides x or any x + prior(ws,j) for a label j dividing F. The initial
+flag tests whether 3 divides x + 2. Thus the final conjunction implements
+exactly allowed(ds,ws,F,x). The theorem weightTest_run bounds the step
+count by testBudget and restores the input, leaving one Boolean on the
+second stack. This verifies one candidate. The bounded search and final
+instance encoder still need machine proofs.

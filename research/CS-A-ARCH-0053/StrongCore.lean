@@ -8021,3 +8021,154 @@ theorem edgeChecks_run (ds ws : List ℕ) (p F x s : ℕ) (hp : 0 < p)
   gcongr <;> omega
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def implyTop := Code.seq (.atom fun h => ![keep h 1 ++ keep h 0,[],[]])
+  (.atom fun h => ![[],[h 0 == some true || h 1 == some false],[]])
+
+theorem implyTop_run (x y : Bool) (r a : Word) :
+    Runs implyTop ![r,x :: y :: a,[]] ![r,(x || !y) :: a,[]] (1+1) := by
+  refine Runs.seq (t:=![x :: r,y :: a,[]]) (atomEq ?_) (atomEq ?_)
+  · funext i;fin_cases i <;> cases r <;> rfl
+  · funext i;fin_cases i <;> cases y <;> rfl
+
+def divGrab (i : ℕ) := Code.seq (grab [i,0]) (.seq raiseField (.seq nondivisor passBit))
+
+theorem divGrab_run (ns : List ℕ) (i x p : ℕ) (hi : i < ns.length) (hp : 0 < p)
+    (hx : ns[i]?.getD 0 = x) (hz : ns[0]?.getD 0 = p) (r a : Word) :
+    let w := ns.flatMap unary ++ r
+    ∃ k ≤ 10*(ns.flatMap unary).length+9*x+2*p+19, Runs (divGrab i) ![w,a,[]]
+      ![w,decide (x%p ≠ 0) :: a,[]] k := by
+  obtain ⟨_,b,g⟩ := grab_run ns r a [i,0] (by simp;omega)
+  have e : ([i,0].map (fun j => ns[j]?.getD 0)).flatMap unary ++ a =
+      unary x ++ (unary p ++ a) := by simp [hx,hz,List.append_assoc]
+  rw [e] at g
+  obtain ⟨_,d,q⟩ := nondivisor_run x p hp (ns.flatMap unary ++ r) a
+  simp only [List.length_cons,List.length_nil] at b
+  exact ⟨_,by omega,Runs.seq g (Runs.seq (raiseField_run _ _ _) (Runs.seq q (passBit_run _ _ _)))⟩
+
+def outerBody := Code.seq (divGrab 2) (.seq (divGrab 3) (.seq (grab [0,4])
+  (.seq (clearFields 2) (.seq raiseField (.seq raiseField (.seq edgeChecks implyTop))))))
+
+def modPass (ds ws : List ℕ) (F x p : ℕ) :=
+  if p ∣ F then true else decide (¬ p ∣ x) && edgePass ds ws p F x
+
+def outerLimit (N : ℕ) := 250*N+160+N*(300*(2*N+1)+9*edgeBound (2*N+1)+110)+2
+
+theorem outerBody_run (ds ws : List ℕ) (F x i : ℕ) (hi : i < ds.length)
+    (pos : ∀ j ∈ ds,0 < j) (r a : Word) :
+    let p := ds[i]
+    let w := labelTail [F,x,ds.length] ws ds r
+    let N := ds.length+w.length+2
+    ∃ k u, k+2*u.length ≤ outerLimit N ∧ Runs outerBody
+      ![unary p ++ labelInput i [F,x,ds.length] ws ds r,a,[]]
+      ![u,modPass ds ws F x p :: a,[]] k := by
+  let p := ds[i]
+  let s := ds.length
+  let ns := [p,i,F,x,s]
+  let y := unary ws.length ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))
+  let w := labelTail [F,x,s] ws ds r
+  let N := s+w.length+2
+  let z := labelTail [p,F,x,s] ws ds r
+  let b := decide (F%p ≠ 0)
+  let c := decide (x%p ≠ 0)
+  have hp : 0 < p := pos _ (List.getElem_mem hi)
+  obtain ⟨_,b1,q1⟩ := divGrab_run ns 2 F p (by simp [ns]) hp rfl rfl y a
+  obtain ⟨_,b2,q2⟩ := divGrab_run ns 3 x p (by simp [ns]) hp rfl rfl y (b :: a)
+  obtain ⟨_,b3,q3⟩ := grab_run ns y (c :: b :: a) [0,4] (by simp [ns])
+  have eq : ([0,4].map (fun j => ns[j]?.getD 0)).flatMap unary ++ (c :: b :: a) =
+      unary p ++ (unary s ++ c :: b :: a) := by simp [ns,List.append_assoc]
+  rw [eq] at q3
+  obtain ⟨_,b4,q4⟩ := clearFields_run [p,i] w (unary p ++ (unary s ++ c :: b :: a))
+  have layout : ns.flatMap unary ++ y = [p,i].flatMap unary ++ w := by
+    simp [ns,y,w,labelTail,List.append_assoc]
+  rw [← layout] at q4
+  have ez : z = unary p ++ w := by simp [z,w,labelTail,List.append_assoc]
+  obtain ⟨_,b5,q5⟩ := edgeChecks_run ds ws p F x s hp pos r (b :: a) c
+  change Runs edgeChecks ![unary s ++ z,_,_] ![z,_,_] _ at q5
+  have q6 := raiseField_run p w (unary s ++ c :: b :: a)
+  rw [← ez] at q6
+  have out : modPass ds ws F x p = ((edgePass ds ws p F x && c) || !b) := by
+    by_cases e : p ∣ F
+    · simp [modPass,b,e,Nat.mod_eq_zero_of_dvd e]
+    · have h := mt Nat.dvd_of_mod_eq_zero e
+      simp [modPass,b,c,e,h,Nat.dvd_iff_mod_eq_zero,Bool.and_comm]
+  have src : unary p ++ labelInput i [F,x,s] ws ds r = ns.flatMap unary ++ y := by
+    simp [ns,y,labelInput,List.append_assoc]
+  dsimp only
+  rw [src,out]
+  refine ⟨_,z,?_,Runs.seq q1 (Runs.seq q2 (Runs.seq q3 (Runs.seq q4 (Runs.seq q6
+    (Runs.seq (raiseField_run s z _) (Runs.seq q5 (implyTop_run _ _ _ _)))))))⟩
+  have lp : p ≤ (ds.flatMap unary).length := by
+    rw [List.length_flatMap]
+    have h := List.single_le_sum (l:=ds.map (fun n => (unary n).length))
+      (by intro n _;exact Nat.zero_le _) _ (List.mem_map_of_mem (f:=fun n => (unary n).length) (List.getElem_mem hi))
+    exact le_trans (by simp [p,unary]) h
+  have lw : w.length = F+x+s+ws.length+4+(ws.flatMap unary).length+(ds.flatMap unary).length+r.length := by
+    simp [w,labelTail,unary];omega
+  have lz : z.length = p+1+w.length := by rw [ez];simp [unary];omega
+  have ln : (ns.flatMap unary).length = p+i+F+x+s+5 := by simp [ns,unary];omega
+  have ld : ([p,i].flatMap unary).length = p+i+2 := by simp [unary];omega
+  have scale : ds.length+z.length+2 ≤ 2*N+1 := by unfold N s at *;omega
+  have cap : ds.length*(300*(ds.length+z.length+2)+9*edgeBound (ds.length+z.length+2)+110)
+      ≤ N*(300*(2*N+1)+9*edgeBound (2*N+1)+110) := by
+    have sl : ds.length ≤ N := by unfold N s;omega
+    unfold edgeBound;gcongr
+  simp only [List.length_cons,List.length_nil] at b3
+  change _ ≤ ds.length*(300*(ds.length+z.length+2)+9*edgeBound (ds.length+z.length+2)+110)+2 at b5
+  change _ ≤ outerLimit N
+  unfold outerLimit
+  have defN : N = ds.length+w.length+2 := rfl
+  have defs : s = ds.length := rfl
+  omega
+
+
+def testThird := Code.seq copySecond (.seq (push [true,true] (unary 3) [])
+  (.seq nondivisor (.atom fun h => ![[],(h 0 == some false) :: keep h 1,[]])))
+
+theorem testThird_run (F x : ℕ) (r a : Word) :
+    let w := unary F ++ (unary x ++ r)
+    ∃ k ≤ 4*F+13*x+40, Runs testThird ![w,a,[]] ![w,decide (x%3=1) :: a,[]] k := by
+  let w := unary F ++ (unary x ++ r)
+  obtain ⟨_,b,p⟩ := copySecond_run F x r a
+  obtain ⟨_,d,q⟩ := nondivisor_run (x+2) 3 (by decide) w a
+  rw [show unary (x+2) ++ w = [true,true] ++ (unary x ++ w) by simp [unary,List.replicate_succ]] at q
+  have e : (decide ((x+2)%3 ≠ 0) == false) = decide (x%3=1) := by
+    apply Bool.eq_iff_iff.mpr
+    simp;omega
+  have z : Runs (.atom fun h => ![[],(h 0 == some false) :: keep h 1,[]])
+      ![decide ((x+2)%3 ≠ 0) :: w,a,[]] ![w,decide (x%3=1) :: a,[]] 1 := by
+    rw [← e]
+    apply atomEq;funext i;fin_cases i <;> cases a <;> cases decide ((x+2)%3 ≠ 0) <;> rfl
+  exact ⟨_,by omega,Runs.seq p (Runs.seq (push_run [true,true] (unary 3) [] _ a [])
+    (Runs.seq q z))⟩
+
+def weightTest := Code.seq testThird (.seq (fetch 2) (.seq raiseField (everyLabel 3 outerBody)))
+def testBudget (s F x N : ℕ) :=
+  4*F+13*x+40+(1+(4*(F+x+2+s)+2+3)+(1+(2*s+1+1)+(s*(300*N+9*outerLimit N+110)+2)))
+
+theorem weightTest_run (ds ws : List ℕ) (F x : ℕ) (pos : ∀ p ∈ ds,0 < p) (r a : Word) :
+    let w := labelTail [F,x,ds.length] ws ds r
+    ∃ k ≤ testBudget ds.length F x (ds.length+w.length+2),
+      Runs weightTest ![w,a,[]] ![w,allowed ds ws F x :: a,[]] k := by
+  let y := unary ws.length ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))
+  let w := labelTail [F,x,ds.length] ws ds r
+  let b := decide (x%3=1)
+  obtain ⟨_,l,p⟩ := testThird_run F x (unary ds.length ++ y) a
+  have u := fetch_run [F,x] ds.length y (b :: a)
+  have len : ([F,x].flatMap unary).length = F+x+2 := by simp [unary];omega
+  rw [len] at u
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc,
+    List.length_cons,List.length_nil] at u
+  obtain ⟨_,d,q⟩ := everyLabel_run [F,x,ds.length] ws ds r a b outerBody (modPass ds ws F x)
+    (outerLimit (ds.length+w.length+2)) (fun i hi z => outerBody_run ds ws F x i hi pos r z)
+  have e : (ds.all (modPass ds ws F x) && b) = allowed ds ws F x := by
+    rw [Bool.and_comm];rfl
+  rw [e] at q
+  have eq : unary F ++ (unary x ++ (unary ds.length ++ y)) = w := by
+    simp [w,labelTail,y,List.append_assoc]
+  rw [eq] at p u
+  exact ⟨_,by unfold testBudget;unfold w at *;omega,Runs.seq p (Runs.seq u
+    (Runs.seq (raiseField_run ds.length w _) q))⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
