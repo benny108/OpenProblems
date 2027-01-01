@@ -7314,3 +7314,293 @@ theorem productMachine_computed (h : 0 ∉ counts t) :
   omega
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+open Finset
+
+def prior (ws : List ℕ) (j : ℕ) := (ws.map fun x => if j ∣ x then x else 0).sum
+def allowed (ds ws : List ℕ) (F a : ℕ) : Bool :=
+  decide (a % 3 = 1) && ds.all fun p =>
+    if p ∣ F then true else
+      decide (¬ p ∣ a) && ds.all fun j => decide (j ∣ F → ¬ p ∣ a + prior ws j)
+
+def pickWeight (ds ws : List ℕ) (F : ℕ) :=
+  let ts := List.range (12*ds.length+3)
+  F * ((ts.find? fun k => allowed ds ws F (F*k)).getD 0)
+
+def runWeights (ds : List ℕ) : List ℕ → List ℕ
+  | [] => []
+  | F :: fs => let ws := runWeights ds fs; pickWeight ds ws F :: ws
+
+
+theorem multExists {D J : Finset ℕ} {H : ℕ}
+    (pr : ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ H)
+    (sub : J ⊆ D) (small : J.card ≤ 3) (old : ℕ → ℕ) :
+    let F := ∏ j ∈ J,j
+    ∃ k ≤ 12*D.card+2, F*k % 3 = 1 ∧
+      ∀ p ∈ D, p ∉ J → ¬ p ∣ F*k ∧ ∀ j ∈ J, ¬ p ∣ F*k + old j := by
+  let F := ∏ j ∈ J,j
+  have prime (j) (hj : j ∈ J) := (pr j (sub hj)).1
+  have no : ¬3 ∣ F := avoidProd 3 Nat.prime_three J prime
+    (fun h => (lt_irrefl 3) (pr 3 (sub h)).2.1)
+  obtain ⟨c,hc,modc⟩ : ∃ c : ℕ, c ≤ 2 ∧ F*c % 3 = 1 := by
+    by_cases h : F%3 = 1
+    · exact ⟨1,by decide,by simpa using h⟩
+    exact ⟨2,by decide,by omega⟩
+  let checks := (D \ J) ×ˢ (insert 0 (J.image old))
+  let bad := fun q : ℕ × ℕ =>
+    (range (4*D.card+1)).filter fun t => q.1 ∣ F*(c+3*t)+q.2
+  have bound (q) (hq : q ∈ checks) : (bad q).card ≤ 1 := by
+    obtain ⟨hd,hj⟩ := mem_sdiff.mp (mem_product.mp hq).1
+    obtain ⟨p,g,b,_⟩ := pr _ hd
+    exact oneBad p b g (avoidProd _ p J prime hj)
+  have size : checks.card ≤ 4*D.card := by
+    unfold checks
+    rw [card_product,mul_comm]
+    apply Nat.mul_le_mul _ (card_le_card sdiff_subset)
+    have a := card_insert_le 0 (J.image old)
+    have b : (J.image old).card ≤ J.card := card_image_le
+    omega
+  have room : (checks.biUnion bad).card < (range (4*D.card+1)).card := by
+    rw [card_range]
+    have h := card_biUnion_le.trans (sum_le_sum bound)
+    simp only [sum_const,smul_eq_mul,mul_one] at h
+    omega
+  obtain ⟨t,ht,ok⟩ := exists_mem_notMem_of_card_lt_card room
+  have good (p) (hp : p ∈ D) (nj : p ∉ J) (z) (hz : z ∈ insert 0 (J.image old)) :
+      ¬ p ∣ F*(c+3*t)+z := fun h => ok (mem_biUnion.mpr
+        ⟨(p,z),mem_product.mpr ⟨mem_sdiff.mpr ⟨hp,nj⟩,hz⟩,mem_filter.mpr ⟨ht,h⟩⟩)
+  have := mem_range.mp ht
+  refine ⟨c+3*t,by omega,?_,?_⟩
+  · rw [mul_add,← mul_assoc,mul_comm F 3,mul_assoc,Nat.add_mul_mod_self_left]
+    exact modc
+  intro p hp nj
+  exact ⟨by simpa using good p hp nj 0 (mem_insert_self _ _),
+    fun j hj => good p hp nj _ (mem_insert_of_mem (mem_image_of_mem old hj))⟩
+
+theorem pickWeight_spec (ds ws : List ℕ) (nd : ds.Nodup) {J : Finset ℕ} {H : ℕ}
+    (pos : 0 < H)
+    (pr : ∀ p ∈ ds.toFinset, Nat.Prime p ∧ 3 < p ∧ 4*ds.toFinset.card < p ∧ p ≤ H)
+    (sub : J ⊆ ds.toFinset) (small : J.card ≤ 3) :
+    let a := pickWeight ds ws (∏ j ∈ J,j)
+    a % 3 = 1 ∧ a ≤ H^3*(2+12*ds.toFinset.card) ∧
+    (∀ p ∈ J,p ∣ a) ∧
+    ∀ p ∈ ds.toFinset,p ∉ J → ¬ p ∣ a ∧ ∀ j ∈ J, ¬ p ∣ a + prior ws j := by
+  let F := ∏ j ∈ J,j
+  have iffD (p : ℕ) (hp : p ∈ ds) : p ∣ F ↔ p ∈ J := by
+    refine ⟨fun d => ?_,fun e => dvd_prod_of_mem (fun i => i) e⟩
+    by_contra e
+    exact avoidProd p (pr p (List.mem_toFinset.mpr hp)).1 J
+      (fun j hj => (pr j (sub hj)).1) e d
+  have card := List.toFinset_card_of_nodup nd
+  obtain ⟨k,hk,md,ok⟩ := multExists pr sub small (prior ws)
+  let test := fun i => allowed ds ws F (F*i)
+  have yes : test k = true := by
+    simp only [test,allowed,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true]
+    refine ⟨md,?_⟩
+    intro p hp
+    split
+    · rfl
+    · rename_i hn
+      obtain ⟨a,b⟩ := ok p (List.mem_toFinset.mpr hp) (mt (iffD p hp).mpr hn)
+      simp only [Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true]
+      exact ⟨a,fun j hj d => b j ((iffD j hj).mp d)⟩
+  cases e : (List.range (12*ds.length+3)).find? test with
+  | none => exact (List.find?_eq_none.mp e k (List.mem_range.mpr (by omega)) yes).elim
+  | some i =>
+    have hit := List.find?_some e
+    have hi := List.mem_range.mp (List.mem_of_find?_eq_some e)
+    simp only [test,allowed,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true] at hit
+    have eq : pickWeight ds ws F = F*i := by unfold pickWeight;change F * ((List.range _).find? test).getD 0 = _;rw [e];rfl
+    change pickWeight ds ws F % 3 = 1 ∧ _
+    rw [eq]
+    refine ⟨hit.1,?_,fun p hp => dvd_mul_of_dvd_left (dvd_prod_of_mem (fun j => j) hp) _,?_⟩
+    · apply Nat.mul_le_mul _ (by omega)
+      have z := prod_le_prod (s:=J) fun j hj => (pr j (sub hj)).2.2.2
+      rw [prod_const] at z
+      exact z.trans (Nat.pow_le_pow_right pos small)
+    · intro p hp hn
+      have y := hit.2 p (List.mem_toFinset.mp hp)
+      rw [ite_eq_right (mt (iffD p (List.mem_toFinset.mp hp)).mp hn)] at y
+      simp only [Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true] at y
+      exact ⟨y.1,fun j hj => y.2 j (List.mem_toFinset.mp (sub hj)) ((iffD j (List.mem_toFinset.mp (sub hj))).mpr hj)⟩
+
+variable {V : Type} [DecidableEq V]
+def factorAt (ds : List ℕ) (E : ℕ → Finset V) (v : V) :=
+  ∏ j ∈ ds.toFinset.filter (fun j => v ∈ E j), j
+
+theorem deterministicWeights (ds : List ℕ) (nd : ds.Nodup) (E : ℕ → Finset V) {H : ℕ} (pos : 0 < H)
+    (pr : ∀ p ∈ ds.toFinset, Nat.Prime p ∧ 3 < p ∧ 4*ds.toFinset.card < p ∧ p ≤ H)
+    (diff : ∀ j ∈ ds.toFinset, ∀ p ∈ ds.toFinset, j ≠ p → ∃ v ∈ E j, v ∉ E p)
+    (degree : ∀ v, (ds.toFinset.filter fun j => v ∈ E j).card ≤ 3)
+    (vs : List V) (nv : vs.Nodup) :
+    let S := vs.toFinset
+    let ws := runWeights ds (vs.map (factorAt ds E))
+    ∃ w : V → ℕ, vs.map w = ws ∧ (∀ j ∈ ds.toFinset, prior ws j = mass E w j) ∧ (∀ v ∉ S,w v = 0) ∧
+      (∀ v ∈ S, w v % 3 = 1 ∧ w v ≤ H^3*(2+12*ds.toFinset.card) ∧
+        ∀ p ∈ ds.toFinset, p ∣ w v ↔ v ∈ E p) ∧
+      ∀ j ∈ ds.toFinset, ∀ p ∈ ds.toFinset, j ≠ p → (∀ v ∈ E j, v ∉ E p → v ∈ S) →
+        ¬ p ∣ mass E w j := by
+  induction vs with
+  | nil =>
+    refine ⟨fun _ => 0,by simp [runWeights],by simp [runWeights,prior,mass],by simp,by simp,?_⟩
+    intro j hj p hp ne done
+    obtain ⟨v,a,b⟩ := diff j hj p hp ne
+    exact (notMem_empty v (done v a b)).elim
+  | cons v vs ih =>
+    let S := vs.toFinset
+    let ws := runWeights ds (vs.map (factorAt ds E))
+    have no : v ∉ S := by simpa [S] using (List.nodup_cons.mp nv).1
+    obtain ⟨w,mapped,acc,zero,valid,old⟩ := ih (List.nodup_cons.mp nv).2
+    let J := ds.toFinset.filter fun j => v ∈ E j
+    let a := pickWeight ds ws (factorAt ds E v)
+    obtain ⟨moda,small,yes,avoid⟩ := pickWeight_spec ds ws nd pos pr
+      (show J ⊆ ds.toFinset from filter_subset _ _) (degree v)
+    let u := fun i => (if i = v then a else 0) + w i
+    have same (i) (h : i ≠ v) : u i = w i := by simp [u,h]
+    have step (j : ℕ) : mass E u j = (if v ∈ E j then a else 0) + mass E w j := by
+      simp only [mass,u,sum_add_distrib,sum_ite_eq']
+    simp only [List.toFinset_cons,List.map_cons,runWeights]
+    refine ⟨u,?_,?_,?_,?_,?_⟩
+    · rw [show u v = a by simp [u,zero v no]]
+      congr 1
+      rw [← mapped]
+      exact List.map_congr_left fun i hi => same i (by
+        intro e;subst i;exact no (List.mem_toFinset.mpr hi))
+    · intro j hj
+      rw [step]
+      change prior (a :: ws) j = _
+      have div : j ∣ a ↔ v ∈ E j := by
+        refine ⟨fun d => ?_,fun e => yes j (mem_filter.mpr ⟨hj,e⟩)⟩
+        by_contra m
+        exact (avoid j hj (fun z => m (mem_filter.mp z).2)).1 d
+      have ac : prior ws j = mass E w j := acc j hj
+      rw [← ac]
+      simp [prior,div]
+    · intro i h
+      simp only [mem_insert,not_or] at h
+      rw [same i h.1,zero i h.2]
+    · intro i hi
+      rcases mem_insert.mp hi with rfl|hs
+      · have h : u i = a := by simp [u,zero i no]
+        rw [h]
+        refine ⟨moda,small,?_⟩
+        intro p hp
+        exact ⟨fun d => by
+          by_contra m
+          exact (avoid p hp (fun z => m (mem_filter.mp z).2)).1 d,
+          fun t => yes p (mem_filter.mpr ⟨hp,t⟩)⟩
+      rw [same i (by rintro rfl;contradiction)]
+      exact valid i hs
+    intro j hj p hp ne done
+    rw [step]
+    by_cases aE : v ∈ E j ∧ v ∉ E p
+    · simp only [aE.1,↓reduceIte]
+      rw [← acc j hj]
+      exact (avoid p hp (fun z => aE.2 (mem_filter.mp z).2)).2 j (mem_filter.mpr ⟨hj,aE.1⟩)
+    have prev := old j hj p hp ne (fun i h ni =>
+      (mem_insert.mp (done i h ni)).resolve_left (by rintro rfl;exact aE ⟨h,ni⟩))
+    by_cases t : v ∈ E j
+    · simp only [t,↓reduceIte]
+      have dv := yes p (mem_filter.mpr ⟨hp,by by_contra z;exact aE ⟨t,z⟩⟩)
+      exact fun d => prev ((Nat.dvd_add_iff_right dv).mpr d)
+    simpa [t] using prev
+
+
+theorem deterministicLabelling [Fintype V] (ds : List ℕ) (nd : ds.Nodup) (E : ℕ → Finset V)
+    {H : ℕ} (pos : 0 < H) (vs : List V) (nv : vs.Nodup) (allV : vs.toFinset = univ)
+    (total : 3 ∣ Fintype.card V) :
+    let D := ds.toFinset
+    (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ H) →
+    (∀ j ∈ D,(E j).card = 3) → Set.InjOn E (D : Set ℕ) →
+    (∀ v,(D.filter fun j => v ∈ E j).card ≤ 3) →
+    ∃ w : V → ℕ, vs.map w = runWeights ds (vs.map (factorAt ds E)) ∧
+      (∀ v,w v ≤ H^3*(2+12*D.card)) ∧ Labelling D E w := by
+  intro D pr triples distinct degree
+  have diff (j) (hj : j ∈ D) (p) (hp : p ∈ D) (ne : j ≠ p) : ∃ v ∈ E j, v ∉ E p := by
+    by_contra! sub
+    exact ne (distinct hj hp (eq_of_subset_of_card_le (fun i hi => sub i hi)
+      (by rw [triples p hp,triples j hj])))
+  obtain ⟨w,eq,_,_,info,ok⟩ := deterministicWeights ds nd E pos pr diff degree vs nv
+  rw [allV] at info ok
+  have vinfo (v) := info v (mem_univ _)
+  have sum3 (S : Finset V) (h : 3 ∣ S.card) : 3 ∣ ∑ v ∈ S,w v := by
+    apply Nat.dvd_of_mod_eq_zero
+    rw [sum_nat_mod]
+    simp only [show ∀ i,w i % 3 = 1 from fun i => (vinfo i).1,sum_const,smul_eq_mul,
+      mul_one,Nat.mod_eq_zero_of_dvd h]
+  refine ⟨w,eq,fun v => (vinfo v).2.1,⟨fun v => by have := (vinfo v).1;omega,
+    fun v d => by have := Nat.mod_eq_zero_of_dvd d;have := (vinfo v).1;omega,
+    fun v => (vinfo v).2.2,?_,sum3 univ (by rwa [card_univ])⟩⟩
+  intro j hj
+  refine ⟨sum3 (E j) (by rw [triples j hj]),?_⟩
+  intro p hp
+  constructor
+  · intro d
+    by_contra ne
+    exact ok j hj p hp (Ne.symm ne) (fun i _ _ => mem_univ i) d
+  rintro rfl
+  exact Finset.dvd_sum fun i hi => ((vinfo i).2.2 p hp).mpr hi
+
+variable {t : Triples}
+def deterministicList (h : 0 ∉ counts t) :=
+  runWeights (primeList (labelsNeeded t))
+    ((vertexOrder t).map fun v => factorProduct h (incident h v))
+
+theorem deterministicList_spec (h : 0 ∉ counts t) :
+    let D := (primeList (labelsNeeded t)).toFinset
+    ∃ E : ℕ → Finset (Vertex t), (∀ j, E (assignment h j).val = expanded h j) ∧
+      ∃ w : Vertex t → ℕ, (vertexOrder t).map w = deterministicList h ∧
+        (∀ v,w v ≤ (primeLimit D.card)^3*(2+12*D.card)) ∧ Labelling D E w := by
+  let ds := primeList (labelsNeeded t)
+  let D := ds.toFinset
+  obtain ⟨E,ag,_⟩ := orderedReduction h
+  have repr (p : ℕ) (hp : p ∈ D) : ∃ j, (assignment h j).val = p :=
+    ⟨(assignment h).symm ⟨p,hp⟩,by simp⟩
+  obtain ⟨tri,inj,_⟩ := expanded_facts h
+  have sz (p) (hp : p ∈ D) : (E p).card = 3 := by
+    obtain ⟨j,rfl⟩ := repr p hp
+    rw [ag];exact tri j
+  have distinct : Set.InjOn E (D : Set ℕ) := by
+    intro p hp q hq e
+    obtain ⟨i,rfl⟩ := repr p hp
+    obtain ⟨j,rfl⟩ := repr q hq
+    rw [ag,ag] at e
+    rw [inj e]
+  let f := fun j => (assignment h j).val
+  have sub (v : Vertex t) :
+      D.filter (fun p => v ∈ E p) = ((incident h v).map f).toFinset := by
+    ext p
+    simp only [mem_filter,List.mem_toFinset,List.mem_map,incident,List.mem_filter,
+      decide_eq_true_eq]
+    constructor
+    · rintro ⟨hp,hv⟩
+      obtain ⟨j,rfl⟩ := repr p hp
+      rw [ag] at hv
+      exact ⟨j,⟨edge_mem j,hv⟩,rfl⟩
+    · rintro ⟨j,⟨_,hv⟩,rfl⟩
+      exact ⟨(assignment h j).property,by unfold f;rw [ag];exact hv⟩
+  have nd (v : Vertex t) : ((incident h v).map f).Nodup :=
+    ((edgeOrder_nd t).filter _).map (fun _ _ e => (assignment h).injective (Subtype.ext e))
+  have deg (v : Vertex t) : (D.filter fun p => v ∈ E p).card ≤ 3 := by
+    rw [sub,List.toFinset_card_of_nodup (nd v),List.length_map]
+    exact incident_size h v
+  have eq : factorAt ds E = fun v => factorProduct h (incident h v) := by
+    funext v
+    unfold factorAt
+    rw [sub,List.prod_toFinset _ (nd v)]
+    simp [factorProduct,f,Function.comp_def]
+  have dv : 3 ∣ Fintype.card (Vertex t) := by
+    unfold Vertex Bridge
+    rw [Expansion.expandedCard,Fintype.card_fin]
+    exact dvd_add (dvd_mul_right _ _) (dvd_mul_right _ _)
+  have av : (vertexOrder t).toFinset = univ := by ext v;simp [vertexOrder_mem]
+  have dn : ds.Nodup := (primeList_sorted _).imp (fun z => ne_of_lt z)
+  obtain ⟨c,pr⟩ := primeList_spec (labelsNeeded t)
+  have pr' : ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card := by
+    unfold D ds;rw [c];exact pr
+  obtain ⟨w,ew,b,l⟩ := deterministicLabelling ds dn E (by unfold primeLimit;positivity)
+    (vertexOrder t) (vertexOrder_nd t) av dv pr' sz distinct deg
+  rw [eq] at ew
+  exact ⟨E,ag,w,ew,b,l⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
