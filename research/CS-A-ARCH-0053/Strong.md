@@ -442,5 +442,17 @@ routine copies the second operand once per unit of the first.
 prepared framed list of incident ranks, starting at one. At most
 three distinct incident edges contribute, so the product is at most
 H³ for H = primeLimit(s). The transition bound includes repeated
-table reads and accumulator updates. Producing those rank lists on
-the machine and choosing the extra weight multipliers remain open.
+table reads and accumulator updates.
+
+### From incidence bits to a vertex product
+
+For s ordered edges, supply their incidence bits in reverse order.
+A unary countdown gives the zero-based rank after each decrement.
+On a set bit the machine copies that rank into a framed record,
+restores the countdown and prepends the record to the accumulator.
+Descending traversal therefore produces increasing ranks, including
+a correctly framed zero when the first edge is incident. The prefix
+invariant in `scanRanks_run` bounds the scan by s(4s+9)+1 transitions.
+`maskProduct_run` composes this scan with the product routine and
+preserves the prime table and continuation. Generating the masks
+from the input and choosing the weight multipliers remain open.

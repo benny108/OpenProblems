@@ -5120,3 +5120,105 @@ theorem vertexProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
   rw [mul_one] at r
   exact ⟨k,b.trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ size) _),r⟩
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def reloadCount := Code.loop (fun h => h 2 == some true)
+  (.atom fun h => ![true :: keep h 0,keep h 1,[]])
+
+theorem reloadCount_run (n : ℕ) (r a b : Word) :
+    Runs reloadCount ![r,a,unary n ++ b] ![List.replicate n true ++ r,a,false :: b] (2*n+1) := by
+  induction n generalizing r with
+  | zero => exact Runs.stop rfl
+  | succ n ih =>
+    rw [show 2*(n+1)+1 = 1+1+(2*n+1) by omega]
+    have e : Runs (.atom fun h => ![true :: keep h 0,keep h 1,[]])
+        ![r,a,unary (n+1) ++ b] ![true :: r,a,unary n ++ b] 1 := by
+      apply atomEq
+      funext i
+      fin_cases i <;> cases a <;> cases r <;> simp [applyTop,keep,heads,unary,List.replicate_succ]
+    rw [List.replicate_succ',List.append_assoc]
+    exact Runs.more (by simp [heads,unary,List.replicate_succ]) e (ih _)
+
+def emitRank := Code.loop (fun h => h 2 == some true)
+  (.seq (.atom fun h => ![keep h 0,false :: keep h 1,[false]])
+    (.seq (transfer true) (.seq reloadCount (push [] [true] []))))
+
+theorem emitRank_run (n : ℕ) (r a b : Word) (x : Bool) :
+    ∃ k ≤ 4*n+6, Runs emitRank ![unary n ++ r,a,x :: b]
+      ![unary n ++ r,if x then true :: (unary n ++ a) else a,false :: b] k := by
+  cases x with
+  | false => exact ⟨1,by omega,Runs.stop rfl⟩
+  | true =>
+    have e : Runs (.atom fun h => ![keep h 0,false :: keep h 1,[false]])
+        ![unary n ++ r,a,true :: b] ![unary n ++ r,false :: a,false :: b] 1 := by
+      apply atomEq
+      funext i
+      generalize unary n ++ r = w
+      fin_cases i <;> cases a <;> cases w <;> rfl
+    have q := transfer_run true n r (false :: a) (false :: b)
+    have u (w : Word) : List.replicate n true ++ false :: w = unary n ++ w := by simp [unary]
+    simp only [ite_true,u] at q
+    have z := reloadCount_run n (false :: r) (unary n ++ a) b
+    rw [u] at z
+    have p := push_run [] [true] [] (unary n ++ r) (unary n ++ a) (false :: b)
+    exact ⟨_,by omega,Runs.more rfl (Runs.seq e (Runs.seq q (Runs.seq z p))) (Runs.stop rfl)⟩
+
+def scanRanks := Code.loop (fun h => h 0 == some true)
+  (.seq dropHead (.seq emitRank (.atom fun h => ![keep h 0,keep h 1,[]])))
+
+theorem scanRanks_run (h : 0 ∉ counts t) (v : Vertex t) (r : Word)
+    (n : ℕ) (hn : n ≤ (edgeOrder t).length) (a : Word) :
+    let js := (edgeOrder t).take n
+    let f := fun j => decide (v ∈ expanded h j)
+    ∃ k ≤ n*(4*n+9)+1, Runs scanRanks ![unary n ++ r,a,(js.map f).reverse]
+      ![false :: r,(js.filter f).flatMap (fun j => true :: unary ((edgeRank h).symm j).val) ++ a,[]] k := by
+  induction n generalizing a with
+  | zero => exact ⟨1,by omega,Runs.stop rfl⟩
+  | succ n ih =>
+    let f := fun j => decide (v ∈ expanded h j)
+    have lt : n < (edgeOrder t).length := hn
+    let j := (edgeOrder t)[n]
+    let b := (((edgeOrder t).take n).map f).reverse
+    let w := if f j then true :: (unary n ++ a) else a
+    have d : Runs dropHead ![unary (n+1) ++ r,a,f j :: b] ![unary n ++ r,a,f j :: b] 1 := by
+      apply atomEq
+      funext i
+      fin_cases i <;> cases a <;> simp [applyTop,keep,heads,unary,List.replicate_succ]
+    obtain ⟨k,hk,q⟩ := emitRank_run n r a b (f j)
+    have p : Runs (.atom fun h => ![keep h 0,keep h 1,[]])
+        ![unary n ++ r,w,false :: b] ![unary n ++ r,w,b] 1 := by
+      apply atomEq
+      funext i
+      generalize unary n ++ r = l
+      fin_cases i <;> cases l <;> cases w <;> rfl
+    obtain ⟨m,hm,u⟩ := ih lt.le w
+    have rank : ((edgeRank h).symm j).val = n := by
+      let i : Fin (labelsNeeded t) := ⟨n,by rw [← edge_length h];exact lt⟩
+      exact congrArg Fin.val ((edgeRank h).symm_apply_apply i)
+    dsimp only
+    rw [List.take_succ_eq_append_getElem lt,List.map_append,List.reverse_append,
+      List.filter_append,List.flatMap_append,List.append_assoc]
+    have ew : ([j].filter f).flatMap (fun y => true :: unary ((edgeRank h).symm y).val) ++ a = w := by
+      cases e : f j <;> simp [List.filter,e,w,rank]
+    rw [ew]
+    exact ⟨_,by nlinarith, Runs.more (by simp [heads,unary,List.replicate_succ])
+      (Runs.seq d (Runs.seq q p)) u⟩
+
+def maskProduct := Code.seq scanRanks (.seq dropHead (.seq (push (unary 1) [] []) foldRanks))
+
+theorem maskProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    let s := labelsNeeded t
+    ∃ k ≤ s*(4*s+9)+3+(3*(stepCost s ((primeLimit s)^3)+2)+1),
+      Runs maskProduct ![unary s ++ primeOutput t,false :: a,
+        ((edgeOrder t).map fun j => decide (v ∈ expanded h j)).reverse]
+        ![unary (factorProduct h (incident h v)) ++ primeOutput t,false :: a,[]] k := by
+  obtain ⟨k,hk,q⟩ := scanRanks_run h v (primeOutput t) (edgeOrder t).length le_rfl (false :: a)
+  rw [List.take_length,edge_length h] at q
+  rw [edge_length h] at hk
+  obtain ⟨m,hm,u⟩ := vertexProduct_run h v a
+  dsimp only
+  exact ⟨_,by omega,Runs.seq q (Runs.seq (drop_run false _ _)
+    (Runs.seq (push_run (unary 1) [] [] _ _ []) u))⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
