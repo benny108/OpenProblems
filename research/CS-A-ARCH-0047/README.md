@@ -54,3 +54,26 @@ Take c=floor(min(M/(16A), sqrt(M/(32w)))) and i=floor(M/(8Ac)). Clip to the actu
 Here P/G ≤ 2w and 32wc² ≤ M. Every schedule must pay at least Q₀/2 even when all columns share the same sparse mask, since at least K/2 activation positions per row are used. Using c ≥ min(M/(16A), sqrt(M/(32w)))/2, the excess is at most the larger of 128 A² J/M and 8 sqrt(32) A J sqrt(w/M). The two inequalities above give a conservative factor of 2306 including compulsory traffic. Thus the construction matches the order of the lower bound with no divisibility constraint on B or N.
 
 Run python3 test_communication.py for 3,456 integer checks. The factor is a proof bound, not an empirical speedup. The construction and bound concern HBM communication only. Finite SRAM throughput and dequantization scheduling require separate timing analysis.
+
+## Timing with finite decoding throughput
+
+The following comparison is for the classical graph above with explicit ports. Let H and R be HBM and SRAM bits per tick, F the useful MAC rate, and D the rate of producing individual decoded values, all positive. A decoder output must be materialized or forwarded before use. A carried or reloaded decoded value occupies A bits. Each MAC consumes at least one A-bit activation port read. The upper construction budgets five A-bit transfers per MAC (activation, weight, accumulator read and write, and sparse position), four per decode (packed reads and decoded writes including metadata), plus one SRAM bit per HBM bit. The model allows serialized service at the specified rates with no extra fixed latency. No cross-MAC activation broadcast, address overhead, scale traffic or numerical conversion beyond decoding is modeled.
+
+### Coupled lower bound
+
+Let e=H/D and p=max(w,min(A,floor(e))). Let L be the live weights, J=BL, Z=AJ, Q the HBM bits and d the number of decoded values. All schedules have d≥L. If p=w, use the communication lower bound as is. Otherwise charge Q+pd, splitting a trace into phases at M charged units as before. In a phase every distinct live weight used must be decoded within that phase or present as an A-bit decoded value at entry or received in decoded form. Thus p times the number of distinct live weights is bounded by initial occupancy plus HBM traffic plus decoder charges. Original packed weights present at entry still require a decode. This argument assumes individual instructions are charged separately, each at most M. The same projection proof gives
+
+    p Z² ≤ 108 M (Q+pd)².
+
+For a lower time bound T take the maximum of the communication bound divided by H, L/D, J/F, Z/R, and ceil(sqrt(p Z²/(108M))) divided by H+pD (by H alone when p=w). The ceiling uses the integrality of charged traffic. Consequently U=HT satisfies p Z² ≤ 432 M U² since pD ≤ H when p>w. Also AZ ≤ 18 M U.
+
+### Two schedules
+
+Use c=min(floor(M/(16A)),floor(sqrt(M/(32p)))). Let V=BKN ≤ 2J. The common baseline of compulsory full-array reads, final stores and one decode per live weight costs at most 3U HBM-equivalent bits. Denote extra HBM and decoder charges by E, using conversion rate e per decoded value.
+
+* For e<A, retain the output and use i=floor(M/(8Ac)) rows. The footprint bound above leaves room for one A-bit decoder result. Extra activation traffic is at most AV/c. Extra weight reads and decoding cost at most 4pV/i since the packed group costs at most 2p bits per original matrix entry and e<2p. As i≥M/(16Ac) and 32pc²≤M, this term is at most 2AV/c.
+* For e≥A, p=A and c=floor(sqrt(M/(32A))). Retain c groups by c columns of decoded weights and scan all B rows, spilling partial outputs between group tiles in reduction order. Each sparse group occupies two values plus four decoded index bits. The footprint is at most 4Ac²+5Ac+4A ≤ M. Decode once. Extra activation reads are at most AV/c and extra accumulator transfers are at most 2AV/c.
+
+Both constructions give Ec≤6Z. The floor in c implies either M≤32Ac or M≤128pc². Substitution into the respective lower bounds gives E≤3456U. For the port budget note that HBM traffic is at most 14Z (baseline traffic at most 8Z and excess at most 6Z), and d≤J. The serialized time is therefore at most (3459+23+1)T=3483T. This conservative comparison establishes matching orders within the stated port model. It makes no claim of a hardware-independent crossover or of an observed speedup.
+
+Timing.lean checks the two excess-charge implications and the final constant comparisons. The mapping from physical operations to these hypotheses is the argument above. Run python3 test_timing.py for 4,860 small checks against explicit tile traversals. The implementation returns both time bounds and the selected schedule.
