@@ -258,3 +258,54 @@ budgets 0–4, the joint bound equalled the oracle 2,391 times and improved
 the slot bound 514 times. The tests force rounding before fallback for
 positive nontrivial budgets, reject four invalid certificates and check a
 130-edge h=64 LP. These are small-instance checks, not corpus measurements.
+
+## A repeated-grammar forest relaxation with constructive decoding
+
+Call forest_lp.forest(s,k) for a legal plan and a certified upper bound.
+Equality of the two gains proves instance optimality. The method uses
+a polynomial-size LP over repeated words and their occurrences. The
+current implementation builds dense families of interval constraints,
+so it is intended for small strings.
+
+Normalize a parse of an optimal plan by retaining one binary split per
+distinct internal expansion. Recursively rebuild each final token with
+these splits. Children are shorter and every required nonsingleton word
+already occurred in the original grammar. This preserves the final tiling
+and the number of internal nodes, with at most k distinct rules. Delete
+nodes whose expansion occurs only once, promoting their children to roots.
+A repeated parent has repeated children because identical expansions now
+use identical splits and equal-length nodes cannot nest. Hence this leaves
+a forest closed under descendants. Each deleted node costs one distinct
+rule. If N nodes and R rules remain, OPT ≤ k+N−R.
+
+Create an activation for each split of each word with two disjoint copies
+and a node variable per split and start, all in [0,1]. Maximize k plus
+nodes minus activations. Require at most one split per word and at most k
+activations. A split requires both nonsingleton child words to be active.
+Its occurrences are bounded by its activation even when summed over
+any overlapping clique, and must total at least twice its activation.
+Each child occurrence can be consumed at most once. At each position,
+total covering root mass (nodes minus uses by parents) is at most one.
+The normalized forest provides a feasible integral witness, proving the
+upper bound. As in Dual370.lean, use nonnegative rationalized multipliers
+and pay the positive residual of every column. No exact LP optimum is
+needed for this upper bound. Round down and cap at input length minus one
+for nonempty strings.
+
+For a constructive lower bound, repeatedly choose a ready split by total
+word activation, then split activation and length. Reparse each dictionary
+prefix by shortest tiling, expand backwards to recover the used merge steps,
+and fill remaining budget with singleton replacements. Keep the best plan
+including the previous solve baseline. The activation order is heuristic.
+Forest371.lean checks singleton accounting and the completion inequality
+given the counting hypotheses. Normalization, LP construction and decoding
+are paper arguments, not fully formalized.
+
+Run python3 test_forest_lp.py. For binary lengths 0–8 and budgets 0–4 all
+2,555 returned plans and bounds matched the exhaustive oracle, including
+the 164 previous joint-bound gaps. The test separately checks inverse
+expansion and budget on this range.
+For all 4,608 additional binary cases of lengths 9 and 10 with budgets
+2–4, the constructed gain and upper bound also matched the exhaustive
+oracle. These finite checks do not establish an unrestricted approximation
+guarantee or integrality of the relaxation.
