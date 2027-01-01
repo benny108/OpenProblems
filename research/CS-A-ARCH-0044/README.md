@@ -53,3 +53,32 @@ PlacementGap.lean verifies the equivalence between exact packing of vertex fiber
 ## Combined proof for the proposed statement
 
 Full.lean includes the proposed formalization in [PR 3380](https://github.com/BoundlessResearch/OpenProblems/pull/3380). The connection theorem links the clique duration inequalities to actual negative residuals on closed walks by testing both directions of each arc. BR.solution combines the gap, strict test, path envelope and buffer results. The local Lean audit uses propext, Classical.choice and Quot.sound. The formal reduction assumes nonempty partitions. The general idle-allowed approximation question remains separate.
+
+## Idle processors and ordered placement
+
+With unused processors allowed, the nonempty-part reduction does not apply.
+Idle.lean proves the load accounting inequality for integer units (scale rational
+times by a common denominator). Every processor has a unit-lag loop, hence
+any feasible period T satisfies W ≤ PT for total work W. Placing everything
+on one processor removes cross edges and attains W, a P-approximation.
+
+A stronger constructor takes strongly connected components in a fixed
+topological order, with integer block weights. Run python3 ordered.py for
+5,460 exhaustive small comparisons with monotone assignments and cycle tests.
+Each processor receives a contiguous segment. All cross arcs go forward,
+so the period equals the peak load regardless of latency. At a fixed cap,
+greedy extends each segment as far as possible. By induction its first k
+segments cover at least as long a prefix as any feasible k segments, since
+dropping a prefix cannot increase the remaining cost. Binary search therefore
+finds the exact ordered optimum in O(n log(W+2)) arithmetic operations for n blocks.
+
+Let M be the largest block weight and B=(W+(P−1)M)/P. If greedy at B
+started segment P+1, each of the first P segment costs plus the first job
+of its successor would exceed B. Summing counts at most W+(P−1)M, a
+contradiction. Thus the period is at most B. For a DAG, M is a single job
+and the unrestricted optimum is at least max(W/P,M), giving factor 2−1/P.
+The same factor holds if every cross latency is at least M times the
+largest edge lag. Indeed splitting an SCC creates a closed processor walk
+of cross arcs (contract consecutive equal processors), each of ratio at least
+M. Otherwise an unsplit largest SCC forces load at least M. This argument
+is on paper. Idle.lean proves only the general load inequality.
