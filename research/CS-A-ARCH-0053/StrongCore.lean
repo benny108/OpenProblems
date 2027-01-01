@@ -10408,3 +10408,249 @@ theorem gapOfCompiler (compiler : ∀ k : ℕ, ∃ (m : Machine) (d : ℕ),
   exact ⟨x,by rw [enc];exact run n A a hn ha tot,ok⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def digitWord (bs : Word) := frameAux bs ++ [false]
+def digitRow (x : ℕ) := digitWord x.bits
+
+theorem digitCons (b : Bool) (bs r : Word) :
+    digitWord (b::bs) ++ r = true :: b :: (digitWord bs ++ r) := by
+  simp [digitWord,frameAux]
+
+def takeBits := Code.loop (fun h => h 1 == some true)
+  (.atom fun h => ![[],[],keep h 0 ++ keep h 2])
+
+theorem takeBits_run (bs r a b : Word) :
+    Runs takeBits ![bs ++ r,unary bs.length ++ a,b]
+      ![r,false :: a,bs.reverse ++ b] (2*bs.length+1) := by
+  induction bs generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    rw [List.length_cons,List.cons_append,List.reverse_cons,List.append_assoc,
+      show unary (xs.length+1) ++ a = true :: (unary xs.length ++ a) by simp [unary,List.replicate_succ],
+      show 2*(xs.length+1)+1 = 1+1+(2*xs.length+1) by omega]
+    refine Runs.more rfl (atomEq ?_) (ih (x::b))
+    funext i;fin_cases i <;> cases b <;> rfl
+
+def unpackBinary := Code.seq (emitNumber []) takeBits
+
+theorem unpackBinary_run (x : ℕ) (r a : Word) :
+    Runs unpackBinary ![binary x ++ r,a,[]]
+      ![r,false :: a,x.bits.reverse] (4*x.bits.length+4) := by
+  have q := takeBits_run x.bits r a []
+  rw [List.append_nil] at q
+  rw [binary,List.append_assoc,show 4*x.bits.length+4 =
+    1+(2*x.bits.length+2)+(2*x.bits.length+1) by omega]
+  exact Runs.seq (emitNumber_run _ [] _ _) q
+
+def frameBinary (low : Word) := Code.seq unpackBinary
+  (.seq (permCode flip01 packFlags) (push [] (frameAux low) []))
+
+theorem frameBinary_run (x : ℕ) (low r a : Word) :
+    Runs (frameBinary low) ![binary x ++ r,a,[]]
+      ![r,digitWord (low ++ x.bits) ++ a,[]] (6*x.bits.length+6) := by
+  have q := perm_run _ flip01_inv (packFlags_run x.bits (false :: a) r)
+  have e (x y z : Word) : ![x,y,z] ∘ flip01 = ![y,x,z] := by funext i;fin_cases i <;> rfl
+  rw [e,e] at q
+  rw [show 6*x.bits.length+6 = 4*x.bits.length+4+(2*x.bits.length+1+1) by omega,
+    show digitWord (low ++ x.bits) ++ a = frameAux low ++ (frameAux x.bits ++ false :: a)
+      by simp [digitWord,frameAux,List.flatMap_append,List.append_assoc]]
+  exact Runs.seq (unpackBinary_run x r a) (Runs.seq q (push_run [] (frameAux low) [] r _ []))
+
+theorem shiftThree (x : ℕ) (hx : 0 < x) (b c d : Bool) :
+    (Nat.bit b (Nat.bit c (Nat.bit d x))).bits = b::c::d::x.bits := by
+  rw [Nat.bits_append_bit _ _ (by cases c <;> cases d <;> simp [Nat.bit,hx.ne']),
+    Nat.bits_append_bit _ _ (by cases c <;> cases d <;> simp [Nat.bit,hx.ne']),
+    Nat.bits_append_bit _ _ (by omega)]
+
+theorem octupleBits (x : ℕ) (hx : 0 < x) :
+    (8*x).bits = [false,false,false] ++ x.bits ∧
+    (8*x+2).bits = [false,true,false] ++ x.bits ∧
+    (8*x+4).bits = [false,false,true] ++ x.bits := by
+  have u := shiftThree x hx false false false
+  have v := shiftThree x hx false true false
+  have w := shiftThree x hx false false true
+  simp only [Nat.bit] at u v w
+  rw [show 8*x = 2*(2*(2*x)) by ring,show 2*(2*(2*x))+2 = 2*(2*(2*x)+1) by ring,
+    show 2*(2*(2*x))+4 = 2*(2*(2*x+1)) by ring]
+  exact ⟨u,v,w⟩
+
+
+def frameItems := Code.loop (fun h => (h 0).isSome) (frameBinary [false,false,false])
+def digitStream (xs : List ℕ) := xs.reverse.flatMap digitRow
+
+theorem frameItems_run (xs : List ℕ) (pos : ∀ x ∈ xs,0 < x) (a : Word) :
+    ∃ k ≤ 7*(xs.flatMap binary).length+1, Runs frameItems ![xs.flatMap binary,a,[]]
+      ![[],digitStream (xs.map fun x => 8*x) ++ a,[]] k := by
+  induction xs generalizing a with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons x xs ih =>
+    obtain ⟨_,l,p⟩ := ih (fun i hi => pos i (by simp [hi])) (digitRow (8*x) ++ a)
+    have u := frameBinary_run x [false,false,false] (xs.flatMap binary) a
+    rw [← (octupleBits x (pos x (by simp))).1] at u
+    have e : (binary x ++ xs.flatMap binary).head?.isSome = true := by
+      unfold binary unary
+      cases x.bits.length <;> simp [List.replicate_succ]
+    have h : (binary x).length = 2*x.bits.length+1 := by simp [binary,unary];omega
+    rw [List.flatMap_cons,List.length_append,h,List.map_cons,digitStream,List.reverse_cons,
+      List.flatMap_append,List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc]
+    exact ⟨_,by omega,Runs.more e u p⟩
+
+def frameBatch := Code.seq (push [] (digitRow 2) [])
+  (.seq (frameBinary [false,false,true]) frameItems)
+
+theorem frameBatch_run (A : ℕ) (ha : 0 < A) (xs : List ℕ) (pos : ∀ x ∈ xs,0 < x) :
+    ∃ k ≤ 7*(binary A ++ xs.flatMap binary).length+2, Runs frameBatch
+      ![binary A ++ xs.flatMap binary,[],[]] ![[],digitStream (gapRows A xs),[]] k := by
+  have u := frameBinary_run A [false,false,true] (xs.flatMap binary) (digitRow 2 ++ [])
+  rw [← (octupleBits A ha).2.2] at u
+  obtain ⟨_,l,p⟩ := frameItems_run xs pos (digitRow (8*A+4) ++ (digitRow 2 ++ []))
+  have eq : digitStream (gapRows A xs) =
+      digitStream (xs.map fun x => 8*x) ++ (digitRow (8*A+4) ++ (digitRow 2 ++ [])) := by
+    simp [digitStream,gapRows,List.append_assoc]
+  rw [eq,List.length_append,show (binary A).length = 2*A.bits.length+1 by simp [binary,unary];omega]
+  exact ⟨_,by omega,Runs.seq (push_run [] (digitRow 2) [] _ [] []) (Runs.seq u p)⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def digitUpdate (x y f : Bool) := if x == y then f else y
+
+def digitLess : Word → Word → Bool → Bool
+  | [],[],f => f
+  | [],_::_,_ => true
+  | _::_,[],_ => false
+  | x::xs,y::ys,f => digitLess xs ys (digitUpdate x y f)
+
+theorem digitLess_spec (x y : ℕ) (f : Bool) :
+    digitLess x.bits y.bits f = (decide (x<y) || (decide (x=y) && f)) := by
+  induction x using Nat.binaryRec' generalizing y f with
+  | zero =>
+    induction y using Nat.binaryRec' with
+    | zero => rfl
+    | bit b y h =>
+      rw [Nat.bits_append_bit _ _ h]
+      cases b <;> simp [digitLess,Nat.bit]; (simp at h;omega)
+  | bit b x hx ih =>
+    rw [Nat.bits_append_bit _ _ hx]
+    induction y using Nat.binaryRec' with
+    | zero => cases b <;> simp [digitLess,Nat.bit]; (simp at hx;omega)
+    | bit c y hy =>
+      rw [Nat.bits_append_bit _ _ hy,digitLess,ih]
+      apply Bool.eq_iff_iff.mpr
+      cases b <;> cases c <;> cases f <;> simp [Nat.bit,digitUpdate] <;> omega
+
+def compareDigits := Code.loop (fun h => h 0 == some true && h 1 == some true)
+  (.seq (.atom fun h => ![[],[],keep h 2])
+    (.atom fun h => ![[],[],[digitUpdate (h 0 |>.getD false) (h 1 |>.getD false) (h 2 |>.getD false)]]))
+
+def endCompare := Code.atom fun h => ![keep h 0,keep h 1,
+  [if h 0 == some true then false else if h 1 == some true then true else (h 2).getD false]]
+
+theorem compareDigits_run (xs ys : Word) (f : Bool) (r a : Word) :
+    ∃ k u v, k+(digitWord u ++ r).length+(digitWord v ++ a).length ≤ 4*(xs.length+ys.length)+r.length+a.length+4 ∧
+      Runs (.seq compareDigits endCompare) ![digitWord xs ++ r,digitWord ys ++ a,[f]]
+        ![digitWord u ++ r,digitWord v ++ a,[digitLess xs ys f]] k := by
+  induction xs generalizing ys f with
+  | nil =>
+    cases ys with
+    | nil => exact ⟨1+1,[],[],by simp [digitWord,frameAux];omega,Runs.seq (Runs.stop rfl)
+        (by apply atomEq;funext i;fin_cases i <;> rfl)⟩
+    | cons y ys =>
+      rw [digitCons]
+      exact ⟨1+1,[],y::ys,
+        by simp [digitWord,frameAux,List.length_flatMap];omega,
+        Runs.seq (Runs.stop rfl) (by apply atomEq;funext i;fin_cases i <;> rfl)⟩
+  | cons x xs ih =>
+    rw [digitCons]
+    cases ys with
+    | nil =>
+      exact ⟨1+1,x::xs,[],
+        by simp [digitWord,frameAux,List.length_flatMap];omega,
+        Runs.seq (Runs.stop rfl) (by apply atomEq;funext i;fin_cases i <;> rfl)⟩
+    | cons y ys =>
+      rw [digitCons,digitLess]
+      obtain ⟨k,u,v,l,p⟩ := ih ys (digitUpdate x y f)
+      cases p with
+      | seq p q =>
+        rw [List.length_cons,List.length_cons]
+        refine ⟨_,u,v,?_,Runs.seq (Runs.more rfl (Runs.seq (t:=![x :: (digitWord xs ++ r),y :: (digitWord ys ++ a),[f]]) (atomEq ?_) (atomEq ?_)) p) q⟩
+        · omega
+        · funext i;fin_cases i <;> rfl
+        · funext i;fin_cases i <;> rfl
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def stripDigits := Code.loop (fun h => h 0 == some true)
+  (.seq dropHead (.atom fun h => ![[],keep h 1,keep h 0 ++ keep h 2]))
+
+theorem stripDigits_run (bs r a b : Word) :
+    Runs stripDigits ![digitWord bs ++ r,a,b]
+      ![false :: r,a,bs.reverse ++ b] (3*bs.length+1) := by
+  induction bs generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    rw [digitCons,List.length_cons,List.reverse_cons,List.append_assoc,
+      show 3*(xs.length+1)+1 = 1+(1+1)+(3*xs.length+1) by omega]
+    refine Runs.more rfl (Runs.seq (t:=![x :: (digitWord xs ++ r),a,b]) (atomEq ?_) (atomEq ?_)) (ih (x::b))
+    · funext i;fin_cases i <;> cases a <;> cases b <;> rfl
+    · funext i;fin_cases i <;> cases a <;> cases b <;> rfl
+
+def moveDigits := Code.seq stripDigits (.seq (.atom fun h => ![[],false :: keep h 1,keep h 2])
+  (permCode flip01 packFlags))
+
+theorem moveDigits_run (bs r a : Word) :
+    Runs moveDigits ![digitWord bs ++ r,a,[]] ![r,digitWord bs ++ a,[]] (5*bs.length+3) := by
+  have p := stripDigits_run bs r a []
+  rw [List.append_nil] at p
+  have q := perm_run _ flip01_inv (packFlags_run bs (false :: a) r)
+  have e (x y z : Word) : ![x,y,z] ∘ flip01 = ![y,x,z] := by funext i;fin_cases i <;> rfl
+  rw [e,e] at q
+  rw [show 5*bs.length+3 = 3*bs.length+1+(1+(2*bs.length+1)) by omega,
+    show digitWord bs ++ a = frameAux bs ++ false :: a by simp [digitWord,List.append_assoc]]
+  refine Runs.seq p (Runs.seq (atomEq ?_) q)
+  funext i;fin_cases i <;> cases a <;> cases bs.reverse <;> rfl
+
+def cleanDigitTail := Code.loop (fun h => h 1 == some true) (.seq popOne popOne)
+theorem cleanDigitTail_run (xs r a b : Word) :
+    Runs cleanDigitTail ![r,digitWord xs ++ a,b] ![r,false :: a,b] (3*xs.length+1) := by
+  induction xs with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    rw [digitCons,List.length_cons,show 3*(xs.length+1)+1 = 1+(1+1)+(3*xs.length+1) by omega]
+    exact Runs.more rfl (Runs.seq (popAny true _ _ _) (popAny x _ _ _)) ih
+
+def checkDigitOrder := Code.seq moveDigits (.seq (push [] [] [false])
+  (.seq (permCode flip01 (.seq compareDigits endCompare)) (.seq cleanDigitTail
+    (.atom fun h => ![keep h 0,keep h 2,[]]))))
+
+theorem digitSize (bs : Word) : (digitWord bs).length = 2*bs.length+1 := by
+  simp [digitWord,frameAux,List.length_flatMap];omega
+
+theorem checkDigitOrder_run (x y : ℕ) (r a : Word) :
+    let w := digitRow x ++ (digitRow y ++ r)
+    ∃ k ≤ 300*w.length+300, Runs (replayMain checkDigitOrder)
+      ![w,a,[]] ![w,decide (x<y) :: a,[]] k := by
+  obtain ⟨_,u,v,l,p⟩ := compareDigits_run x.bits y.bits false a r
+  rw [digitLess_spec,Bool.and_false,Bool.or_false] at p
+  have q := perm_run _ flip01_inv p
+  have e (i j z : Word) : ![i,j,z] ∘ flip01 = ![j,i,z] := by funext i;fin_cases i <;> rfl
+  rw [e,e] at q
+  have z : Runs (.atom fun h => ![keep h 0,keep h 2,[]])
+      ![digitWord v ++ r,false :: a,[decide (x<y)]] ![digitWord v ++ r,decide (x<y) :: a,[]] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases digitWord v ++ r <;> rfl
+  have j : ∃ k, Runs checkDigitOrder ![digitRow x ++ (digitRow y ++ r),a,[]]
+      ![digitWord v ++ r,decide (x<y) :: a,[]] k ∧ k+2*(digitWord v ++ r).length ≤
+        20*(x.bits.length+y.bits.length+r.length)+30 := by
+    refine ⟨_,Runs.seq (moveDigits_run x.bits _ a) (Runs.seq (push_run [] [] [false] _ _ [])
+      (Runs.seq q (Runs.seq (cleanDigitTail_run u _ _ _) z))),?_⟩
+    simp only [List.length_append,digitSize] at l ⊢
+    omega
+  obtain ⟨_,c,d⟩ := j
+  obtain ⟨_,m,t⟩ := replayMain_run c rfl
+  refine ⟨_,?_,t⟩
+  simp only [digitRow,List.length_append,digitSize] at d m ⊢
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

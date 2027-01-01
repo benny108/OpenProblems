@@ -936,3 +936,20 @@ Theorem gapWire verifies these inequalities for the actual sorted
 batch and its exact binary serialization. Theorem gapOfCompiler is
 conditional on constructing a polynomial-time machine for gapWord.
 That binary compiler remains outstanding.
+
+### Binary framing and comparison
+
+frameBatch_run converts the positive A field and item fields into
+framed rows in reverse order. Each data bit has a true marker and
+each field ends in false. With least significant bits first, inserting
+three low bits constructs 8x, 8x + 2 or 8x + 4 without enumerating x.
+The batch pass takes at most seven times the input suffix length plus
+two transitions. The leading field for the item count is separate.
+
+digitLess_spec uses a single flag for the order of the already-read
+low bits. A differing higher bit replaces that flag. If only one
+canonical expansion has bits left, that number is larger. The
+three-stack program checkDigitOrder_run returns the strict comparison
+and restores both operands and the suffix. Its cost bound is linear
+in the framed input tape length. These routines still need to be
+composed with binary sorting and serialization.
