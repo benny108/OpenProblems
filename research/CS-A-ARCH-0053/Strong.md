@@ -190,8 +190,14 @@ adjacent clones to private pairs leaves exactly one external position.
 Conversely, skipping any desired position via Fin.succAbove supplies
 such an assignment. Theorem `cloneSelection` lifts this equivalence to
 every label for any fixed selection of original triples. This step
-models the pairs by their endpoint choices. The explicit expanded
-triple family and its degree bound still need formalization.
+models the pairs by their endpoint choices. Theorem
+`Expansion.expandedStructure` constructs the explicit triple family
+from occurrence enumerations and verifies size three, distinctness
+and degree at most three. At a clone the three possible incident
+triples have different tags (original, left endpoint, right endpoint).
+A private element admits only the two endpoint tags. Connecting exact
+covers of this family to the endpoint-choice predicate remains open
+in the formalization.
 
 These are mathematical existence and size results. Lean does not
 yet verify the conversion of arbitrary 3-PARTITION inputs to these

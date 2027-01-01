@@ -1699,3 +1699,123 @@ theorem cloneSelection {V J : Type} (F : J → Finset V)
     have eq := u ((occ v).symm ⟨j,b⟩) (by simpa using a)
     rw [← eq,Equiv.apply_symm_apply]
 end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+namespace Expansion
+variable {C B J : Type} [Fintype C] [DecidableEq J] [DecidableEq C] [DecidableEq B]
+variable (owner : C → J) (edge : Bool → B → C)
+
+def triple : J ⊕ (B × Bool) → Finset (C ⊕ (B × Bool))
+  | .inl j => (univ.filter fun c => owner c = j).image Sum.inl
+  | .inr (b,s) => {.inl (edge s b), .inr (b,false), .inr (b,true)}
+
+@[simp] theorem cloneIn (c : C) (j : J) :
+    Sum.inl c ∈ triple owner edge (.inl j) ↔ owner c = j := by simp [triple]
+
+@[simp] theorem cloneAt (c : C) (b : B) (s : Bool) :
+    Sum.inl c ∈ triple owner edge (.inr (b,s)) ↔ c = edge s b := by simp [triple]
+
+@[simp] theorem privateAt (b d : B) (s t : Bool) :
+    Sum.inr (b,t) ∈ triple owner edge (.inr (d,s)) ↔ b = d := by cases t <;> simp [triple]
+
+theorem size (h : ∀ j,(univ.filter fun c => owner c = j).card = 3)
+    (i : J ⊕ (B × Bool)) : (triple owner edge i).card = 3 := by
+  rcases i with j|⟨b,s⟩
+  · rw [triple,card_image_of_injective _ Sum.inl_injective,h]
+  · simp [triple]
+
+def tag : J ⊕ (B × Bool) → Option Bool
+  | .inl _ => none
+  | .inr (_,s) => some s
+
+theorem degree [Fintype J] [Fintype B] (inj : ∀ s,Function.Injective (edge s))
+    (x : C ⊕ (B × Bool)) :
+    (univ.filter fun i => x ∈ triple owner edge i).card ≤ 3 := by
+  have sz : (@univ (Option Bool) _).card = 3 := by simp
+  apply le_trans _ sz.le
+  apply card_le_card_of_injOn tag
+  · exact fun _ _ => mem_univ _
+  intro i hi k hk eq
+  have a := (mem_filter.mp hi).2
+  have z := (mem_filter.mp hk).2
+  rcases i with j|⟨b,s⟩ <;> rcases k with l|⟨d,t⟩ <;> simp [tag] at eq
+  · rcases x with c|⟨r,u⟩
+    · exact congrArg Sum.inl ((cloneIn _ _ _ _ |>.mp a).symm.trans ((cloneIn _ _ _ _).mp z))
+    · simp [triple] at a
+  · subst t
+    rcases x with c|⟨r,u⟩
+    · simp only [cloneAt] at a z
+      rw [inj s (a.symm.trans z)]
+    · simp only [privateAt] at a z
+      rw [a.symm.trans z]
+
+theorem distinct (h : ∀ j,(univ.filter fun c => owner c = j).card = 3)
+    (sep : ∀ b,Function.Injective (fun s => edge s b)) :
+    Function.Injective (triple owner edge) := by
+  have dis (j : J) (b : B) (s : Bool) :
+      triple owner edge (.inl j) ≠ triple owner edge (.inr (b,s)) := by
+    intro eq
+    have a : Sum.inr (b,false) ∈ triple owner edge (.inl j) := by rw [eq];simp
+    simp [triple] at a
+  rintro (j|⟨b,s⟩) (k|⟨d,t⟩) eq
+  · obtain ⟨c,hc⟩ := card_pos.mp (by rw [h j];decide :
+        0 < (univ.filter fun c => owner c = j).card)
+    have a := (mem_filter.mp hc).2
+    have z : Sum.inl c ∈ triple owner edge (.inl k) := by rw [← eq];simp [a]
+    simp only [cloneIn] at z
+    rw [a.symm.trans z]
+  · exact (dis j d t eq).elim
+  · exact (dis k b s eq.symm).elim
+  · have a : Sum.inr (b,false) ∈ triple owner edge (.inr (d,t)) := by rw [← eq];simp
+    simp only [privateAt] at a
+    subst d
+    have z : Sum.inl (edge s b) ∈ triple owner edge (.inr (b,t)) := by rw [← eq];simp
+    simp only [cloneAt] at z
+    rw [sep b z]
+
+variable {V : Type} (n : V → ℕ)
+def endpoint (s : Bool) (b : Σ v, Fin (n v)) : Σ v, Fin (n v + 1) :=
+  ⟨b.1,if s then b.2.succ else b.2.castSucc⟩
+
+theorem endpoint_inj (s : Bool) : Function.Injective (endpoint n s) := by
+  rintro ⟨v,i⟩ ⟨w,j⟩ h
+  obtain rfl : v = w := congrArg Sigma.fst h
+  cases s <;> simp [endpoint] at h <;> rw [h]
+
+theorem endpoint_sep (b : Σ v, Fin (n v)) :
+    Function.Injective (fun s => endpoint n s b) := by
+  intro s t h
+  have e := congrArg (fun x : Σ v, Fin (n v + 1) => x.2.val) h
+  cases s <;> cases t <;> simp [endpoint] at e ⊢
+
+variable [Fintype V] (F : J → Finset V)
+    (occ : ∀ v, Fin (n v + 1) ≃ {j // v ∈ F j})
+
+def original (c : Σ v, Fin (n v + 1)) : J := ((occ c.1) c.2).val
+
+theorem original_size (j : J) :
+    (univ.filter fun c => original n F occ c = j).card = (F j).card := by
+  apply card_bij (fun c _ => c.1)
+  · intro c hc
+    rw [← (mem_filter.mp hc).2]
+    exact ((occ c.1) c.2).property
+  · rintro ⟨v,i⟩ a ⟨w,k⟩ b h
+    change v = w at h
+    subst w
+    have e := (mem_filter.mp a).2.trans (mem_filter.mp b).2.symm
+    have eq : i = k := (occ v).injective (Subtype.ext e)
+    rw [eq]
+  · intro v hv
+    refine ⟨⟨v,(occ v).symm ⟨j,hv⟩⟩,?_,rfl⟩
+    apply mem_filter.mpr
+    exact ⟨mem_univ _,by simp [original]⟩
+
+theorem expandedStructure [Fintype J] [DecidableEq V] (tri : ∀ j,(F j).card = 3) :
+    let T := triple (original n F occ) (endpoint n)
+    (∀ i,(T i).card = 3) ∧ Function.Injective T ∧
+      (∀ x,(univ.filter fun i => x ∈ T i).card ≤ 3) := by
+  have h := fun j => (original_size n F occ j).trans (tri j)
+  exact ⟨size _ _ h,distinct _ _ h (endpoint_sep n),degree _ _ (endpoint_inj n)⟩
+
+end Expansion
+end Boundless.Curated.CS_A_ARCH_0053
