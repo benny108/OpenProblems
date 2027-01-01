@@ -225,3 +225,26 @@ SplitProbe.threeSuffice verifies the reconstruction identities. The
 model interpretation, scaling and same-batch basis argument are in prose.
 
 The exact reconstruction is implemented in probes.py.
+
+## Finite certificates of insufficient probe depth
+
+FiniteTest.lean contains the proposed model from PR #3362 at 3d74041
+followed by proofs of finiteFailure and finiteTest. Here the oracle is
+restricted to the target batch, and the unknown parameters range over
+positive reals. For P legal plans, failure of every depth-n strategy
+on a hardware set has a witness of at most P^(n+1) settings in that set.
+At depth zero take one counterexample per output. At positive depth,
+for each possible first plan choose a response for which no depth-(n−1)
+continuation works. Such a response exists, since otherwise a continuation
+could be chosen for each response. Take the union of the recursively
+obtained witnesses. Any proposed first query has a failing branch in
+this union. The converse follows by restriction.
+
+The bound concerns cardinality, not a fixed test grid. For each finite
+set, enumerate first plans, group settings by equality of the timing
+returned, and solve the residual tests on those groups. At depth zero
+seek one plan meeting every inequality. For rational known intercept
+and tolerance, feasibility of a failing set of bounded cardinality can
+therefore be expressed by a finite Boolean combination of rational
+linear inequalities in its unknown hardware coordinates. This gives
+a decision procedure in principle, without a practical runtime claim.
