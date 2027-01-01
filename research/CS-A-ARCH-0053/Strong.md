@@ -310,3 +310,15 @@ bound is scanCost(m,L) + 4N³ + 6, dominated by (L+2)^14. The latter
 is a convenient clock, not a tight bound. This machine computes the
 candidate flags. Converting those flags into the encoded scheduling
 instance remains to be implemented on the stacks.
+
+`StackCode.canonical_unique` and `members_inj` exclude duplicate
+sets in the increasing stream. For a label v, the incidence mask
+marks the triples containing v. With Q queries, `degree_run` scans
+the candidate bits and a prepared incidence mask in lockstep in
+2Q + 1 transitions. It consumes both streams and leaves the raw
+input and the exact unary count of candidate sets containing v.
+If that count vanishes, `reject_run` proves that packing is impossible
+and returns the fixed negative instance in an additional 2L + 5
+transitions. Positive counts pass through the guard unchanged.
+This is a per-label routine. Mask generation and repetition over
+all labels are outside the proved transition count.

@@ -3151,3 +3151,151 @@ theorem flags_computed (t : Triples) :
     simp only [dataWord,raw,List.flatMap_cons,List.length_append,unary,List.length_replicate]
     omega)))
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def members (q : Query t) : Finset (Fin (3*t.m)) := {q.i,q.j,q.k}
+
+theorem canonical_unique (t : Triples) : (canonical t).Nodup := by
+  unfold canonical
+  refine List.nodup_flatMap.mpr ⟨fun k _ => ?_,List.Pairwise.imp ?_ (List.nodup_finRange _)⟩
+  · refine List.nodup_flatMap.mpr ⟨fun j _ => ?_,List.Pairwise.imp ?_ (List.nodup_finRange _)⟩
+    · apply List.Nodup.map _ (List.nodup_finRange _)
+      intro i l e
+      exact Fin.ext (congrArg (fun q => q.i.val) e)
+    · intro j l ne
+      apply List.disjoint_left.mpr
+      intro q a b
+      obtain ⟨i,_,rfl⟩ := List.mem_map.mp a
+      obtain ⟨u,_,e⟩ := List.mem_map.mp b
+      exact ne (Fin.ext (congrArg (fun q => q.j.val) e.symm))
+  · intro k l ne
+    apply List.disjoint_left.mpr
+    intro q a b
+    obtain ⟨j,_,a⟩ := List.mem_flatMap.mp a
+    obtain ⟨p,_,b⟩ := List.mem_flatMap.mp b
+    obtain ⟨i,_,rfl⟩ := List.mem_map.mp a
+    obtain ⟨u,_,e⟩ := List.mem_map.mp b
+    exact ne (congrArg Query.k e.symm)
+
+theorem increasing {q : Query t} (h : q ∈ canonical t) : q.i < q.j ∧ q.j < q.k := by
+  obtain ⟨k,_,h⟩ := List.mem_flatMap.mp h
+  obtain ⟨j,_,h⟩ := List.mem_flatMap.mp h
+  obtain ⟨i,_,rfl⟩ := List.mem_map.mp h
+  exact ⟨i.isLt,j.isLt⟩
+
+theorem members_inj (q : Query t) (a : q ∈ canonical t)
+    (p : Query t) (b : p ∈ canonical t) (e : members q = members p) : q = p := by
+  obtain ⟨u,v⟩ := increasing a
+  obtain ⟨w,z⟩ := increasing b
+  have h (i) := Finset.ext_iff.mp e i
+  have x := h q.i
+  have y := h q.j
+  have l := h q.k
+  simp [members] at x y l
+  have eq : q.i = p.i ∧ q.j = p.j ∧ q.k = p.k := by omega
+  cases q;cases p;simp_all
+
+def hit (v : Fin (3*t.m)) (q : Query t) := decide (v ∈ members q)
+def selected (v : Fin (3*t.m)) := (canonical t).filter fun q => answer q && hit v q
+
+theorem selected_eq (v : Fin (3*t.m)) :
+    ((selected v).map members).toFinset = t.candidates.filter (fun S => v ∈ S) := by
+  ext S
+  simp only [List.mem_toFinset,List.mem_map,selected,List.mem_filter,Bool.and_eq_true,
+    hit,decide_eq_true_eq,Finset.mem_filter,canonical_cover]
+  unfold members
+  grind
+
+theorem incidences (v : Fin (3*t.m)) :
+    (selected v).length = (t.candidates.filter fun S => v ∈ S).card := by
+  rw [← selected_eq,List.toFinset_card_of_nodup,List.length_map]
+  exact List.Nodup.map_on (fun q a p b => members_inj q (List.mem_filter.mp a).1 p
+    (List.mem_filter.mp b).1) ((canonical_unique t).filter _)
+
+def tally := Code.loop (fun h => (h 1).isSome)
+  (.atom fun h => ![[],[],if h 0 == some true && h 1 == some true then
+    true :: keep h 2 else keep h 2])
+
+theorem tally_run (v : Fin (3*t.m)) (qs : List (Query t)) (r a : Word) :
+    Runs tally ![qs.map answer ++ r,qs.map (hit v),a]
+      ![r,[],List.replicate (qs.filter fun q => answer q && hit v q).length true ++ a]
+      (2*qs.length+1) := by
+  induction qs generalizing a with
+  | nil => exact Runs.stop rfl
+  | cons q qs ih =>
+    rw [List.length_cons,show 2*(qs.length+1)+1 = 1+1+(2*qs.length+1) by omega]
+    simp only [List.map_cons,List.cons_append]
+    unfold tally
+    apply Runs.more rfl (Runs.atom _ _)
+    have e : applyTop (fun h => ![[],[],if h 0 == some true && h 1 == some true then
+        true :: keep h 2 else keep h 2])
+        ![answer q :: (qs.map answer ++ r),hit v q :: qs.map (hit v),a] =
+        ![qs.map answer ++ r,qs.map (hit v),if answer q && hit v q then true :: a else a] := by
+      funext i
+      fin_cases i
+      · rfl
+      · rfl
+      · cases a <;> cases h : answer q <;> cases z : hit v q <;> rfl
+    rw [e,List.filter_cons]
+    split
+    · rw [List.length_cons,List.replicate_succ',List.append_assoc]
+      exact ih _
+    exact ih _
+
+def degreeOf (v : Fin (3*t.m)) := (t.candidates.filter fun S => v ∈ S).card
+
+theorem degree_run (v : Fin (3*t.m)) :
+    Runs tally ![(canonical t).map answer ++ dataWord t,(canonical t).map (hit v),[false]]
+      ![dataWord t,[],unary (degreeOf v)] (2*(canonical t).length+1) := by
+  unfold unary degreeOf
+  rw [← incidences]
+  exact tally_run _ _ _ _
+
+theorem absent_reject (v : Fin (3*t.m)) (zero : degreeOf v = 0) : ¬ packs t := by
+  intro h
+  obtain ⟨p,c⟩ := t.candidateCover.mp h
+  obtain ⟨j,⟨_,a⟩,_⟩ := c v
+  have m : j.val ∈ t.candidates.filter (fun S => v ∈ S) := Finset.mem_filter.mpr ⟨j.property,a⟩
+  exact (Nat.ne_of_gt (Finset.card_pos.mpr ⟨_,m⟩)) zero
+
+def clearInput := Code.loop (fun h => (h 0).isSome) dropHead
+
+theorem clear_run (r : Word) :
+    Runs clearInput ![r,[],[]] ![[],[],[]] (2*r.length+1) := by
+  induction r with
+  | nil => exact Runs.stop rfl
+  | cons x r ih =>
+    rw [List.length_cons,show 2*(r.length+1)+1 = 1+1+(2*r.length+1) by omega]
+    exact Runs.more rfl (drop_run _ _ _) ih
+
+def onZero := Code.loop (fun h => h 2 == some false)
+  (.seq (.atom fun h => ![keep h 0,[],[]])
+    (.seq clearInput (push (encode unary Triples.reject) [] [])))
+
+theorem onZero_run (r : Word) :
+    Runs onZero ![r,[],[false]] ![encode unary Triples.reject,[],[]] (2*r.length+5) := by
+  have pop : applyTop (fun h => ![keep h 0,[],[]]) ![r,[],[false]] = ![r,[],[]] := by
+    funext i;fin_cases i <;> cases r <;> rfl
+  rw [show 2*r.length+5 = 1+(1+(2*r.length+1+1))+1 by omega]
+  refine Runs.more (t:=![encode unary Triples.reject,[],[]]) rfl
+    (Runs.seq (Runs.atom _ _) ?_) (Runs.stop rfl)
+  rw [pop]
+  refine Runs.seq (clear_run r) ?_
+  simpa using push_run (encode unary Triples.reject) [] [] [] [] []
+
+theorem onPositive_run (r : Word) (d : ℕ) (pos : 0 < d) :
+    Runs onZero ![r,[],unary d] ![r,[],unary d] 1 := by
+  cases d with
+  | zero => omega
+  | succ d => exact Runs.stop (by simp [heads,unary,List.replicate_succ])
+
+theorem reject_run (v : Fin (3*t.m)) (z : degreeOf v = 0) :
+    ¬ packs t ∧ Runs (.seq tally onZero)
+      ![(canonical t).map answer ++ dataWord t,(canonical t).map (hit v),[false]]
+      ![encode unary Triples.reject,[],[]]
+      (2*(canonical t).length+1+(2*(dataWord t).length+5)) := by
+  have h := degree_run v
+  rw [z] at h
+  exact ⟨absent_reject v z,Runs.seq h (onZero_run _)⟩
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
