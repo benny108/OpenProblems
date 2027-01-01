@@ -44,7 +44,7 @@ def relax(jobs,free,unit):
     return int(bound),keep,priority
 
 
-def schedule(pages,requests,K,depth=0,*,single=False,hybrid=False):
+def schedule(pages,requests,K,depth=0,*,single=False,hybrid=False,width=None):
     """Return (paid, lower_bound, trace, nodes). depth=None exhausts exceptions."""
     if type(K)!=int or K<=0 or (depth is not None and (type(depth)!=int or depth<0)):
         raise ValueError
@@ -98,6 +98,14 @@ def schedule(pages,requests,K,depth=0,*,single=False,hybrid=False):
             value=sum(j[3] for j in kept)
             if value>best:
                 best,plan=value,kept
+            if best==upper:
+                return best,upper,plan
+        if width is not None:
+            from frontier import frontier
+            v,u,kept=frontier(todo,rem,width)
+            upper=min(upper,u)
+            if v>best:
+                best,plan=v,kept
             if best==upper:
                 return best,upper,plan
         if d==0:

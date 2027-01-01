@@ -81,3 +81,55 @@ feasible costs in 17 cases and raised lower bounds in 85. On two traces
 repeating (0,1,2) 125 times, the original bounds [185,1889] and [235,1465]
 became [1889,1889] and [1465,1465]. The independent resident-set oracle
 confirmed both. These examples improve certification, not feasible cost.
+
+## Bounded-width future-load profiles
+
+Use schedule(pages,requests,K,hybrid=True,width=16) at default branch
+depth zero. This adds a paired restricted and relaxed dynamic program
+when the earlier bounds leave a gap. The implementation adapts the
+bounded-width decision diagram technique to interval loads. It does
+not require one state per capacity unit.
+
+Order intervals by start. A state stores savings so far and the load
+already promised at every time from the current start onward. Drop
+past coordinates before processing a new start. Generate skip and take
+successors, allowing a take only if it fits throughout the interval.
+Discard profiles dominated by another with at least the same savings
+and no greater load at any future time. This is safe because every
+feasible continuation remains feasible and contributes the same extra
+savings. Sorting by decreasing savings then increasing total load lets
+one forward scan suffice for dominance filtering.
+
+Keep at most W states per layer in each pass. The restricted pass drops
+overflow states and stores an actual path for each survivor. The relaxed
+pass combines states from rank W onward into a single profile with
+maximum savings and coordinatewise minimum future loads. These coordinates
+need not occur together in any solution. Never decode a plan from this
+pass. By induction each exact prefix has a dominating relaxed state,
+since time restriction, extension and the merge all preserve domination.
+The final relaxed savings bound therefore yields a lower bound on cost.
+Frontier381.lean checks the three preservation lemmas. The Python loops
+and correspondence to the original caching problem are not formalized.
+
+For m jobs and T requests, the simple implementation uses O(m T W²)
+arithmetic operations in the two passes and O(W(T+m)) storage. If at
+most w eligible intervals overlap at any time, at each start the future
+load is determined by the subset of already selected intervals still
+active. There are at most 2^w such subsets. Equal profiles keep only
+the best score, so W≥2^w guarantees no truncation in either pass.
+This is exact in polynomial time for w=O(log T). The guarantee does
+not extend to arbitrary overlap at fixed width.
+
+Run python3 test_frontier.py. Number of cases with matching cost bounds
+at depth zero, independently checked by resident-set enumeration:
+
+| Inputs | Earlier hybrid | W=1 | W=2 | W=4 | W=8 | W=16 | W=32 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Original 2589 | 2582 | 2582 | 2585 | 2589 | 2589 | 2589 | 2589 |
+| 256 seeded length-26 traces | 121 | 121 | 140 | 215 | 253 | 256 | 256 |
+
+The seven original gaps were all lower-bound gaps. The earlier plans
+already had optimal cost. A separate 200 eight-job interval instances
+were checked against exhaustive subset search, including profile
+truncation and the no-truncation regime. The merged upstream PR #3353
+records the open statement only. The unrestricted ratio question remains open.
