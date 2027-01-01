@@ -7604,3 +7604,144 @@ theorem deterministicList_spec (h : 0 ∉ counts t) :
   exact ⟨E,ag,w,ew,b,l⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def blankMiss := Code.loop (fun h => h 0 == some true)
+  (.seq dropHead (.seq discard (push [false,false] [] [])))
+def postWeight := Code.seq blankMiss (.seq dropHead (.seq (permCode flip01 (marks false)) dropHead))
+
+theorem postWeight_run (x d : ℕ) (r a : Word) :
+    ∃ k ≤ 3*x+9, Runs postWeight ![decide (x%d ≠ 0) :: (unary x ++ r),a,[]]
+      ![r,List.replicate (if d ∣ x then x else 0) true ++ a,[]] k := by
+  let y := if d ∣ x then x else 0
+  have p : ∃ k ≤ 3*x+6, Runs blankMiss ![decide (x%d ≠ 0) :: (unary x ++ r),a,[]]
+      ![false :: (unary y ++ r),a,[]] k ∧ k+2*y ≤ 3*x+6 := by
+    by_cases e : d ∣ x
+    · simp only [y,e,ite_true,Nat.mod_eq_zero_of_dvd e,ne_eq,not_true_eq_false,decide_false]
+      exact ⟨1,by omega,Runs.stop rfl,by omega⟩
+    · have ne : x%d ≠ 0 := mt Nat.dvd_of_mod_eq_zero e
+      simp only [y,e,ite_false,decide_eq_true ne]
+      obtain ⟨_,b,q⟩ := discard_run x r a
+      exact ⟨_,by omega,Runs.more rfl (Runs.seq (drop_run true _ _) (Runs.seq q
+        (push_run [false,false] [] [] r a []))) (Runs.stop rfl),by omega⟩
+  obtain ⟨_,_,q,z⟩ := p
+  have sw (u v : Word) : ![u,v,([] : Word)] ∘ flip01 = ![v,u,[]] := by funext i;fin_cases i <;> rfl
+  have m := perm_run _ flip01_inv (marks_run false y a r [])
+  simp only [Bool.false_eq_true,ite_false,sw] at m
+  exact ⟨_,by omega,Runs.seq q (Runs.seq (drop_run false _ _) (Runs.seq m (drop_run false _ _)))⟩
+
+def addWeight := Code.seq (fetch 2) (.seq duplicate (.seq nondivisor postWeight))
+theorem addWeight_run (x i d : ℕ) (hd : 0 < d) (r a : Word) :
+    let w := unary i ++ (unary d ++ r)
+    ∃ k ≤ 20*x+4*i+6*d+35, Runs addWeight ![unary x ++ w,a,[]]
+      ![w,List.replicate (if d ∣ x then x else 0) true ++ a,[]] k := by
+  let w := unary i ++ (unary d ++ r)
+  have f := fetch_run [x,i] d r a
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc,
+    List.length_cons,List.length_nil,List.length_append] at f
+  obtain ⟨_,b,p⟩ := nondivisor_run x d hd (unary x ++ w) a
+  obtain ⟨_,c,q⟩ := postWeight_run x d w a
+  have lx : (unary x).length = x+1 := by simp [unary]
+  have li : (unary i).length = i+1 := by simp [unary]
+  exact ⟨_,by omega,Runs.seq f (Runs.seq (duplicate_run x w _) (Runs.seq p q))⟩
+
+def indexedField (n : ℕ) := Code.seq (fetch 0)
+  (.seq (push [] (List.replicate (n+1) true) []) (.seq lookup raiseField))
+
+theorem indexedField_run (xs ws : List ℕ) (i : ℕ) (hi : i < ws.length) (r a : Word) :
+    let w := unary i ++ (xs.flatMap unary ++ (ws.flatMap unary ++ r))
+    ∃ k ≤ 10*i+4*(xs.flatMap unary).length+6*(ws.flatMap unary).length+xs.length+16,
+      Runs (indexedField xs.length) ![w,a,[]] ![unary ws[i] ++ w,a,[]] k := by
+  let pre := i :: (xs ++ ws.take i)
+  let tail := (ws.drop (i+1)).flatMap unary ++ r
+  let w := unary i ++ (xs.flatMap unary ++ (ws.flatMap unary ++ r))
+  have split : ws.take i ++ ws[i] :: ws.drop (i+1) = ws := by
+    have e := List.take_append_drop (i+1) ws
+    rw [List.take_succ_eq_append_getElem hi,List.append_assoc] at e
+    exact e
+  have u : (ws.take i).flatMap unary ++ (unary ws[i] ++ (ws.drop (i+1)).flatMap unary) =
+      ws.flatMap unary := by
+    rw [← List.flatMap_cons,← List.flatMap_append,split]
+  have l := congrArg List.length u
+  simp only [List.length_append] at l
+  have e : pre.flatMap unary ++ (unary ws[i] ++ tail) = w := by
+    unfold pre tail w
+    rw [List.flatMap_cons,List.flatMap_append,List.append_assoc,List.append_assoc,
+      ← List.append_assoc (unary ws[i]),← List.append_assoc ((ws.take i).flatMap unary),u]
+  have n : pre.length = xs.length+1+i := by
+    simp [pre,Nat.min_eq_left hi.le];omega
+  have eq : unary pre.length ++ a = List.replicate (xs.length+1) true ++ (unary i ++ a) := by
+    simp only [n,unary,List.replicate_add,List.append_assoc]
+  have p := lookup_run pre ws[i] tail a
+  rw [e,eq] at p
+  have f := fetch_run [] i (xs.flatMap unary ++ (ws.flatMap unary ++ r)) a
+  have m : (pre.flatMap unary).length = i+1+((xs.flatMap unary).length+((ws.take i).flatMap unary).length) := by
+    simp [pre,unary,List.flatMap_append];omega
+  have li : (unary ws[i]).length = ws[i]+1 := by simp [unary]
+  exact ⟨_,by simp only [List.flatMap_nil,List.length_nil];omega,Runs.seq f
+    (Runs.seq (push_run [] (List.replicate (xs.length+1) true) [] w _ [])
+    (Runs.seq p (raiseField_run _ _ _)))⟩
+
+def priorScan := Code.seq (push [] [false] []) (down (.seq (indexedField 1) addWeight))
+def priorBudget (ws : List ℕ) (d : ℕ) :=
+  ws.length*(14*ws.length+10*d+26*(ws.flatMap unary).length+58)+3
+
+theorem priorScan_run (ws : List ℕ) (d : ℕ) (hd : 0 < d) (r a : Word) :
+    let w := unary d ++ (ws.flatMap unary ++ r)
+    ∃ k ≤ priorBudget ws d, Runs priorScan ![unary ws.length ++ w,a,[]]
+      ![w,unary (prior ws d) ++ a,[]] k := by
+  let w := unary d ++ (ws.flatMap unary ++ r)
+  let emit := fun x : ℕ => List.replicate (if d ∣ x then x else 0) true
+  let get := fun i : ℕ => ws[i]?.getD 0
+  have eq : (List.range ws.length).map get = ws := by
+    apply List.ext_getElem
+    · simp
+    · intro i _ hi;simp [get,hi]
+  have acc (l : List ℕ) : l.flatMap emit = List.replicate (prior l d) true := by
+    induction l with
+    | nil => simp [prior]
+    | cons x l ih =>
+      rw [List.flatMap_cons,ih,show prior (x :: l) d = (if d ∣ x then x else 0)+prior l d by simp [prior],
+        List.replicate_add]
+  have e : (List.range ws.length).flatMap (emit ∘ get) ++ false :: a = unary (prior ws d) ++ a := by
+    unfold Function.comp;rw [← List.flatMap_map get emit,eq,acc];simp [unary]
+  obtain ⟨_,b,p⟩ := down_run (.seq (indexedField 1) addWeight) ws.length
+    (14*ws.length+10*d+26*(ws.flatMap unary).length+56) w (emit ∘ get) (by
+      intro i hi y
+      obtain ⟨_,l,u⟩ := indexedField_run [d] ws i hi r y
+      simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.length_cons,List.length_nil] at l u
+      obtain ⟨_,m,v⟩ := addWeight_run ws[i] i d hd (ws.flatMap unary ++ r) y
+      have z : ws[i] ≤ (ws.flatMap unary).length := by
+        rw [List.length_flatMap]
+        have h := List.single_le_sum (l:=ws.map (fun x => (unary x).length))
+          (by intro x _;exact Nat.zero_le _) _ (List.mem_map_of_mem (f:=fun x => (unary x).length) (List.getElem_mem hi))
+        exact le_trans (by simp [unary]) h
+      have ld : (unary d).length = d+1 := by simp [unary]
+      rw [Function.comp_apply,show get i = ws[i] by simp [get,hi]]
+      exact ⟨_,by omega,Runs.seq u v⟩) (false :: a)
+  rw [e] at p
+  exact ⟨_,by unfold priorBudget;rw [Nat.add_assoc _ 56 2,show (56:ℕ)+2=58 by decide] at b;omega,Runs.seq (push_run [] [false] [] _ a []) p⟩
+
+def checkMass := Code.seq priorScan (.seq raiseField
+  (.seq (marks false) (.seq popOne nondivisor)))
+
+theorem checkMass_run (ws : List ℕ) (j p x : ℕ) (hj : 0 < j) (hp : 0 < p)
+    (r a : Word) :
+    let w := unary j ++ (ws.flatMap unary ++ r)
+    ∃ k ≤ priorBudget ws j + 9*(x+prior ws j)+2*p+11,
+      Runs checkMass ![unary ws.length ++ w,unary x ++ (unary p ++ a),[]]
+        ![decide (¬ p ∣ x + prior ws j) :: w,a,[]] k := by
+  let w := unary j ++ (ws.flatMap unary ++ r)
+  let z := prior ws j
+  obtain ⟨_,b,q⟩ := priorScan_run ws j hj r (unary x ++ (unary p ++ a))
+  have u := marks_run false x (unary z ++ w) (unary p ++ a) []
+  have e : List.replicate x true ++ (unary z ++ w) = unary (x+z) ++ w := by
+    simp only [unary,List.replicate_add,List.append_assoc]
+  simp only [Bool.false_eq_true,ite_false,e] at u
+  obtain ⟨_,d,f⟩ := nondivisor_run (x+z) p hp w a
+  have eq : (x+z)%p ≠ 0 ↔ ¬ p ∣ x+z := not_congr Nat.dvd_iff_mod_eq_zero.symm
+  rw [show decide ((x+z)%p ≠ 0) = decide (¬ p ∣ x+z) by simp only [eq]] at f
+  exact ⟨_,by unfold z at *;omega,Runs.seq q (Runs.seq (raiseField_run z w _)
+    (Runs.seq u (Runs.seq (popOne_run _ _) f)))⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

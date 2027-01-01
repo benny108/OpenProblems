@@ -699,3 +699,19 @@ and the weight bound for the resulting list. This is an executable Lean
 list algorithm given the two numeric lists. Compiling its search into
 the specified three-stack model and encoding the scheduling instance
 are still outstanding.
+
+### Checking a partial edge sum on the three-stack machine
+
+The selector needs the sum of earlier weights divisible by a label j.
+The machine reads the list by index, restores the scanned fields after
+each lookup and contributes x unary marks exactly when j divides x.
+This counts repeated entries separately. For n previous weights with
+unary encoding length L, `priorScan_run` takes at most
+n(14n + 10j + 26L + 58) + 3 transitions. The empty list is included.
+
+For a candidate x and positive test modulus p, `checkMass_run` adds
+the partial sum to x and returns the bit indicating nondivisibility
+by p. It consumes the length, candidate and modulus but leaves the
+label, previous weights and both continuations intact. This handles
+one pair of labels. Iterating over the label lists and selecting the
+first successful candidate remain separate machine obligations.
