@@ -373,6 +373,14 @@ marks per positive flag, rewinds the flags, then removes two marks
 per item. This costs 5N + 7Q + 7 transitions after the census for
 Q increasing triples. Theorem `labelExpansion` identifies the result
 7c − 2N with c + 2 Σ_v (d_v − 1), counting each original candidate
-and both alternatives for every private pair. This conditional
-routine has not yet been combined with the missing-label dispatch.
-It counts the required primes without enumerating them.
+and both alternatives for every private pair. It counts the required primes without enumerating them.
+
+Theorem `StackCode.routed_computed` combines both paths under one
+clock (L+2)^16. A missing item causes the fixed negative output.
+Otherwise the output is the unary label count, degree fields, item
+count, framed flags and raw input. The continuation theorem
+`strong_of_live` proves that a uniform program consuming the positive
+degree layout on stacks 0 and 1, returning a feasibility-equivalent
+encoded instance with empty work stacks within (L+2)^d steps, suffices
+for StrongHard with exponent max(16,d)+1. Its program hypothesis
+remains to be discharged.

@@ -4056,3 +4056,141 @@ theorem labelExpansion (h : 0 ∉ counts t) :
   have := label_count h
   omega
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def labelWord (t : Triples) := unary (labelsNeeded t) ++ degreeWord t
+def liveOutput (t : Triples) := labelWord t ++ deck t (dataWord t)
+def routed (t : Triples) :=
+  if 0 ∈ counts t then encode unary Triples.reject else liveOutput t
+
+def liveBranch (body : Code) := Code.loop (fun h => (h 1).isNone && (h 2).isSome)
+  (.seq (shuttle true) (.seq countLabels body))
+
+theorem live_run (h : 0 ∉ counts t) (body : Code) (out : Word) (k : ℕ)
+    (p : Runs body ![deck t (dataWord t),labelWord t,[]] ![out,[],[]] k) :
+    Runs (liveBranch body) ![deck t (dataWord t),[],(degreeWord t).reverse]
+      ![out,[],[]] (1+(2*(degreeWord t).length+1+
+        (5*(3*t.m)+7*(canonical t).length+7+k))+1) := by
+  have s := shuttle_run true (deck t (dataWord t)) (degreeWord t).reverse []
+  simp only [ite_true,List.reverse_reverse,List.append_nil,List.length_reverse] at s
+  refine Runs.more ?_ (Runs.seq s (Runs.seq (countLabels_run h _ _) p)) (Runs.stop rfl)
+  have pos : 0 < (degreeWord t).reverse.length := by
+    rw [List.length_reverse,degreeWord_length];have := t.many;omega
+  cases e : (degreeWord t).reverse with
+  | nil => simp [e] at pos
+  | cons => rfl
+
+def routeWith (body : Code) := Code.seq census (.seq checkFields
+  (.seq (liveBranch body) (.seq restore abortMissing)))
+
+def routeCost (m L : ℕ) := preCost m L + 5*(3*m)+7*(3*m)^3+12
+
+theorem route_run (t : Triples) (body : Code) (out : Word) (limit : ℕ)
+    (p : 0 ∉ counts t → ∃ k ≤ limit, Runs body ![deck t (dataWord t),labelWord t,[]]
+      ![out,[],[]] k) :
+    ∃ k ≤ routeCost t.m (dataWord t).length + limit,
+      Runs (routeWith body) ![dataWord t,[],[]]
+        ![if 0 ∈ counts t then encode unary Triples.reject else out,[],[]] k := by
+  obtain ⟨c,b,r⟩ := census_run t
+  obtain ⟨d,z,a,w,s,e,f⟩ := check_run (counts t) (deck t (dataWord t)) []
+  have eq : (counts t).flatMap unary = degreeWord t := by rw [counts,List.flatMap_map];rfl
+  rw [eq] at z s e f
+  have len := degreeWord_bound t
+  have hd := deckSize t
+  have hc := canonical_count t
+  unfold routeCost preCost
+  dsimp only
+  split
+  · rename_i m
+    rw [ite_eq_left m] at f
+    have stop : Runs (liveBranch body) ![deck t (dataWord t),a,w] ![deck t (dataWord t),a,w] 1 :=
+      Runs.stop (by simp [heads,f])
+    refine ⟨_,?_,Runs.seq r (Runs.seq s (Runs.seq stop
+      (Runs.seq (restore_run w _ a) (abort_run _ _ f))))⟩
+    rw [List.length_append,List.length_reverse];simp only [List.length_nil] at e;omega
+  · rename_i m
+    rw [ite_eq_right m] at f
+    obtain ⟨rfl,rfl⟩ := f
+    rw [List.append_nil] at s
+    obtain ⟨k,l,u⟩ := p m
+    exact ⟨_,by omega,Runs.seq r (Runs.seq s (Runs.seq (live_run m body out k u)
+      (Runs.seq (Runs.stop rfl) (Runs.stop rfl))))⟩
+
+theorem routeClock (m L : ℕ) (h : m ≤ L) :
+    routeCost m L + (4*(7*(3*m)^3+1+3*m*((3*m)^3+1))+2) ≤ (L+2)^16 := by
+  have a : routeCost m L + (4*(7*(3*m)^3+1+3*m*((3*m)^3+1))+2) ≤
+      routeCost L L + (4*(7*(3*L)^3+1+3*L*((3*L)^3+1))+2) := by
+    unfold routeCost preCost censusCost scanCost degreeCost maskCost nestCost
+    dsimp only
+    gcongr
+  apply a.trans
+  unfold routeCost preCost censusCost scanCost degreeCost maskCost nestCost
+  ring_nf
+  omega
+
+theorem raw_size (t : Triples) : t.m ≤ (dataWord t).length := by
+  simp only [dataWord,raw,List.flatMap_cons,List.length_append,unary,List.length_replicate]
+  omega
+
+theorem raw_correct {code : Code} {out : Word} {k d : ℕ}
+    (r : Runs code ![dataWord t,[],[]] ![out,[],[]] k)
+    (h : k ≤ ((dataWord t).length+2)^d) :
+    computes (compile code) d (dataWord t) out := by
+  have eq : (fun i : Fin 3 => if i = 0 then dataWord t else []) =
+      ![dataWord t,[],[]] := by funext i;fin_cases i <;> rfl
+  rw [← eq] at r
+  exact correct _ _ _ _ _ r h
+
+def exportLabels := Code.seq (shuttle false) restore
+
+theorem routed_computed (t : Triples) :
+    computes (compile (routeWith exportLabels)) 16 (dataWord t) (routed t) := by
+  obtain ⟨c,b,r⟩ := route_run t exportLabels (liveOutput t) (4*(labelWord t).length+2) (by
+    intro _
+    let w := labelWord t
+    refine ⟨2*w.length+1+(2*w.reverse.length+1),by rw [List.length_reverse];unfold w;omega,?_⟩
+    refine Runs.seq (shuttle_run false _ w []) ?_
+    simpa [liveOutput,w] using restore_run w.reverse (deck t (dataWord t)) [])
+  apply raw_correct r
+  have l := degreeWord_bound t
+  have e := t.candidateBound
+  have z := routeClock _ _ (raw_size t)
+  simp only [labelWord,List.length_append,unary,List.length_replicate,List.length_singleton,
+    labelsNeeded] at b
+  omega
+
+theorem strong_of_live (body : Code) (d : ℕ)
+    (live : ∀ t : Triples, 0 ∉ counts t → ∃ (x : Instance) (k : ℕ),
+      k ≤ ((dataWord t).length+2)^d ∧
+      Runs body ![deck t (dataWord t),labelWord t,[]] ![encode unary x,[],[]] k ∧
+      (packs t ↔ feasible x)) : StrongHard := by
+  refine ⟨compile (routeWith body),max 16 d + 1,fun t => ?_⟩
+  have ex : ∃ x : Instance, (packs t ↔ feasible x) ∧
+      (0 ∈ counts t → x = Triples.reject) ∧
+      (0 ∉ counts t → ∃ k ≤ ((dataWord t).length+2)^d,
+        Runs body ![deck t (dataWord t),labelWord t,[]] ![encode unary x,[],[]] k) := by
+    by_cases m : 0 ∈ counts t
+    · exact ⟨Triples.reject,(missing_computed t m).2,fun _ => rfl,fun h => (h m).elim⟩
+    obtain ⟨x,k,b,r,e⟩ := live t m
+    exact ⟨x,e,fun h => (m h).elim,fun _ => ⟨k,b,r⟩⟩
+  obtain ⟨x,e,u,p⟩ := ex
+  obtain ⟨c,b,r⟩ := route_run t body _ _ p
+  have eq : (if 0 ∈ counts t then encode unary Triples.reject else encode unary x) =
+      encode unary x := by split <;> simp_all
+  rw [eq] at r
+  refine ⟨x,?_,e⟩
+  rw [List.append_assoc]
+  apply raw_correct (t:=t) r
+  let L := (dataWord t).length+2
+  have a : routeCost t.m (dataWord t).length ≤ L^16 :=
+    (Nat.le_add_right _ _).trans (routeClock _ _ (raw_size t))
+  have l : 2 ≤ L := by unfold L;omega
+  rw [pow_succ]
+  apply b.trans
+  calc
+    _ ≤ L^(max 16 d) + L^(max 16 d) := Nat.add_le_add
+      (a.trans (Nat.pow_le_pow_right (by omega) (le_max_left _ _)))
+      (Nat.pow_le_pow_right (by omega) (le_max_right _ _))
+    _ ≤ _ := by rw [← mul_two];exact Nat.mul_le_mul_left _ l
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
