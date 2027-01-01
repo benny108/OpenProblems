@@ -3442,3 +3442,154 @@ theorem countReject_run (v : Fin (3*t.m)) (zero : degreeOf v = 0) :
   rw [zero] at r
   exact ⟨absent_reject v zero,_,by omega,Runs.seq r (onZero_run _)⟩
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def flagged (qs : List (Query t)) (r : Word) :=
+  qs.flatMap (fun q => [true,answer q]) ++ (false :: r)
+
+def forward := Code.loop (fun h => h 0 == some true)
+  (.seq (.atom fun h => ![[],keep h 1,keep h 2])
+    (.atom fun h => ![[],[],true :: (h 0 == some true) ::
+      (h 0 == some true && h 1 == some true) :: keep h 2]))
+
+def rewind := Code.loop (fun h => h 2 == some true)
+  (.seq (.atom fun h => ![keep h 0,keep h 1,[]])
+    (.seq (.atom fun h => ![true :: keep h 2 ++ keep h 0,keep h 1,[]])
+      (.atom fun h => ![keep h 0,if h 2 == some true then true :: keep h 1 else keep h 1,[]])))
+
+def recordBits (x y : Bool) (b : Word) := true :: x :: (x && y) :: b
+
+theorem atomEq {f s u} (e : applyTop f s = u) : Runs (.atom f) s u 1 := e ▸ Runs.atom _ _
+
+theorem forwardStep (x y : Bool) (r a b : Word) :
+    Runs (.seq (.atom fun h => ![[],keep h 1,keep h 2])
+      (.atom fun h => ![[],[],true :: (h 0 == some true) ::
+        (h 0 == some true && h 1 == some true) :: keep h 2]))
+      ![true :: x :: r,y :: a,b] ![r,a,recordBits x y b] 2 := by
+  refine Runs.seq (k:=1) (Runs.atom _ _) ?_
+  apply atomEq;funext i;fin_cases i <;> cases b <;> cases x <;> cases y <;> rfl
+
+theorem backStep (x y : Bool) (r a b : Word) :
+    Runs (.seq (.atom fun h => ![keep h 0,keep h 1,[]])
+      (.seq (.atom fun h => ![true :: keep h 2 ++ keep h 0,keep h 1,[]])
+        (.atom fun h => ![keep h 0,if h 2 == some true then true :: keep h 1 else keep h 1,[]])))
+      ![r,a,recordBits x y b] ![true :: x :: r,if x && y then true :: a else a,b] 3 := by
+  refine Runs.seq (k:=2) (Runs.atom _ _) (Runs.seq (k:=1) (Runs.atom _ _) ?_)
+  apply atomEq;funext i;fin_cases i <;> cases r <;> cases a <;> cases x <;> cases y <;> rfl
+
+def logBits (v : Fin (3*t.m)) (qs : List (Query t)) (b : Word) :=
+  qs.foldl (fun z q => recordBits (answer q) (hit v q) z) b
+
+theorem forward_run (v : Fin (3*t.m)) (qs : List (Query t)) (r a b : Word) :
+    Runs forward ![flagged qs r,qs.map (hit v) ++ a,b]
+      ![false :: r,a,logBits v qs b] (3*qs.length+1) := by
+  induction qs generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons q qs ih =>
+    rw [List.length_cons,show 3*(qs.length+1)+1 = 1+2+(3*qs.length+1) by omega]
+    exact Runs.more rfl (forwardStep (answer q) (hit v q) (flagged qs r)
+      (qs.map (hit v) ++ a) b) (ih _)
+
+theorem rewind_run (v : Fin (3*t.m)) (qs : List (Query t)) (r a b : Word) :
+    Runs rewind ![r,a,logBits v qs (false :: b)]
+      ![qs.flatMap (fun q => [true,answer q]) ++ r,
+        List.replicate (qs.filter fun q => answer q && hit v q).length true ++ a,
+        false :: b] (4*qs.length+1) := by
+  induction qs using List.reverseRecOn generalizing a r with
+  | nil => exact Runs.stop rfl
+  | append_singleton qs q ih =>
+    have e : logBits v (qs ++ [q]) (false :: b) =
+        recordBits (answer q) (hit v q) (logBits v qs (false :: b)) := by simp [logBits]
+    rw [e,List.length_append,List.length_singleton,
+      show 4*(qs.length+1)+1 = 1+3+(4*qs.length+1) by omega]
+    refine Runs.more rfl (backStep _ _ _ _ _) ?_
+    rw [List.flatMap_append,List.append_assoc,List.filter_append,List.length_append,
+      List.replicate_add,List.append_assoc]
+    have h : List.replicate ([q].filter fun u => answer u && hit v u).length true ++ a =
+        if answer q && hit v q then true :: a else a := by
+      cases e' : (answer q && hit v q) <;> simp [e']
+    rw [h]
+    exact ih _ _
+
+def sweep := Code.seq (push [] (unary 2) []) (.seq skip
+  (.seq (.atom fun h => ![keep h 0,[],false :: keep h 2])
+    (.seq forward (.seq (push [] [false] []) (.seq rewind
+      (.seq (.atom fun h => ![keep h 0,keep h 1,[]]) restore))))))
+
+def deck (t : Triples) (r : Word) := unary (3*t.m) ++ flagged (canonical t) r
+
+theorem sweep_run (v : Fin (3*t.m)) (r a : Word) :
+    let w := unary v.val ++ deck t r
+    ∃ c ≤ 8*(3*t.m)+7*(3*t.m)^3+18,
+      Runs sweep ![w,(canonical t).map (hit v) ++ a,[]] ![w,unary (degreeOf v) ++ a,[]] c := by
+  let p := [v.val,3*t.m].flatMap unary
+  let qs := canonical t
+  let z := qs.map (hit v) ++ a
+  have h : p.length = v.val + 3*t.m + 2 := by simp [p,unary];omega
+  have w : unary v.val ++ deck t r = p ++ flagged qs r := by
+    simp [deck,p,qs,List.append_assoc]
+  have first : Runs (.atom fun h => ![keep h 0,[],false :: keep h 2])
+      ![flagged qs r,false :: z,p.reverse ++ []] ![flagged qs r,z,false :: p.reverse] 1 := by
+    apply atomEq
+    rw [List.append_nil]
+    funext i;fin_cases i <;> cases flagged qs r <;> cases p.reverse <;> rfl
+  have last (u y b : Word) : Runs (.atom fun h => ![keep h 0,keep h 1,[]])
+      ![u,y,false :: b] ![u,y,b] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases u <;> cases y <;> rfl
+  have endRun := restore_run p.reverse (flagged qs r) (unary (degreeOf v) ++ a)
+  rw [List.reverse_reverse,List.length_reverse] at endRun
+  have f := rewind_run v qs (false :: r) (false :: a) p.reverse
+  have deg : (qs.filter fun q => answer q && hit v q).length = degreeOf v := incidences v
+  rw [deg,show List.replicate (degreeOf v) true ++ (false :: a) = unary (degreeOf v) ++ a
+    by simp [unary]] at f
+  have count : qs.length ≤ (3*t.m)^3 := canonical_count t
+  dsimp only
+  rw [w]
+  refine ⟨_,?_,Runs.seq (push_run [] (unary 2) [] _ _ _) (Runs.seq
+    (skip_run [v.val,3*t.m] (flagged qs r) z []) (Runs.seq first
+    (Runs.seq (forward_run v qs r a (false :: p.reverse)) (Runs.seq (push_run [] [false] [] _ _ _)
+    (Runs.seq f (Runs.seq (last _ _ _) endRun))))))⟩
+  change 1+(2*p.length+2+1+(1+(3*qs.length+1+(1+(4*qs.length+1+(1+(2*p.length+1))))))) ≤ _
+  omega
+
+def copySecond := Code.seq (fetch 1) (.seq (push [false] [] []) (.seq (marks false)
+  (.atom fun h => ![keep h 0,[],keep h 2])))
+
+theorem copySecond_run (x y : ℕ) (r a : Word) :
+    let w := unary x ++ (unary y ++ r)
+    ∃ c ≤ 4*x+6*y+12, Runs copySecond ![w,a,[]] ![unary y ++ w,a,[]] c := by
+  have f := fetch_run [x] y r a
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.length_cons,List.length_nil] at f
+  have l : (unary x).length = x+1 := by simp [unary]
+  refine ⟨_,?_,Runs.seq f (Runs.seq (push_run [false] [] [] _ _ _)
+    (Runs.seq (k:=1) (marks_run false y _ _ _) ?_))⟩
+  · omega
+  · apply atomEq
+    have pop (u : Word) : applyTop (fun h => ![keep h 0,[],keep h 2]) ![u,false :: a,[]] =
+        ![u,a,[]] := by funext i;fin_cases i <;> cases u <;> rfl
+    simp only [Bool.false_eq_true,ite_false,List.cons_append,List.nil_append,pop,unary,List.append_assoc]
+
+def degreeBody := Code.seq copySecond (.seq generateMask sweep)
+def degreeCost (N : ℕ) := 10*N+12+(maskCost N+(8*N+7*N^3+18))
+
+theorem degreeBody_run (v : Fin (3*t.m)) (r a : Word) :
+    ∃ c ≤ degreeCost (3*t.m), Runs degreeBody ![unary v.val ++ deck t r,a,[]]
+      ![unary v.val ++ deck t r,unary (degreeOf v) ++ a,[]] c := by
+  obtain ⟨_,h,p⟩ := copySecond_run v.val (3*t.m) (flagged (canonical t) r) a
+  obtain ⟨_,b,q⟩ := mask_run _ _ v.isLt (deck t r) a
+  rw [aligned v] at q
+  obtain ⟨_,z,s⟩ := sweep_run v r a
+  exact ⟨_,by unfold degreeCost;omega,Runs.seq p (Runs.seq q s)⟩
+
+theorem degrees_run (t : Triples) (r a : Word) :
+    let N := 3*t.m
+    ∃ c ≤ N*(degreeCost N+2)+2, Runs (down degreeBody) ![unary N ++ deck t r,a,[]]
+      ![deck t r,(List.finRange N).flatMap (fun v => unary (degreeOf (t:=t) v)) ++ a,[]] c := by
+  let emit := fun i => if h : i < 3*t.m then unary (degreeOf (t:=t) ⟨i,h⟩) else []
+  have g := down_run degreeBody (3*t.m) (degreeCost (3*t.m)) (deck t r) emit (by
+    intro i h b
+    simpa [emit,h] using degreeBody_run (t:=t) ⟨i,h⟩ r b) a
+  rw [range_val,List.flatMap_map] at g
+  simpa [emit] using g
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

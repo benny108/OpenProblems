@@ -333,3 +333,14 @@ and returns the unary degree on stack 2 in at most countCost(N)
 transitions, a quartic polynomial. Theorem `countReject_run` includes
 the zero-degree branch. Preparing this layout and repeating for
 every label are separate steps.
+
+`StackCode.degrees_run` iterates over all N labels using a reusable
+candidate stream. Each flag is prefixed by a true bit and a false
+sentinel ends the stream. The scan logs both the candidate bit and
+its conjunction with the incidence mask. Rewinding restores every
+candidate bit while pushing one mark per hit. Starting with two unary
+copies of N followed by the framed flags and an arbitrary suffix,
+the routine preserves the second copy and framed data, prepends all
+unary degrees in label order to stack 1 and empties stack 2. Its
+bound N(degreeCost(N)+2)+2 is quintic. The framing conversion from
+the raw flag output is a separate step.
