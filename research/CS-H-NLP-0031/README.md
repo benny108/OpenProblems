@@ -117,3 +117,21 @@ Reserve a maximum disjoint set of the most abundant free type while its size is 
 If 5U ≤ 10k+6b then 7 OPT ≤ 12A. Indeed, if unsaturated and g<k, maximality gives OPT ≤ k+6g+3b by counting three incident edges per reserved occurrence. Add twice this inequality to 5 OPT ≤ 10k+6b. If g=k, use A=2k+b directly. This covers arbitrarily frequent types, e.g. (01)^m for m≥2 and k=1. Slot367.lean verifies the abstract pricing and ratio inequalities given the counting hypotheses. The algorithm and boundary correspondence remain informal.
 
 Run python3 test_slots.py. All 26,635 small cases above passed against the exact oracle. The test certified eligibility for 25,882 cases, including 4,543 with positive budget and C>2. These are exhaustive small-input checks, not corpus benchmarks. The unrestricted approximation question remains open.
+
+## Short-run coverage with a 5/8 guarantee
+
+Call cover.cover(s,k) for a legal plan of gain A and two input-dependent penalties D,E. Cap k at max(0,n−1). Mark every edge whose bigram has two disjoint occurrences anywhere. In each consecutive run of marked edges discard every third edge (D discards total), leaving blocks of one or two adjacent edges. For each trigram with two disjoint occurrences, add its raw frequency minus one to E. Then
+
+    A ≥ (1−1/euler) (OPT−D−E) ≥ (5/8) (OPT−D−E)
+
+where euler = exp(1) and the second comparison assumes a nonnegative right-hand factor. For negative factors both lower bounds hold trivially. In particular, if marked runs have length at most two and no trigram repeats disjointly, the approximation is at least 5/8 for every budget. For a zero-penalty family use every triple a_i,b,c_j once for i,j in 1..m with a distinct separator per triple and disjoint symbol classes. Both incident pair types repeat m times for m≥2.
+
+Each bigram covers the blocks containing it. Greedily choose the label covering most new blocks and reserve one such occurrence per newly covered block. Different blocks never share endpoints. Emit these groups with fresh symbols, then complete the remaining budget by single replacements until saturated. Keep the best prefix including the empty one. There are O(n) prefixes, each computable in polynomial time.
+
+To see the bound, call steps with two original single-symbol operands basic. In an optimal plan let h count basic steps performing at least two replacements. Their edges form a matching even across steps since an original singleton cannot reappear. All are marked. After discards, B of these replacements survive in distinct blocks covered by at most h labels.
+
+A nonbasic step with multiple replacements has a fixed trigram across its removed boundaries. Use the last two original symbols on the left and first on the right if the left operand is nonsingleton, otherwise use one on the left and two on the right. The step's copies are disjoint. No trigram position can be charged again, since after this replacement all three positions are internal to one token forever. Thus all multi-replacement nonbasic steps together earn at most E beyond one per step. Consequently OPT ≤ B+D+k−h+E.
+
+After i greedy choices covering C_i blocks, at least B−C_i competitor blocks remain uncovered. For h>0 some label gains at least (B−C_i)/h when positive. Pad a finished sequence with zero gains. Iteration gives C_h ≥ (1−exp(−1))B. For h=0, B=0. Unless saturated the corresponding plan gains at least C_h+k−h, proving the claim. Cover368.lean checks the residual recurrence estimate and final 5/8 arithmetic under explicit hypotheses. The combinatorial reduction is a paper proof.
+
+Run python3 test_cover.py. All 26,635 small oracle cases passed expansion, budget, and additive ratio checks, including 13,205 with D=E=0. This does not settle unrestricted OPE. Retain the better of this plan and pairs.solve for the general half guarantee.
