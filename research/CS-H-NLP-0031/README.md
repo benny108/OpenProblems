@@ -33,3 +33,19 @@ Three upper bounds apply to every extension of a representative with b remaining
 Take the minimum at each node. A bound below the incumbent permits pruning. For cutoff subtrees track the maximum unresolved upper bound. With alphabet size σ, branching is at most (σ+k)^2 and depth at most k. Uncapped search is polynomial for fixed k, with exponential dependence on the budget in the general bound. A fixed state cap gives a polynomial search without establishing a uniform gain over 1/2. The reference implementation uses recursion and targets small budgets.
 
 Run python3 test_dictionary.py. Across 10580 cases with budgets 0 through 4 and the same two alphabet ranges as above, uncapped utility matches exhaustive partial replacements. The previous counterexample 0001100111 compresses to four tokens via 00, 11 and their concatenation. Across 1536 capped runs on length-nine binary strings at k=3 and limits 1, 4 and 16, the exact optimum always lies in [G,U]. Ninety runs certify equality. No claim of prior-art priority or formal verification of this code.
+
+## Fractional charges for unfinished dictionaries
+
+The default search now also calls capacity.ceiling when the cheaper tests cannot prune. For each new rule whose expansion is w, charge each use 1/c(w), where c counts the maximum number of disjoint occurrences of w in the input by earliest finish. Occurrences of a given rule in a derivation forest are disjoint: overlapping nodes must be nested and positive-length binary children make a proper descendant strictly shorter. Thus the total charge of a completion with b new rules is at most b. Existing dictionary words and singletons cost zero. Capacity361.lean proves the forest accounting inequality given the occurrence bounds.
+
+For every substring, compute the least cost of producing one token, minimizing over all binary splits and charging its root unless the token is already available. Then compute the least cost of a prefix tiling for each possible output length. The relaxation may use inconsistent derivations across different occurrences, which can only lower cost. Every actual completion induces a feasible tiling. Therefore the smallest length feasible under the relaxed budget gives an upper bound on utility after subtraction from n. The code scales charges by lcm(1,...,n) and saturates above budget. This requires cubic arithmetic work per bound plus occurrence preprocessing and integer costs. The formal lemma does not certify the parser or implementation.
+
+Run python3 test_capacity.py for a paired check on all 512 length-nine binary strings, budget three. The original 90/1536 certificate count above refers to the previous bound.
+
+| State cap | Old certified | New certified | Old states | New states |
+|---|---:|---:|---:|---:|
+| 1 | 30 | 468 | 512 | 512 |
+| 4 | 30 | 468 | 1958 | 644 |
+| 16 | 30 | 496 | 7742 | 1006 |
+
+States count expanded dictionaries, excluding bound computations on the cutoff frontier. Every interval was checked against the independent exhaustive oracle. The three caps reuse the same inputs. This does not establish wall-clock acceleration or a uniform approximation above one half.

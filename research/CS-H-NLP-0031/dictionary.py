@@ -2,6 +2,7 @@
 from collections import Counter
 from functools import lru_cache
 from pairs import gain, solve
+from capacity import ceiling as fractional
 
 
 def parse(s, words):
@@ -33,7 +34,7 @@ def recover(t,rules):
     return steps[::-1]
 
 
-def _search(rows,k,limit):
+def _search(rows,k,limit,tight=True):
     """Track remaining upper bounds when the state cap is reached."""
     s=tuple(rows)
     best=solve(s,k)
@@ -64,7 +65,10 @@ def _search(rows,k,limit):
         # No token can span more than twice the previous maximum length.
         longest=max(map(len,words),default=1)
         span=longest<<left
-        return min(ceiling, n-(n+span-1)//span)
+        ceiling=min(ceiling, n-(n+span-1)//span)
+        if tight and ceiling>gain(s,best):
+            ceiling=min(ceiling,fractional(s,words,left,capacity))
+        return ceiling
 
     def visit(words,rules,labels,cap):
         nonlocal best,unresolved
