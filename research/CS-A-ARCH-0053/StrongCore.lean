@@ -3299,3 +3299,146 @@ theorem reject_run (v : Fin (3*t.m)) (z : degreeOf v = 0) :
   rw [z] at h
   exact ⟨absent_reject v z,Runs.seq h (onZero_run _)⟩
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def toAux := Code.seq (push [] [] [false]) (.seq (marks true)
+  (.atom fun h => ![keep h 0,[],keep h 2]))
+
+theorem toAux_run (n : ℕ) (r a : Word) :
+    Runs toAux ![r,unary n ++ a,[]] ![r,a,unary n] (2*n+3) := by
+  rw [show 2*n+3=1+(2*n+1+1) by omega]
+  refine Runs.seq (push_run _ _ _ _ _ _) (Runs.seq (marks_run true n r a [false]) ?_)
+  have e : applyTop (fun h => ![keep h 0,[],keep h 2]) ![r,false :: a,unary n] =
+      ![r,a,unary n] := by
+    funext i;fin_cases i <;> cases r <;> cases unary n <;> rfl
+  exact e ▸ Runs.atom _ _
+
+def mergeBit := Code.atom fun h => ![[],[h 0 == some true || h 1 == some true],[]]
+
+theorem merge_run (x y : Bool) (r a : Word) :
+    Runs mergeBit ![x :: r,y :: a,[]] ![r,(x || y) :: a,[]] 1 := by
+  have e : applyTop (fun h => ![[],[h 0 == some true || h 1 == some true],[]])
+      ![x :: r,y :: a,[]] = ![r,(x || y) :: a,[]] := by
+    funext i;fin_cases i <;> cases x <;> cases y <;> rfl
+  exact e ▸ Runs.atom _ _
+
+def matchAt (d : ℕ) := Code.seq (fetch d) (.seq (fetch 3)
+  (.seq toAux (.seq compareFields mergeBit)))
+
+theorem match_run (w : Word) (x v d N : ℕ) (a : Word) (b : Bool)
+    (hx : x ≤ N) (hv : v ≤ N)
+    (first : ∀ z, ∃ k ≤ 16*N+19, Runs (fetch d) ![w,z,[]] ![w,unary x ++ z,[]] k)
+    (last : ∀ z, ∃ k ≤ 16*N+19, Runs (fetch 3) ![w,z,[]] ![w,unary v ++ z,[]] k) :
+    ∃ k ≤ 36*N+46, Runs (matchAt d) ![w,b :: a,[]]
+      ![w,(decide (x=v) || b) :: a,[]] k := by
+  obtain ⟨_,u,p⟩ := first (b :: a)
+  obtain ⟨_,z,q⟩ := last (unary x ++ (b :: a))
+  exact ⟨_,by omega,Runs.seq p (Runs.seq q (Runs.seq (toAux_run _ _ _)
+    (Runs.seq (compare_run _ _ _ _) (merge_run _ _ _ _))))⟩
+
+def emitHit := Code.seq (push [] [false] []) (.seq (matchAt 2) (.seq (matchAt 1) (matchAt 0)))
+def maskBit (v k j i : ℕ) := [decide (i=v) || (decide (j=v) || decide (k=v))]
+
+theorem hit_run (N v k j i : ℕ) (r a : Word) (hv : v < N)
+    (hk : k < N) (hj : j < k) (hi : i < j) :
+    let w := unary i ++ (unary j ++ (unary k ++ (unary v ++ r)))
+    ∃ c ≤ 108*N+139, Runs emitHit ![w,a,[]] ![w,maskBit v k j i ++ a,[]] c := by
+  let w := unary i ++ (unary j ++ (unary k ++ (unary v ++ r)))
+  have l (m) : (unary m).length = m+1 := by simp [unary]
+  have last : ∀ z, ∃ c ≤ 16*N+19, Runs (fetch 3) ![w,z,[]] ![w,unary v ++ z,[]] c := by
+    intro z
+    have p := fetch_run [i,j,k] v r z
+    simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc,
+      List.length_append,List.length_cons,List.length_nil,l] at p
+    exact ⟨_,by omega,p⟩
+  obtain ⟨_,u,p⟩ := match_run w k v 2 N a false (by omega) hv.le (by
+    intro z
+    have f := fetch_run [i,j] k (unary v ++ r) z
+    simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc,
+      List.length_append,List.length_cons,List.length_nil,l] at f
+    exact ⟨_,by omega,f⟩) last
+  obtain ⟨_,b,q⟩ := match_run w j v 1 N a (decide (k=v) || false) (by omega) hv.le (by
+    intro z
+    have f := fetch_run [i] j (unary k ++ (unary v ++ r)) z
+    simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,
+      List.length_cons,List.length_nil,l] at f
+    exact ⟨_,by omega,f⟩) last
+  obtain ⟨_,d,s⟩ := match_run w i v 0 N a (decide (j=v) || (decide (k=v) || false))
+    (by omega) hv.le (by
+      intro z
+      have f := fetch_run [] i (unary j ++ (unary k ++ (unary v ++ r))) z
+      simp only [List.flatMap_nil,List.nil_append,List.length_nil] at f
+      exact ⟨_,by omega,f⟩) last
+  simp only [Bool.or_false] at p q s
+  exact ⟨_,by omega,Runs.seq (push_run [] [false] [] w a []) (Runs.seq p (Runs.seq q s))⟩
+
+def mask (v n : ℕ) := (List.range n).flatMap fun k =>
+  (List.range k).flatMap fun j => (List.range j).flatMap (maskBit v k j)
+def generateMask := down (nest (nest emitHit))
+def maskCost (n : ℕ) := n*(nestCost n (nestCost n (108*n+139))+2)+2
+
+theorem mask_run (n v : ℕ) (hv : v < n) (r a : Word) :
+    ∃ c ≤ maskCost n, Runs generateMask ![unary n ++ (unary v ++ r),a,[]]
+      ![unary v ++ r,mask v n ++ a,[]] c := by
+  unfold maskCost mask generateMask
+  apply down_run
+  intro k kn b
+  obtain ⟨c,h,u⟩ := nest_run (nest emitHit) k (nestCost n (108*n+139)) (unary v ++ r)
+    (fun j => (List.range j).flatMap (maskBit v k j)) (by
+    intro j jk d
+    obtain ⟨m,mh,z⟩ := nest_run emitHit j (108*n+139) (unary k ++ (unary v ++ r))
+      (maskBit v k j) (by
+      intro i ij e
+      exact hit_run n v k j i r e hv kn jk ij) d
+    exact ⟨m,mh.trans (by unfold nestCost;gcongr <;> omega),z⟩) b
+  exact ⟨c,h.trans (by unfold nestCost;gcongr),u⟩
+
+variable {t : Triples}
+theorem aligned (v : Fin (3*t.m)) :
+    mask v.val (3*t.m) = (canonical t).map (hit v) := by
+  simp only [mask,range_val,List.flatMap_map,canonical,List.map_flatMap,List.map_map]
+  congr 1
+  funext k
+  congr 1
+  funext j
+  generalize List.finRange j.val = l
+  induction l with
+  | nil => rfl
+  | cons i l ih =>
+    rw [List.flatMap_cons,List.map_cons,ih]
+    simp [maskBit,Function.comp,hit,members,ordered,Fin.ext_iff,eq_comm]
+
+def discard := down (.atom keep)
+theorem discard_run (n : ℕ) (r a : Word) :
+    ∃ k ≤ n*3+2, Runs discard ![unary n ++ r,a,[]] ![r,a,[]] k := by
+  have e := down_run (.atom keep) n 1 r (fun _ => []) (by
+    intro i _ b
+    exact ⟨1,le_rfl,by simpa using Runs.atom keep ![unary i ++ r,b,[]]⟩) a
+  have h (l : List ℕ) : l.flatMap (fun _ => ([] : Word)) = [] := by induction l <;> simp_all
+  simpa [discard,h] using e
+
+def countLabel := Code.seq generateMask (.seq discard (.seq (push [] [] [false]) tally))
+def countCost (n : ℕ) := maskCost n + (3*n+2+(1+(2*n^3+1)))
+
+def countInput (v : Fin (3*t.m)) :=
+  unary (3*t.m) ++ (unary v.val ++ ((canonical t).map answer ++ dataWord t))
+
+theorem countLabel_run (v : Fin (3*t.m)) :
+    ∃ k ≤ countCost (3*t.m), Runs countLabel ![countInput v,[],[]]
+      ![dataWord t,[],unary (degreeOf v)] k := by
+  obtain ⟨c,h,r⟩ := mask_run _ _ v.isLt ((canonical t).map answer ++ dataWord t) []
+  rw [List.append_nil,aligned v] at r
+  obtain ⟨d,z,u⟩ := discard_run v.val ((canonical t).map answer ++ dataWord t)
+    ((canonical t).map (hit v))
+  have b := canonical_count t
+  refine ⟨_,?_,Runs.seq r (Runs.seq u (Runs.seq (push_run [] [] [false] _ _ _) (degree_run v)))⟩
+  unfold countCost
+  omega
+
+theorem countReject_run (v : Fin (3*t.m)) (zero : degreeOf v = 0) :
+    ¬ packs t ∧ ∃ k ≤ countCost (3*t.m) + (2*(dataWord t).length+5),
+      Runs (.seq countLabel onZero) ![countInput v,[],[]] ![encode unary Triples.reject,[],[]] k := by
+  obtain ⟨c,b,r⟩ := countLabel_run v
+  rw [zero] at r
+  exact ⟨absent_reject v zero,_,by omega,Runs.seq r (onZero_run _)⟩
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

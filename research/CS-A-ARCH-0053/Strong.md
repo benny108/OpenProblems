@@ -322,3 +322,14 @@ and returns the fixed negative instance in an additional 2L + 5
 transitions. Positive counts pass through the guard unchanged.
 This is a per-label routine. Mask generation and repetition over
 all labels are outside the proved transition count.
+
+`StackCode.countLabel_run` includes mask generation. Stack 0 starts
+with unary(N), unary(v), the canonical candidate flags and the raw
+input. Both other stacks start empty. Three nested counters compare
+each triple's indices to v and push the disjunction of the equality
+bits. Theorem `aligned` proves the resulting order matches the flags.
+The routine consumes the flags and mask, preserves the raw input
+and returns the unary degree on stack 2 in at most countCost(N)
+transitions, a quartic polynomial. Theorem `countReject_run` includes
+the zero-degree branch. Preparing this layout and repeating for
+every label are separate steps.
