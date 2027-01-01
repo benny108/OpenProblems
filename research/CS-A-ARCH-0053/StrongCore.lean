@@ -8612,3 +8612,157 @@ theorem weightMachine_computed (h : 0 ∉ counts t) :
   exact raw_correct p (l.trans (weightClock h))
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+open Finset
+
+def rowQuota (ws : List ℕ) (p : ℕ) :=
+  ws.sum+1 - (if p = 3 then ws.sum else prior ws p) / p
+
+def rawRows (ds ws : List ℕ) := ws ++ ds.map (prior ws) ++
+  (3::ds).flatMap (fun p => List.replicate (rowQuota ws p) p)
+
+variable {V : Type} [Fintype V] [DecidableEq V] {D : Finset ℕ} {E : ℕ → Finset V} {w : V → ℕ}
+
+omit [DecidableEq V] in theorem width_total (lab : Labelling D E w) (pr : ∀ p ∈ D,3 < p) :
+    width D E w = (∑ v,w v)+1 := by
+  have eq : (insert 3 D : Finset ℕ).sup (reserve E w) = (∑ v,w v)/3 := by
+    apply le_antisymm
+    · apply Finset.sup_le
+      intro p hp
+      rcases mem_insert.mp hp with rfl|a
+      · simp [reserve]
+      rw [reserve,ite_eq_right (pr p a).ne']
+      exact (Nat.div_le_div_left (pr p a).le (by decide)).trans
+        (Nat.div_le_div_right (sum_le_sum_of_subset (subset_univ _)))
+    · simp [reserve]
+  rw [width,eq,Nat.mul_div_cancel' lab.total]
+
+theorem row_sums (vs : List V) (nd : vs.Nodup) (all : vs.toFinset = univ)
+    (lab : Labelling D E w) :
+    (vs.map w).sum = ∑ v,w v ∧ ∀ p ∈ D,prior (vs.map w) p = mass E w p := by
+  constructor
+  · rw [← List.sum_toFinset w nd,all]
+  intro p hp
+  rw [prior,List.map_map,← List.sum_toFinset _ nd,all,mass]
+  have e : E p = univ.filter (fun v => p ∣ w v) := by ext v;simp [lab.inc v p hp]
+  rw [e,sum_filter];rfl
+
+theorem countBlock {α : Type} (l : List α) (f : α → List ℕ) (a : ℕ) :
+    (l.flatMap f).count a = (l.map fun i => (f i).count a).sum := by
+  induction l with
+  | nil => simp
+  | cons x xs ih => simp [ih]
+
+theorem countValues {α : Type} (l : List α) (f : α → ℕ) (a : ℕ) :
+    (l.map f).count a = (l.map fun i => if f i = a then 1 else 0).sum := by
+  induction l with
+  | nil => simp
+  | cons x xs ih => simp [List.count_cons,ih,add_comm]
+
+theorem rowsPerm (ds : List ℕ) (dn : ds.Nodup) (de : ds.toFinset = D)
+    (vs : List V) (nd : vs.Nodup) (all : vs.toFinset = univ)
+    (lab : Labelling D E w) (pr : ∀ p ∈ D,3 < p)
+    (b : Batch) (e : Rows D E w ≃ Fin b.B) (he : ∀ i,b.L (e i) = rowLength D E w i) :
+    (rawRows ds (vs.map w)).Perm (List.ofFn b.L) := by
+  obtain ⟨tot,m⟩ := row_sums vs nd all lab
+  have dn' : (3::ds).Nodup := List.nodup_cons.mpr ⟨fun h =>
+    (lt_irrefl 3) (pr 3 (by rw [← de];exact List.mem_toFinset.mpr h)),dn⟩
+  have eq : (3::ds).toFinset = insert 3 D := by simp [de]
+  apply List.perm_iff_count.mpr
+  intro a
+  rw [rawRows,List.count_append,List.count_append,countValues,countValues,countBlock,
+    ← List.sum_toFinset _ nd,← List.sum_toFinset _ dn,← List.sum_toFinset _ dn',
+    all,de,eq,List.count_ofFn,← show (∑ i, if b.L i = a then 1 else 0 : ℕ) = (univ.filter fun i => b.L i = a).card by rw [sum_boole,Nat.cast_id],← Equiv.sum_comp e]
+  simp only [he,Fintype.sum_sum_type,rowLength,Sum.elim_inl,Sum.elim_inr,Fintype.sum_sigma,
+    label,add_assoc]
+  congr 1
+  congr 1
+  · rw [← sum_attach D]
+    apply sum_congr rfl
+    intro j _
+    rw [m _ j.property];rfl
+  · rw [← sum_attach (insert 3 D)]
+    apply sum_congr rfl
+    intro j _
+    have z : rowQuota (vs.map w) j.val = width D E w - reserve E w j.val := by
+      rw [rowQuota,width_total lab pr,reserve,tot]
+      rcases mem_insert.mp j.property with h|h
+      · simp [h]
+      · rw [m _ h]
+    rw [z]
+    by_cases hj : j.val = a <;> simp [hj,List.count_replicate]
+
+def descending (l : List ℕ) := l.mergeSort (fun a b => decide (b ≤ a))
+
+theorem descending_eq (l : List ℕ) (b : Batch) (p : l.Perm (List.ofFn b.L)) :
+    descending l = List.ofFn b.L := by
+  apply List.Perm.eq_of_pairwise (le:=fun a b => b ≤ a) (fun _ _ _ _ x y => le_antisymm y x)
+  · have u := List.pairwise_mergeSort (le:=fun a b : ℕ => decide (b ≤ a))
+      (by simp;intros;omega) (by simp;intros;omega) l
+    simpa [descending] using u
+  · exact List.pairwise_ofFn.mpr fun _ _ h => b.sorted h.le
+  · exact (List.mergeSort_perm _ _).trans p
+
+omit [DecidableEq V] in
+theorem reindexCover {J : Type} [Fintype J] (F : J → Finset V) (e : ↥D ≃ J)
+    (atD : ∀ p (hp : p ∈ D), E p = F (e ⟨p,hp⟩)) :
+    covers D E ↔ exactCover F := by
+  classical
+  constructor
+  · rintro ⟨f,fd,h⟩
+    refine ⟨fun j => (univ.filter fun v => f v = (e.symm j).val) = F j,?_⟩
+    intro v
+    let p : ↥D := ⟨f v,fd v⟩
+    have hv : v ∈ univ.filter (fun u => f u = p.val) := mem_filter.mpr ⟨mem_univ _,rfl⟩
+    have eq := (h p.val p.property).resolve_right (fun z => by rw [z] at hv;simp at hv)
+    rw [atD _ p.property] at eq
+    refine ⟨e p,⟨by simpa using eq,eq ▸ hv⟩,?_⟩
+    rintro j ⟨hj,hv'⟩
+    rw [← hj] at hv'
+    apply e.symm.injective
+    rw [e.symm_apply_apply]
+    exact Subtype.ext (mem_filter.mp hv').2.symm
+  · rintro ⟨pick,h⟩
+    choose g hg hu using h
+    refine ⟨fun v => (e.symm (g v)).val,fun v => (e.symm (g v)).property,?_⟩
+    intro p hp
+    let j := e (⟨p,hp⟩ : ↥D)
+    have eq (v) : (e.symm (g v)).val = p ↔ g v = j :=
+      ⟨fun a => e.symm_apply_eq.mp (Subtype.ext a),fun a => by simp [a,j]⟩
+    by_cases yes : pick j
+    · left
+      rw [atD p hp]
+      ext v
+      simp only [mem_filter,mem_univ,true_and,eq]
+      exact ⟨fun a => by change v ∈ F j;rw [← a];exact (hg v).2,fun a => (hu v j ⟨yes,a⟩).symm⟩
+    · right
+      apply eq_empty_of_forall_notMem
+      intro v hv
+      exact yes ((eq v).mp (mem_filter.mp hv).2 ▸ (hg v).1)
+
+theorem sortedReduction {t : Triples} (h : 0 ∉ counts t) :
+    let ds := primeList (labelsNeeded t)
+    let ws := deterministicList h
+    ∃ b : Batch, b.W = ws.sum+1 ∧ List.ofFn b.L = descending (rawRows ds ws) ∧
+      (feasible (makeInstance b (insert 3 ds.toFinset) ds.length (univ.sup b.L)) ↔ packs t) := by
+  let ds := primeList (labelsNeeded t)
+  let D := ds.toFinset
+  have : Nonempty (Vertex t) := ⟨Sum.inl ⟨⟨0,by have := t.many;omega⟩,0⟩⟩
+  obtain ⟨E,ag,w,ew,_,lab⟩ := deterministicList_spec h
+  have atD (p) (hp : p ∈ D) : E p = expanded h ((assignment h).symm ⟨p,hp⟩) := by
+    rw [← ag,Equiv.apply_symm_apply]
+  have pr (p) (hp : p ∈ D) : Nat.Prime p ∧ 3 < p :=
+    ⟨((primeList_spec _).2 p hp).1,((primeList_spec _).2 p hp).2.1⟩
+  obtain ⟨b,bw,⟨e,he⟩,ok⟩ := compileLabels D E w lab
+    (fun p hp => by rw [atD p hp];exact (expanded_facts h).1 _) pr
+  have dn : ds.Nodup := (primeList_sorted _).imp (fun z => ne_of_lt z)
+  have av : (vertexOrder t).toFinset = univ := by ext v;simp [vertexOrder_mem]
+  have perm := rowsPerm ds dn rfl _ (vertexOrder_nd t) av lab (fun p hp => (pr p hp).2) b e he
+  have tot := (row_sums _ (vertexOrder_nd t) av lab).1
+  rw [ew] at perm tot
+  refine ⟨b,?_,(descending_eq _ b perm).symm,?_⟩
+  · rw [bw,width_total lab (fun p hp => (pr p hp).2),tot]
+  · rw [← List.toFinset_card_of_nodup dn]
+    exact ok.trans ((reindexCover _ (assignment h).symm atD).trans (expanded_iff h))
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

@@ -800,3 +800,20 @@ is bounded by (B + 2)^65. Combining both stages gives a conservative
 (L + 2)^2146 step bound in weightMachine_computed. This exponent
 certifies polynomial time only. The theorem ends at the weighted table,
 before construction and serialization of the scheduling instance.
+
+### From the weight list to the sorted batch
+
+Let T be the sum of the weights. The reserve for 3 is T/3. Every
+other label p exceeds 3 and its incident mass is at most T, so its
+reserve cannot exceed T/3. Divisibility of T by 3 then gives the exact
+width W = T + 1 (width_total). No maximum search over reserves is needed.
+
+The list rawRows concatenates the vertex weights, the incident masses
+computed by divisibility tests, and W minus the reserve copies of each
+label including 3. The proof rowsPerm counts each value across all three
+sources, so equal lengths from different sources retain their full
+multiplicities. Descending sorting now recovers the batch pointwise.
+For positive degrees, sortedReduction proves that the resulting instance
+is feasible exactly when the original triples admit a packing. This
+identifies the required output of the row constructor. Its three-stack
+implementation and the final parameter serialization remain open.
