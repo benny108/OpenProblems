@@ -308,3 +308,80 @@ The covering theorem is an external mathematical input. The compiler
 accepts a supplied cover and does not promise efficient minimum-cover
 search. Neither the determinant argument nor the asymptotic theorem
 has been fully formalized in Lean.
+
+## Periodic covers with small Walsh systems
+
+Use quotient.periodic(table) with NumPy-free Python and SymPy. The
+default returns mismatch values for cover_heads.gap. For N=2^n input
+rows, the following construction simultaneously gives
+
+* at most (1+o(1))N/n shared heads with two attention mass levels,
+* linear systems of order Q=O(n log n), and
+* a dyadic value implementation with classification margin at least 1/2.
+
+This strengthens the synthesis guarantee of the arbitrary-cover method.
+It does not sharpen the unrestricted lower bound.
+
+### Construction and density
+
+Choose a power of two m≤n and set d=floor(n/m). Index the first dm bits
+by pairs (g,j) with g<d and j<m, leaving any remaining bits free. Map
+each input to its d block parities y and the XOR z of the within-block
+indices of its set bits. Flipping (g,z) toggles parity g and resets the
+index to zero. Choose a distance-exactly-one covering of the d-cube by
+doubling a minimum closed cover of dimension d−1 as above. For each y,
+fix its covering neighbor y' and differing coordinate g. Use (g,z)
+for every input in the fiber of (y,z). The resulting centers all map
+to (y',0). Periodic384.lean verifies this implication under the toggle
+laws, as well as a density inequality and the final error aggregation.
+
+The map is linear and onto. Position zero in each block controls its
+parity. A power-of-two position in the first block paired with position
+zero there changes one index bit without affecting parity. These pivot
+positions define a section. Toggling each nonpivot bit and undoing its
+image by the section gives an independent kernel basis, spanning by
+elimination. Thus Q=m·2^d fibers each have L=N/Q elements. The number of
+heads is at most 2 K(d−1,1)L. Relative to N/n the bound is
+
+    [n/(dm)] · [d K(d−1,1)/2^(d−1)].
+
+Consider powers of two with d≤b=max(4,bitlength(floor(log₂ n))).
+For the smallest eligible m, d grows unboundedly since halving m would
+exceed the cutoff once m>1. The first factor tends to one by division
+with remainder. The second tends to one by the covering theorem cited
+above. The code minimizes the bound over eligible powers, which include
+the previous power-of-two shell baseline (d=1). Moreover 2^b≤max(16,
+2 log₂ n), so even enumerating every subset of the closed-cover cube
+costs only polynomial time in n. This avoids needing a fast oracle for
+minimum covers in dimension n−1.
+
+### Synthesis and bit size
+
+Order the rows by quotient representative then kernel element. Order
+columns by the input assigned to that center-coordinate pair, in the
+same order. Each block depends only on the XOR of its two kernel
+arguments because simultaneous translation preserves mismatches.
+The Walsh argument above therefore gives L invertible Q by Q systems.
+The rational operation count is O(NQ log L + NQ²), with O(NQ) stored
+rational entries. In particular the arithmetic count is O(N n² log² n)
+as n grows. The truth table itself remains exponential in n.
+
+For the default rounded route, use the same δ as the two-level compiler.
+Before inversion, multiply transformed coefficients by δ/(1+δ) and
+round to the nearest multiple of 1/N. Averaging L signed coefficients
+in the inverse changes each scalar mismatch value by at most 1/(2N).
+Each head is a convex combination with unchanged masses. There are
+at most N heads, hence error at most 1/2. Final values lie on the
+1/(NL) grid. Clearing transformed denominators by the product of
+p through p+n−1 bounds integer system entries by L times that product.
+Determinant expansion as above gives O(Q(n log(n+1)+log Q)) integer
+bits per value. Rounding before inversion avoids combining unrelated
+block denominators. Exact unrounded values are available with
+dyadic=False. All guarantees presume exact evaluation of the masses.
+
+Run python3 test_quotient.py. The 297 table/layout cases checked both
+exact and rounded output on every input. The maximum observed rounded
+error was 23/180. Independent layout checks through n=16 cover every
+input exactly once and compare head counts to the shell baseline.
+For n=10 and m=4 the 1024-dimensional system splits into 64 systems
+of order 16. These checks concern synthesis and do not measure inference.
