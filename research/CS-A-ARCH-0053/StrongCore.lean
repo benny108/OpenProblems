@@ -4926,3 +4926,197 @@ theorem orderedReduction (h : 0 ∉ counts t) :
   refine ⟨E,fun j => ?_,w,l,m,b,u,r,g.trans (expanded_iff h)⟩
   rw [lab,Equiv.symm_apply_apply]
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+theorem rank_value (s : ℕ) (i : Fin s) :
+    (primeRank s i).val = (primeList s)[i.val]'(by rw [primeList_length];exact i.isLt) := by
+  simp [primeRank,ranking,primeOrder]
+
+theorem fieldLookup (xs : List ℕ) (i : ℕ) (hi : i < xs.length) (r a : Word) :
+    ∃ k ≤ 5*(xs.flatMap unary).length,
+      Runs lookup ![xs.flatMap unary ++ r,unary i ++ a,[]]
+        ![xs.flatMap unary ++ r,unary xs[i] ++ a,[]] k := by
+  have eq : xs.flatMap unary = (xs.take i).flatMap unary ++
+      (unary xs[i] ++ (xs.drop (i+1)).flatMap unary) := by
+    rw [← List.flatMap_cons,← List.flatMap_append,← List.drop_eq_getElem_cons hi,List.take_append_drop]
+  have b (l : List ℕ) : l.length ≤ (l.flatMap unary).length := by
+    induction l with
+    | nil => simp
+    | cons x l ih => simp [unary];omega
+  have h := b (xs.take i)
+  have l : (unary xs[i]).length = xs[i]+1 := by simp [unary]
+  have p := lookup_run (xs.take i) xs[i] ((xs.drop (i+1)).flatMap unary ++ r) a
+  rw [List.length_take_of_le hi.le] at p h
+  rw [eq,List.append_assoc,List.append_assoc (unary xs[i])]
+  exact ⟨_,by simp only [List.length_append,l];omega,p⟩
+
+theorem tableSize (s : ℕ) :
+    ((primeList s).flatMap unary).length ≤ s*(primeLimit s+1) := by
+  have e (l : List ℕ) (h : ∀ p ∈ l,p ≤ primeLimit s) :
+      (l.flatMap unary).length ≤ l.length*(primeLimit s+1) := by
+    induction l with
+    | nil => simp
+    | cons x xs ih =>
+      have := h x (by simp)
+      have := ih (fun p hp => h p (List.mem_cons_of_mem _ hp))
+      rw [List.length_cons,List.flatMap_cons,List.length_append,add_mul,one_mul]
+      have : (unary x).length = x+1 := by simp [unary]
+      omega
+  exact (e _ (fun p hp => ((primeList_spec s).2 p (List.mem_toFinset.mpr hp)).2.2.2)).trans
+    (by rw [primeList_length])
+
+theorem assigned_lookup (h : 0 ∉ counts t) (j : EdgeId t) (a : Word) :
+    let s := labelsNeeded t
+    ∃ k ≤ 5*(s*(primeLimit s+1)), Runs lookup
+      ![primeOutput t,unary ((edgeRank h).symm j).val ++ a,[]]
+      ![primeOutput t,unary (assignment h j).val ++ a,[]] k := by
+  let i := (edgeRank h).symm j
+  have hi : i.val < (primeList (labelsNeeded t)).length := by rw [primeList_length];exact i.isLt
+  obtain ⟨k,b,r⟩ := fieldLookup _ _ hi (liveOutput t) a
+  have e : (assignment h j).val = (primeList (labelsNeeded t))[i.val] := rank_value _ i
+  rw [primeOutput,ite_eq_right h,e]
+  exact ⟨k,b.trans (Nat.mul_le_mul_left _ (tableSize _)),r⟩
+
+def copyMarks := Code.seq (fetch 1) (.seq shiftMarks (.seq popOne (shuttle true)))
+
+theorem copyMarks_run (i y : ℕ) (r a : Word) :
+    let w := unary i ++ (unary y ++ r)
+    Runs copyMarks ![w,a,[]] ![w,List.replicate y true ++ a,[]] (4*i+8*y+12) := by
+  have f := fetch_run [i] y r a
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.length_nil,List.length_cons] at f
+  have l : (unary i).length = i+1 := by simp [unary]
+  rw [l] at f
+  have g := shiftMarks_run y (unary i ++ (unary y ++ r)) a []
+  rw [List.append_nil] at g
+  have p : Runs popOne ![unary i ++ (unary y ++ r),false :: a,List.replicate y true]
+      ![unary i ++ (unary y ++ r),a,List.replicate y true] 1 := by
+    apply atomEq
+    generalize unary i ++ (unary y ++ r) = w
+    generalize List.replicate y true = z
+    funext u;fin_cases u <;> cases w <;> cases z <;> rfl
+  have q := shuttle_run true (unary i ++ (unary y ++ r)) (List.replicate y true) a
+  simp only [ite_true,List.length_replicate,List.reverse_replicate] at q
+  rw [show 4*i+8*y+12 = 1+(4*(i+1+y)+1+3)+(2*y+1+(1+(2*y+1))) by omega]
+  exact Runs.seq f (Runs.seq g (Runs.seq p q))
+
+def bring := Code.seq (push [false] [] []) (.seq (marks false) popOne)
+theorem bring_run (x : ℕ) (r a : Word) :
+    Runs bring ![r,unary x ++ a,[]] ![unary x ++ r,a,[]] (2*x+3) := by
+  rw [show 2*x+3=1+(2*x+1+1) by omega]
+  refine Runs.seq (push_run [false] [] [] _ _ _) (Runs.seq (marks_run false x _ _ _) ?_)
+  simpa [unary] using popOne_run (unary x ++ r) a
+
+def multiply := Code.seq (push [] [false] []) (.seq (down copyMarks) (.seq discard bring))
+def mulCost (x y : ℕ) := 1+(x*(4*x+8*y+12+2)+2+(y*3+2+(2*(x*y)+3)))
+
+theorem multiply_run (x y : ℕ) (r a : Word) :
+    ∃ k ≤ mulCost x y, Runs multiply ![unary x ++ (unary y ++ r),a,[]]
+      ![unary (x*y) ++ r,a,[]] k := by
+  obtain ⟨_,b,p⟩ := down_run copyMarks x (4*x+8*y+12) (unary y ++ r)
+    (fun _ => List.replicate y true) (fun i hi u => ⟨_,by omega,copyMarks_run i y r u⟩)
+    (false :: a)
+  rw [repeatedMarks,mul_comm y x,show List.replicate (x*y) true ++ (false :: a) =
+    unary (x*y) ++ a by simp [unary]] at p
+  obtain ⟨_,d,q⟩ := discard_run y r (unary (x*y) ++ a)
+  exact ⟨_,by unfold mulCost;omega,Runs.seq (push_run [] [false] [] _ _ _)
+    (Runs.seq p (Runs.seq q (bring_run _ _ _)))⟩
+
+def multiplyRank := Code.seq (push [] [true] []) (.seq lookup (.seq bring multiply))
+def stepCost (s x : ℕ) :=
+  let H := primeLimit s
+  1+(5*(x+1+s*(H+1))+(2*H+3+mulCost H x))
+
+theorem multiplyRank_run (h : 0 ∉ counts t) (j : EdgeId t) (x : ℕ) (a : Word) :
+    ∃ k ≤ stepCost (labelsNeeded t) x, Runs multiplyRank
+      ![unary x ++ primeOutput t,unary ((edgeRank h).symm j).val ++ a,[]]
+      ![unary ((assignment h j).val*x) ++ primeOutput t,a,[]] k := by
+  let s := labelsNeeded t
+  let i := (edgeRank h).symm j
+  let p := (assignment h j).val
+  have top : p ≤ primeLimit s := ((primeList_spec s).2 p (assignment h j).property).2.2.2
+  have hi : i.val < (primeList s).length := by rw [primeList_length];exact i.isLt
+  obtain ⟨_,b,g⟩ := fieldLookup (x :: primeList s) (i.val+1)
+    (by rw [List.length_cons];omega) (liveOutput t) a
+  have e : (primeList s)[i.val] = p := (rank_value s i).symm
+  rw [List.getElem_cons_succ,e,List.flatMap_cons,List.append_assoc] at g
+  rw [List.flatMap_cons,List.length_append,show (unary x).length=x+1 by simp [unary]] at b
+  have inc : unary (i.val+1) ++ a = [true] ++ (unary i.val ++ a) := by
+    simp [unary,List.replicate_succ]
+  rw [inc] at g
+  obtain ⟨_,d,q⟩ := multiply_run p x ((primeList s).flatMap unary ++ liveOutput t) a
+  rw [primeOutput,ite_eq_right h]
+  refine ⟨_,?_,Runs.seq (push_run [] [true] [] _ _ _) (Runs.seq g
+    (Runs.seq (bring_run _ _ _) q))⟩
+  have z : mulCost p x ≤ mulCost (primeLimit s) x := by unfold mulCost;gcongr
+  have := tableSize s
+  unfold stepCost
+  dsimp only
+  unfold s at *
+  omega
+
+def rankStream (h : 0 ∉ counts t) (js : List (EdgeId t)) (a : Word) :=
+  js.flatMap (fun j => true :: unary ((edgeRank h).symm j).val) ++ (false :: a)
+def factorProduct (h : 0 ∉ counts t) (js : List (EdgeId t)) :=
+  (js.map fun j => (assignment h j).val).prod
+def foldRanks := Code.loop (fun h => h 1 == some true) (.seq popOne multiplyRank)
+
+theorem foldRanks_run (h : 0 ∉ counts t) (js : List (EdgeId t)) (x M : ℕ) (a : Word)
+    (cap : factorProduct h js * x ≤ M) :
+    ∃ k ≤ js.length*(stepCost (labelsNeeded t) M+2)+1,
+      Runs foldRanks ![unary x ++ primeOutput t,rankStream h js a,[]]
+        ![unary (factorProduct h js*x) ++ primeOutput t,false :: a,[]] k := by
+  induction js generalizing x with
+  | nil => simp only [factorProduct,List.map_nil,List.prod_nil,one_mul];exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons j js ih =>
+    let p := (assignment h j).val
+    have e : factorProduct h (j :: js)*x = factorProduct h js*(p*x) := by
+      simp only [factorProduct,List.map_cons,List.prod_cons,p];ring
+    rw [e] at cap ⊢
+    have pos (j : EdgeId t) : 0 < (assignment h j).val :=
+      ((primeList_spec _).2 _ (assignment h j).property).1.pos
+    have f : 0 < factorProduct h js := by
+      apply List.prod_pos
+      intro m hm
+      obtain ⟨i,_,rfl⟩ := List.mem_map.mp hm
+      exact pos _
+    have small : x ≤ M := by
+      have z : 0 < p := pos j
+      exact (Nat.le_mul_of_pos_left x z).trans ((Nat.le_mul_of_pos_left _ f).trans cap)
+    have cost : stepCost (labelsNeeded t) x ≤ stepCost (labelsNeeded t) M := by
+      unfold stepCost mulCost;dsimp only;gcongr
+    obtain ⟨_,b,q⟩ := multiplyRank_run h j x (rankStream h js a)
+    obtain ⟨_,d,u⟩ := ih _ cap
+    have pop (w y : Word) : Runs popOne ![w,true :: y,[]] ![w,y,[]] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases w <;> rfl
+    rw [List.length_cons,Nat.succ_mul,rankStream,List.flatMap_cons,List.append_assoc]
+    exact ⟨_,by omega,Runs.more rfl (Runs.seq (pop _ _) q) u⟩
+
+def incident (h : 0 ∉ counts t) (v : Vertex t) :=
+  (edgeOrder t).filter fun j => decide (v ∈ expanded h j)
+
+theorem incident_size (h : 0 ∉ counts t) (v : Vertex t) : (incident h v).length ≤ 3 := by
+  have e : (incident h v).toFinset = Finset.univ.filter (fun j => v ∈ expanded h j) := by
+    ext j;simp [incident,edge_mem]
+  rw [← List.toFinset_card_of_nodup (show (incident h v).Nodup from (edgeOrder_nd t).filter _),e]
+  exact (expanded_facts h).2.2 v
+
+theorem vertexProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    let s := labelsNeeded t
+    ∃ k ≤ 3*(stepCost s ((primeLimit s)^3)+2)+1,
+      Runs foldRanks ![unary 1 ++ primeOutput t,rankStream h (incident h v) a,[]]
+        ![unary (factorProduct h (incident h v)) ++ primeOutput t,false :: a,[]] k := by
+  let H := primeLimit (labelsNeeded t)
+  have bound (js : List (EdgeId t)) : factorProduct h js ≤ H^js.length := by
+    induction js with
+    | nil => simp [factorProduct]
+    | cons j js ih =>
+      rw [List.length_cons,pow_succ',factorProduct,List.map_cons,List.prod_cons]
+      exact Nat.mul_le_mul (((primeList_spec _).2 _ (assignment h j).property).2.2.2) ih
+  have size := incident_size h v
+  have cap := (bound (incident h v)).trans (Nat.pow_le_pow_right
+    (by unfold H primeLimit;positivity) size)
+  obtain ⟨k,b,r⟩ := foldRanks_run h (incident h v) 1 (H^3) a (by simpa using cap)
+  rw [mul_one] at r
+  exact ⟨k,b.trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ size) _),r⟩
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

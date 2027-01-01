@@ -433,3 +433,14 @@ duplicates. The resulting assignment admits bounded weights and
 a sorted batch whose feasibility is equivalent to packing.
 This verifies the indexing mathematically. Stack instructions for
 the assignment and weight construction remain to be supplied.
+
+Theorem `StackCode.assigned_lookup` verifies that a zero-based edge
+rank retrieves its assigned prime from the actual prime-stage output
+while preserving the table and its suffix. The unary multiplication
+routine copies the second operand once per unit of the first.
+`vertexProduct_run` folds these lookups and multiplications over a
+prepared framed list of incident ranks, starting at one. At most
+three distinct incident edges contribute, so the product is at most
+H³ for H = primeLimit(s). The transition bound includes repeated
+table reads and accumulator updates. Producing those rank lists on
+the machine and choosing the extra weight multipliers remain open.
