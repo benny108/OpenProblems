@@ -97,3 +97,13 @@ The proof works on groups. A box tracks all activation addresses, output coordin
 The segment builder extends a box until its size crosses twice the capacity. A single frame adds at most one capacity. At a crossing it charges the finished box against accumulated transfers, resets to the resident frame, and carries no old work into the next segment. The reset costs at most half the finished box, giving the factor two in divideTrace. The small-box inequalities follow from the three-projection and two-projection bounds. Choosing the larger of w and the ceiling of min(A,H/D) charges decoding only when its bit-equivalent rate exceeds w. Rounding costs at most a factor two in that case.
 
 The two remaining clauses of Tight require explicit upper-bound schedules for arbitrary feasible capacities.
+
+## Three legal constructions
+
+Schedules.lean extends TraceBounds.lean. The new proofs return lists of legal frames covering each required job once. A budget bounds starts of activation, output, packed weight and decoded weight residency runs, in that order. Write G for the group count here. The last two bounds are equal.
+
+* outputPlan keeps i rows by c output columns, streams reduction groups, and visits one packed column at a time within a group. Its run budgets are B(⌊N/c⌋+1)K, BN and (⌊B/i⌋+1)GN for each weight form.
+* weightPlan keeps c groups by c columns of packed and expanded weights, updating one batch row at a time. Its budgets are (⌊N/c⌋+1)BK, (⌊G/c⌋+1)BN and GN for each weight form.
+* tinyPlan works at every feasible capacity. It starts each group-column pair with a decode-only frame and carries the expanded group across all rows, releasing the packed input. It uses at most one live activation per MAC, one output run per grouped job and one decode per live weight.
+
+The quotient partitions include a possible empty last block. The upper bounds charge even these blocks. To finish Tight it remains to choose sizes and compare these budgets with the analytic laws uniformly.
