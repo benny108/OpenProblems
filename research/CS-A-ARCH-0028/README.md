@@ -93,7 +93,7 @@ Use prefix-closed sets of token tuples and make baseline(tree, rng)
 return the complete trajectory from a lossless conditional verifier.
 The wrapper uses full trajectories, so its extra continuation work can
 reach MH next-token draws. The deferred-suffix optimization described
-above is optional and is not implemented here.
+above is implemented separately in lazy.py.
 
 For trees supplied as explicit sets of prefixes, building tries takes
 O(MSH) time, followed by O(M²H) scoring and O(M³) assignment. The solver
@@ -110,3 +110,36 @@ from pairing T1's missed bc with T2's a in either order and choosing
 a uniform slot. The table-specific rectangle correction above reaches
 1.40 by transferring all the available mass directly. These are two
 different algorithms. No latency measurements are inferred.
+
+## Optimistic assignment with deferred continuations
+
+Use `lazy.verify_lazy(observed, draw_tree, seed, target, size, horizon)`.
+The seed callback must include any residual rejection draw and may stop
+only once the remaining conditional trajectory follows the target law.
+A prefix truncated before this condition holds can bias the result.
+The target callback maps a prefix to a sampler for the fixed context.
+Only distributions are cached. Each random draw must be fresh.
+
+Each matrix entry has a lower value from the revealed prefix. If the
+prefix is still in the row tree, its deepest descendant depth gives
+an upper value. Otherwise the lower value is final by prefix closure.
+Solve the optimistic matrix and reveal one more token only in columns
+with a gap on their assigned edge. If there are none, the selected
+permutation attains the optimistic optimum for every possible completion.
+[Lazy397.lean](Lazy397.lean) proves this implication from the entry
+bounds and dual certificate. It does not formalize the Python trie.
+
+Think of full paths as drawn in advance and revealed only on demand.
+The hidden row is never used during matching. Uniform selection therefore
+preserves the empirical path law even if the tie-breaking permutation
+differs from full assignment. Only the selected suffix is completed.
+Every preselection continuation query is at a nonleaf in the sampled
+union. Distinct target calls for this stage are bounded by the number of
+such prefixes, plus at most H calls for completion. Baseline seed calls
+are separate. At most MH additional tokens can be revealed across all
+columns. There are at most MH+1 assignment solves, each cubic, so saved
+queries can cost extra CPU work. No general speedup is asserted.
+
+Run `python3 check_lazy.py` for 1,024 exhaustive comparisons of full
+scores and partial observations on a pair of binary trees, plus tests of
+cache reuse, independent draws and final completion.
