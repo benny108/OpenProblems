@@ -90,6 +90,34 @@ Reducing the support to the indicated ceiling and using the full
 budget therefore preserves the counting guarantee. The Lean theorem
 uses the input-dependent construction above.
 
+## Equal omission blocks with a remainder
+
+Write q = n−r > 0 and n = kq + l, with k ≥ 1 and l ≥ 0.
+`Storage.blockRemainder` proves that for T ≥ 1 one whole copy on a
+single node is optimal whenever
+
+    (k + l − 1)(T − 1) < 1.
+
+If some node stores more than T−1, every successful read contains it.
+Otherwise partition the nodes into k disjoint blocks of size q and
+l leftover nodes. For each block read its complement. If all k reads
+succeed, their combined mass is at least k. But it is exactly k−1
+times the total stored mass plus the mass of the leftovers, hence at
+most (k−1)T + l(T−1) < k. Thus at least one read fails. A whole copy
+succeeds on at least k−1 of these reads. The comparison holds for every
+permutation. In `orbitCompare`, every r-set occurs equally often with
+positive multiplicity, by composing permutations carrying one set to
+another. Cancelling this multiplicity gives the claim for uniform reads.
+
+For l = 0 the inequality holds exactly below the full-recovery threshold
+n/r. Together with the trivial low and high regimes, `equalBlocks`
+formalizes the all-budget case of [Leong, Dimakis and Ho, Corollary 3
+and the following paragraph](https://arxiv.org/pdf/1011.5287#page=8).
+The leftover-mass argument also applies when q does not divide n.
+For example at n = 17 and r = 13, take k = 4 and l = 1. This proves
+optimality of one copy on [1, 5/4). The block argument alone does
+not decide [5/4, 17/13). No novelty claim is made for the bound.
+
 ## Exact prefix certificates for n through 14
 
 Run `python3 verify.py` alongside `cuts.json.gz` with no third-party
