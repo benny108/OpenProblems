@@ -49,3 +49,13 @@ Run python3 test_capacity.py for a paired check on all 512 length-nine binary st
 | 16 | 30 | 496 | 7742 | 1006 |
 
 States count expanded dictionaries, excluding bound computations on the cutoff frontier. Every interval was checked against the independent exhaustive oracle. The three caps reuse the same inputs. This does not establish wall-clock acceleration or a uniform approximation above one half.
+
+## Searching only repeated expansions
+
+Call reuse.core(s,k) for an exact plan and the number of visited dictionaries. Let r be the number of distinct substrings of length at least two with two nonoverlapping occurrences. The state bound is the sum of binomial(r,j) for j from zero through min(r,k), hence at most 2^r times polynomial work overall. In particular this gives a polynomial regime for r logarithmic in input length even with variable k. The reference uses recursion and targets small instances.
+
+To see completeness, consider an optimal chronological derivation forest. Mark every rule occurring at least twice. All composite children of marked rules are marked because every use of the parent contains a separate use of each child. Thus the marked rules alone form a constructible dictionary. Each marked expansion has two disjoint occurrences. Duplicate expansions can be identified by reusing the earlier definition. Remove all unmarked internal nodes above this dictionary. Each such binary node increases the tile count by one and each unmarked rule occurs at most once. Reuse362.lean proves this last forest inequality for any set retaining the multiply used rules.
+
+If the dictionary contains j distinct marked expansions, the shortest tiling has length at most the optimum final length plus k-j. Conversely, any shortest tiling using a constructible j-word dictionary can be realized by reversing its productions. Then spend up to k-j singleton replacements on the first two adjacent tokens each time. This attains final length max(1, tiling length minus remaining budget) for nonempty input. Consequently the search needs no states for words occurring only once. The fractional bound continues to upper-bound all completions. Lean checks the forest inequality only.
+
+Run python3 test_reuse.py. The same 10580 oracle cases passed. On all 512 binary strings of length nine with budget three the search visits 746 dictionaries in total, at most 16 per string, with no cutoff. The preceding capped search certified 496 at that limit. State counts exclude precomputation and bound evaluation. No wall-clock claim or uniform polynomial guarantee for unrestricted r follows.
