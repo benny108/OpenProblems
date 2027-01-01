@@ -850,3 +850,24 @@ returns the same descending order even with repeated lengths.
 assembleRows_run combines these operations and preserves the original
 weight table after the row sentinel. Its second input stack must still
 be initialized by a separate anchor generator.
+
+### Removing the anchor input
+
+For positive d and n divisible by d, chargeQuota consumes d unary
+marks per iteration and removes one mark from a width counter W.
+The invariant after q blocks is a remaining counter of W minus q.
+The divisor is restored from the third stack at every iteration.
+issueCopies_run emits exactly W minus n/d copies of d when n/d ≤ W.
+
+For ordinary labels the selected summands are all divisible by the
+label, and their sum is bounded by the total. For 3 the machine uses
+the full sum, whose divisibility follows from the labelling theorem.
+anchorsCode_run computes both kinds of multiplicity, preserving the
+weight table. buildRows_run now needs empty auxiliary stacks.
+
+On positive-degree inputs rowsMachine_run starts at dataWord and
+produces every row of a batch in descending order, followed by the
+sentinel and preserved weight table. The associated scheduling instance
+is feasible exactly for packable inputs. The explicit cost still needs
+a global polynomial bound in input length. The output also needs the
+instance header, rational parameters and removal of the working suffix.

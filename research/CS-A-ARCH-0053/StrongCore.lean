@@ -9169,3 +9169,276 @@ theorem assembleRows_run (ws ds : List ℕ) (pos : ∀ p ∈ ds,0 < p) (r : Word
   exact ⟨_,Nat.add_le_add (by omega) g,Runs.seq q u⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def consumeBlock := Code.loop (fun h => h 1 == some true)
+  (.atom fun h => ![[],[],true :: keep h 2])
+
+theorem consumeBlock_run (d : ℕ) (r a b : Word) :
+    Runs consumeBlock ![List.replicate d true ++ r,unary d ++ a,b]
+      ![r,false :: a,List.replicate d true ++ b] (2*d+1) := by
+  induction d generalizing b with
+  | zero => exact Runs.stop rfl
+  | succ d ih =>
+    have e : List.replicate (d+1) true ++ b = List.replicate d true ++ (true :: b) := by
+      rw [List.replicate_succ',List.append_assoc];rfl
+    rw [show 2*(d+1)+1 = 1+1+(2*d+1) by omega,e,List.replicate_succ,List.cons_append,
+      show unary (d+1) ++ a = true :: (unary d ++ a) by simp [unary,List.replicate_succ]]
+    refine Runs.more rfl (atomEq ?_) (ih (true :: b))
+    funext i;fin_cases i <;> cases b <;> rfl
+
+def chargeQuota := Code.loop (fun h => h 0 == some true)
+  (.seq consumeBlock (.seq popOne (.seq popOne (.seq (push [] [false] []) (shuttle true)))))
+
+theorem chargeQuota_run (d q W : ℕ) (hd : 0 < d) (hq : q ≤ W) (r a : Word) :
+    Runs chargeQuota ![unary (q*d) ++ r,unary d ++ (unary W ++ a),[]]
+      ![false :: r,unary d ++ (unary (W-q) ++ a),[]] (q*(4*d+6)+1) := by
+  induction q generalizing W with
+  | zero => simp only [Nat.zero_mul,Nat.sub_zero];exact Runs.stop rfl
+  | succ q ih =>
+    cases W with
+    | zero => omega
+    | succ W =>
+      let v := unary (q*d) ++ r
+      let u := unary W ++ a
+      let b := List.replicate d true
+      have e : unary ((q+1)*d) ++ r = List.replicate d true ++ v := by
+        rw [Nat.succ_mul,Nat.add_comm];simp only [v,unary,List.replicate_add,List.append_assoc]
+      have pop (x : Bool) (z : Word) : Runs popOne ![v,x :: z,b] ![v,z,b] 1 := by
+        apply atomEq;funext i;fin_cases i <;> cases v <;> cases b <;> rfl
+      have s := shuttle_run true v b (false :: u)
+      simp only [ite_true, List.reverse_replicate,List.length_replicate,b] at s
+      rw [show List.replicate d true ++ false :: u = unary d ++ u by simp [unary]] at s
+      have c := consumeBlock_run d v (true :: u) []
+      rw [List.append_nil] at c
+      have test : (List.replicate d true ++ v).head? == some true := by
+        cases d with
+        | zero => omega
+        | succ d => simp [List.replicate_succ]
+      rw [e,show unary (W+1) ++ a = true :: u by simp [u,unary,List.replicate_succ],
+        Nat.succ_sub_succ_eq_sub,show (q+1)*(4*d+6)+1 =
+        1+(2*d+1+(1+(1+(1+(2*d+1)))) )+(q*(4*d+6)+1) by rw [Nat.succ_mul];omega]
+      exact Runs.more test (Runs.seq c (Runs.seq (pop false _) (Runs.seq (pop true _)
+        (Runs.seq (push_run [] [false] [] v u b) s)))) (ih W (by omega))
+
+def issueCopies := Code.seq chargeQuota (.seq dropHead (.seq raiseField
+  (.seq raiseField (down (fetch 1)))))
+
+theorem issueCopies_run (d n W : ℕ) (hd : 0 < d) (div : d ∣ n) (cap : n/d ≤ W) (r a : Word) :
+    ∃ k ≤ W*(8*d+4*W+20)+2*d+10, Runs issueCopies
+      ![unary n ++ r,unary d ++ (unary W ++ a),[]]
+      ![unary d ++ r,(List.replicate (W-n/d) d).flatMap unary ++ a,[]] k := by
+  let m := W-n/d
+  have p := chargeQuota_run d (n/d) W hd cap r a
+  rw [Nat.div_mul_cancel div] at p
+  obtain ⟨_,l,u⟩ := down_run (fetch 1) m (4*(W+d)+10) (unary d ++ r) (fun _ => unary d)
+    (by
+      intro i hi z
+      have f := fetch_run [i] d r z
+      simp at f
+      rw [show (unary i).length = i+1 by simp [unary]] at f
+      exact ⟨_,by have hm : m ≤ W := Nat.sub_le _ _;omega,f⟩) a
+  have eq (j : ℕ) : (List.range j).flatMap (fun _ => unary d) =
+      (List.replicate j d).flatMap unary := by
+    induction j with
+    | zero => simp
+    | succ j ih => rw [List.range_succ,List.replicate_succ',List.flatMap_append,List.flatMap_append,ih];rfl
+  rw [eq] at u
+  have b := Nat.mul_le_mul_right (4*d+6) cap
+  have c := Nat.mul_le_mul_right (4*(W+d)+10+2) (show m ≤ W from Nat.sub_le _ _)
+  refine ⟨_,?_,Runs.seq p (Runs.seq (drop_run _ _ _) (Runs.seq (raiseField_run d r _)
+    (Runs.seq (raiseField_run m _ _) u)))⟩
+  have g : m ≤ W := Nat.sub_le _ _
+  rw [show W*(8*d+4*W+20) = W*(4*d+6)+W*(4*(W+d)+10+2)+2*W by ring]
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def totalField := replayMain (.seq discard (.seq (push [] [false] []) (.seq readField
+  (.seq (push (unary 1) [] []) (.seq raiseField priorScan)))))
+
+theorem totalField_run (i : ℕ) (ws : List ℕ) (r a : Word) :
+    let w := unary i ++ (unary ws.length ++ (ws.flatMap unary ++ r))
+    ∃ k ≤ 200*w.length+200+9*priorBudget ws 1, Runs totalField ![w,a,[]]
+      ![w,unary ws.sum ++ a,[]] k := by
+  let t := ws.flatMap unary ++ r
+  obtain ⟨_,l,p⟩ := discard_run i (unary ws.length ++ t) a
+  have q := readField_run ws.length t (false :: a) []
+  rw [show List.replicate ws.length true ++ false :: a = unary ws.length ++ a by simp [unary]] at q
+  obtain ⟨_,d,u⟩ := priorScan_run ws 1 (by decide) r a
+  rw [show prior ws 1 = ws.sum by simp [prior]] at u
+  obtain ⟨_,m,v⟩ := replayMain_run (Runs.seq p (Runs.seq (push_run [] [false] [] _ a [])
+    (Runs.seq q (Runs.seq (push_run (unary 1) [] [] t _ [])
+    (Runs.seq (raiseField_run ws.length _ a) u))))) rfl
+  refine ⟨_,?_,v⟩
+  simp only [t,List.length_append,show ∀ x, (unary x).length = x+1 by simp [unary]] at m ⊢
+  omega
+
+theorem priorFacts (ws : List ℕ) (p : ℕ) : p ∣ prior ws p ∧ prior ws p ≤ ws.sum := by
+  induction ws with
+  | nil => simp [prior]
+  | cons x xs ih =>
+    rw [show prior (x::xs) p = (if p ∣ x then x else 0)+prior xs p by simp [prior],List.sum_cons]
+    split
+    · exact ⟨dvd_add (by assumption) ih.1,Nat.add_le_add_left ih.2 _⟩
+    · exact ⟨dvd_add (dvd_zero _) ih.1,Nat.add_le_add (Nat.zero_le _) ih.2⟩
+
+def issueField := Code.seq raiseField (.seq issueCopies discard)
+
+theorem issueField_run (d n W : ℕ) (hd : 0 < d) (div : d ∣ n) (cap : n ≤ W) (r a : Word) :
+    ∃ k ≤ W*(8*d+4*W+22)+5*d+15, Runs issueField
+      ![r,unary n ++ (unary d ++ (unary W ++ a)),[]]
+      ![r,(List.replicate (W-n/d) d).flatMap unary ++ a,[]] k := by
+  obtain ⟨_,l,p⟩ := issueCopies_run d n W hd div ((Nat.div_le_self _ _).trans cap) r a
+  obtain ⟨_,m,q⟩ := discard_run d r ((List.replicate (W-n/d) d).flatMap unary ++ a)
+  rw [show W*(8*d+4*W+22) = W*(8*d+4*W+20)+2*W by ring]
+  exact ⟨_,by omega,Runs.seq (raiseField_run n r _) (Runs.seq p q)⟩
+
+def anchorBody := Code.seq totalField (.seq (push [] [true] []) (.seq (labelAt 0)
+  (.seq (push [] [false] []) (.seq readField (.seq massBody issueField)))))
+
+def anchorCost (N : ℕ) := 2*massCost N+N*(8*N+4*N+22)+8*N+50
+
+theorem anchorBody_run (ws ds : List ℕ) (i : ℕ) (hi : i < ds.length) (hp : 3 < ds[i]) (r a : Word) :
+    let w := labelInput i [] ws ds r
+    ∃ k ≤ anchorCost w.length, Runs anchorBody ![w,a,[]]
+      ![w,(List.replicate (rowQuota ws ds[i]) ds[i]).flatMap unary ++ a,[]] k := by
+  let w := labelInput i [] ws ds r
+  let p := ds[i]
+  let W := ws.sum+1
+  obtain ⟨_,l,u⟩ := totalField_run i ws (ds.flatMap unary ++ r) a
+  rw [show unary i ++ (unary ws.length ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))) = w by
+    simp [w,labelInput,List.append_assoc]] at u l
+  obtain ⟨_,d,q⟩ := labelAt_run [] ws ds i hi r (unary W ++ a)
+  have v := readField_run p w (false :: (unary W ++ a)) []
+  rw [show List.replicate p true ++ false :: (unary W ++ a) = unary p ++ (unary W ++ a) by simp [unary]] at v
+  obtain ⟨_,g,z⟩ := massBody_run ws ds i hi (by omega) r (unary p ++ (unary W ++ a))
+  have h := priorFacts ws p
+  obtain ⟨_,b,j⟩ := issueField_run p (prior ws p) W (by unfold p;omega) h.1 (by unfold W;omega) w a
+  have e : [true] ++ (unary ws.sum ++ a) = unary W ++ a := by simp [W,unary,List.replicate_succ]
+  have y := push_run [] [true] [] w (unary ws.sum ++ a) []
+  rw [e] at y
+  dsimp only
+  rw [rowQuota,ite_eq_right hp.ne']
+  refine ⟨_,?_,Runs.seq u (Runs.seq y (Runs.seq q (Runs.seq (push_run [] [false] [] _ _ [])
+    (Runs.seq v (Runs.seq z j)))))⟩
+  have cp := fieldCap ds p (List.getElem_mem hi)
+  have len : w.length = i+1+(ws.length+1+((ws.flatMap unary).length+((ds.flatMap unary).length+r.length))) := by
+    simp [w,labelInput,unary];omega
+  have sum : ws.sum ≤ (ws.flatMap unary).length := by simp [unary]
+  have m (x : ℕ) (hx : x ≤ w.length) : priorBudget ws x ≤ w.length*(50*w.length+58)+3 := by
+    unfold priorBudget
+    exact Nat.add_le_add (Nat.mul_le_mul (by omega) (by omega)) le_rfl
+  have m1 := m 1 (by omega)
+  have mp := m p (by omega)
+  have mw : W*(8*p+4*W+22) ≤ w.length*(8*w.length+4*w.length+22) := by
+    unfold W;exact Nat.mul_le_mul (by omega) (by omega)
+  unfold anchorCost massCost
+  unfold W p w at *
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def thirdAnchor := Code.seq totalField (.seq (push [] (unary 3 ++ [true]) [])
+  (.seq totalField issueField))
+def anchorsCode := Code.seq (replayMain (down anchorBody)) thirdAnchor
+
+def allAnchorCost (N : ℕ) := 9*(8*N+5)+3+9*(N*(anchorCost N+2)+2+(2*N+1))+2+
+  (2*(200*N+200+9*(N*(50*N+68)+3))+1+(N*(24+4*N+22)+30))
+
+theorem anchorsCode_run (ws ds : List ℕ) (pr : ∀ p ∈ ds,3 < p) (div : 3 ∣ ws.sum) (r a : Word) :
+    let w := weightTable ds ws r
+    ∃ k ≤ allAnchorCost w.length, Runs anchorsCode ![w,a,[]]
+      ![w,(anchorValues ds ws).flatMap unary ++ a,[]] k := by
+  let w := weightTable ds ws r
+  let N := w.length
+  let t := unary ws.length ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))
+  let W := ws.sum+1
+  let emit := fun p => (List.replicate (rowQuota ws p) p).flatMap unary
+  let get := fun i : ℕ => ds[i]?.getD 0
+  have eq : (List.range ds.length).map get = ds := by
+    apply List.ext_getElem
+    · simp
+    · intro i _ hi;simp [get,hi]
+  have e : w = unary ds.length ++ t := by simp [w,t,weightTable,labelTail,List.append_assoc]
+  obtain ⟨_,l,p⟩ := down_run anchorBody ds.length (anchorCost N) t (emit ∘ get)
+    (by
+      intro i hi z
+      obtain ⟨_,b,u⟩ := anchorBody_run ws ds i hi (pr _ (List.getElem_mem hi)) r z
+      rw [show labelInput i [] ws ds r = unary i ++ t by simp [labelInput,t,List.append_assoc]] at b u
+      have h : (unary i ++ t).length ≤ N := by
+        unfold N;rw [e];simp only [List.length_append,show ∀ x, (unary x).length = x+1 by simp [unary]];omega
+      rw [Function.comp_apply,show get i = ds[i] by simp [get,hi]]
+      exact ⟨_,b.trans (by unfold anchorCost massCost;gcongr),u⟩) a
+  rw [← e] at p
+  unfold Function.comp at p
+  rw [← List.flatMap_map get emit,eq] at p
+  obtain ⟨_,d,q⟩ := replayMain_run p rfl
+  let z := ds.flatMap emit ++ a
+  obtain ⟨_,g,v⟩ := totalField_run ds.length ws (ds.flatMap unary ++ r) z
+  obtain ⟨_,m,u⟩ := totalField_run ds.length ws (ds.flatMap unary ++ r) (unary 3 ++ (unary W ++ z))
+  change ∃ k ≤ allAnchorCost N, Runs anchorsCode ![w,a,[]] ![w,(anchorValues ds ws).flatMap unary ++ a,[]] k
+  have et : unary ds.length ++ (unary ws.length ++ (ws.flatMap unary ++ (ds.flatMap unary ++ r))) = w := e.symm
+  rw [et] at v g u m
+  have y := push_run [] (unary 3 ++ [true]) [] w (unary ws.sum ++ z) []
+  rw [show (unary 3 ++ [true]) ++ (unary ws.sum ++ z) = unary 3 ++ (unary W ++ z)
+    by simp [W,unary,List.replicate_succ]] at y
+  obtain ⟨_,b,j⟩ := issueField_run 3 ws.sum W (by decide) div (by unfold W;omega) w z
+  have out : (anchorValues ds ws).flatMap unary ++ a =
+      (List.replicate (W-ws.sum/3) 3).flatMap unary ++ z := by
+    simp only [anchorValues,List.flatMap_cons,List.flatMap_append,List.append_assoc,z,
+      List.flatMap_assoc,emit,rowQuota,ite_true,W]
+  rw [out]
+  refine ⟨_,?_,Runs.seq q (Runs.seq v (Runs.seq y (Runs.seq u j)))⟩
+  have len : N = ds.length+1+t.length := by unfold N;rw [e,List.length_append];simp [unary]
+  have cap : ws.length+1+(ws.flatMap unary).length ≤ t.length := by
+    simp [t,unary];omega
+  have sum : ws.sum ≤ (ws.flatMap unary).length := by simp [unary]
+  have c : priorBudget ws 1 ≤ N*(50*N+68)+3 := by
+    unfold priorBudget;exact Nat.add_le_add (Nat.mul_le_mul (by omega) (by omega)) le_rfl
+  have f : W*(8*3+4*W+22) ≤ N*(24+4*N+22) := by unfold W;exact Nat.mul_le_mul (by omega) (by omega)
+  have h := Nat.mul_le_mul_right (anchorCost N+2) (show ds.length ≤ N by omega)
+  unfold allAnchorCost
+  unfold N at *
+  omega
+
+def buildRows := Code.seq anchorsCode assembleRows
+def buildCost (ds ws : List ℕ) (r : Word) :=
+  let N := (weightTable ds ws r).length
+  let xs := rawRows ds ws
+  let c := ds.length*(massCost N+2)+2+(ws.length*(10*ws.length+8*(ws.flatMap unary).length+22)+2)
+  allAnchorCost N + (9*(8*N+5)+3+9*(c+(2*N+1))+2+
+    (2*xs.sum+4*xs.length+1+(1+(xs.length*sortStep xs.length xs.sum+1))))
+
+theorem buildRows_run (ws ds : List ℕ) (pr : ∀ p ∈ ds,3 < p) (div : 3 ∣ ws.sum) (r : Word) :
+    let w := weightTable ds ws r
+    ∃ k ≤ buildCost ds ws r, Runs buildRows ![w,[],[]]
+      ![rowTape (descending (rawRows ds ws)) w,[],[]] k := by
+  obtain ⟨_,l,p⟩ := anchorsCode_run ws ds pr div r []
+  rw [List.append_nil] at p
+  obtain ⟨_,m,q⟩ := assembleRows_run ws ds (fun j hj => lt_trans (by decide : 0 < 3) (pr j hj)) r
+  exact ⟨_,Nat.add_le_add l m,Runs.seq p q⟩
+
+def rowsMachine := Code.seq weightMachine buildRows
+
+theorem rowsMachine_run {t : Triples} (h : 0 ∉ counts t) :
+    let ds := primeList (labelsNeeded t)
+    let ws := deterministicList h
+    ∃ b : Batch, b.W = ws.sum+1 ∧
+      (feasible (makeInstance b (insert 3 ds.toFinset) ds.length (Finset.univ.sup b.L)) ↔ packs t) ∧
+      ∃ k ≤ weightCost h + buildCost ds ws (liveOutput t), Runs rowsMachine ![dataWord t,[],[]]
+        ![rowTape (List.ofFn b.L) (weightedOutput h),[],[]] k := by
+  obtain ⟨_,_,w,ew,_,lab⟩ := deterministicList_spec h
+  have av : (vertexOrder t).toFinset = Finset.univ := by ext v;simp [vertexOrder_mem]
+  have div := lab.total
+  rw [← (row_sums _ (vertexOrder_nd t) av lab).1,ew] at div
+  obtain ⟨b,bw,eq,ok⟩ := sortedReduction h
+  obtain ⟨_,l,p⟩ := weightMachine_run h
+  obtain ⟨_,m,q⟩ := buildRows_run (deterministicList h) (primeList (labelsNeeded t))
+    (fun j hj => ((primeList_spec _).2 j (List.mem_toFinset.mpr hj)).2.1) div (liveOutput t)
+  rw [← eq] at q
+  exact ⟨b,bw,ok,_,Nat.add_le_add l m,Runs.seq p q⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
