@@ -6603,3 +6603,225 @@ theorem vertexKey_inj (t : Triples) :
     rw [Fin.ext h]
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def seekSite := Code.loop (fun h => h 2 != some true)
+  (.seq popOne (.atom fun h => ![if h 1 == some true then [] else keep h 0,[],
+    (h 1 == some true && h 0 == some false) :: keep h 2]))
+def fillRest := Code.loop (fun h => h 1 == some true)
+  (.seq popOne (.atom fun h => ![keep h 0,[],false :: keep h 2]))
+
+theorem fillRest_run (bs r a b : Word) :
+    Runs fillRest ![r,bitTape bs a,b] ![r,false :: a,List.replicate bs.length false ++ b]
+      (3*bs.length+1) := by
+  induction bs generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    rw [List.length_cons,List.replicate_succ',List.append_assoc,
+      show 3*(xs.length+1)+1 = 1+(1+1)+(3*xs.length+1) by omega]
+    refine Runs.more rfl (Runs.seq (popAny true r (x :: bitTape xs a) b) (atomEq ?_)) (ih _)
+    funext i;fin_cases i <;> cases r <;> cases b <;> rfl
+
+theorem seekSite_run (bs r a b : Word) (i : ℕ) (hi : i < (bs.filter id).length)
+    (hb : (b.head? != some true) = true) :
+    ∃ s k m, k+m = 3*bs.length+2 ∧
+      Runs seekSite ![unary i ++ r,bitTape bs a,b] s k ∧
+      Runs fillRest s ![r,false :: a,(markHit i bs).reverse ++ b] m := by
+  induction bs generalizing i b with
+  | nil => simp at hi
+  | cons x xs ih =>
+    rw [List.length_cons]
+    cases x with
+    | false =>
+      simp at hi
+      obtain ⟨s,k,m,e,p,q⟩ := ih (false :: b) i hi rfl
+      rw [markHit,List.reverse_cons,List.append_assoc]
+      exact ⟨s,_,m,by omega,Runs.more hb (hitStep false (unary i ++ r) (bitTape xs a) b) p,q⟩
+    | true =>
+      cases i with
+      | zero =>
+        rw [markHit,List.reverse_cons,List.reverse_replicate,List.append_assoc]
+        exact ⟨_,_,_,by omega,Runs.more hb (hitStep true (false :: r) (bitTape xs a) b)
+          (Runs.stop rfl),fillRest_run xs r a (true :: b)⟩
+      | succ i =>
+        simp at hi
+        obtain ⟨s,k,m,e,p,q⟩ := ih (false :: b) i hi rfl
+        rw [markHit,List.reverse_cons,List.append_assoc,
+          show unary (i+1) ++ r = true :: (unary i ++ r) by simp [unary,List.replicate_succ]]
+        exact ⟨s,_,m,by omega,Runs.more hb (hitStep true (true :: (unary i ++ r)) (bitTape xs a) b) p,q⟩
+
+def raiseField := Code.seq (push [false] [] []) (.seq (marks false) popOne)
+
+theorem raiseField_run (i : ℕ) (r a : Word) :
+    Runs raiseField ![r,unary i ++ a,[]] ![unary i ++ r,a,[]] (1+(2*i+1+1)) := by
+  have p := marks_run false i (false :: r) a []
+  have e : List.replicate i true ++ false :: r = unary i ++ r := by simp [unary]
+  simp only [Bool.false_eq_true,ite_false,e] at p
+  exact Runs.seq (push_run [false] [] [] r _ []) (Runs.seq p (popOne_run _ _))
+
+def unpackKey (priv : Bool) := Code.seq raiseField (.seq raiseField
+  (.seq (push [] [false] []) (.seq (fetch 0) (.seq (fetch 1)
+    (.seq (if priv then .atom keep else fetch 0) discard)))))
+
+def args (priv : Bool) (i j : ℕ) (a : Word) :=
+  (if priv then [] else unary j) ++ (unary i ++ (unary j ++ false :: a))
+
+theorem unpackKey_run (priv : Bool) (i j : ℕ) (r a : Word) :
+    ∃ k ≤ 6*i+17*j+26, Runs (unpackKey priv) ![r,unary i ++ (unary j ++ a),[]]
+      ![unary i ++ r,args priv i j a,[]] k := by
+  let w := unary j ++ (unary i ++ r)
+  let y := unary i ++ (unary j ++ false :: a)
+  have p := fetch_run [] j (unary i ++ r) (false :: a)
+  have q := fetch_run [j] i r (unary j ++ false :: a)
+  simp only [List.flatMap_cons,List.flatMap_nil,List.nil_append,List.append_nil,List.length_cons,
+    List.length_nil] at p q
+  have z : ∃ k ≤ 4*j+4, Runs (if priv then Code.atom keep else fetch 0)
+      ![w,y,[]] ![w,args priv i j a,[]] k := by
+    cases priv
+    · exact ⟨_,by simp;omega,fetch_run [] j (unary i ++ r) y⟩
+    · exact ⟨1,by omega,atomEq (unchanged _)⟩
+  obtain ⟨_,b,u⟩ := z
+  obtain ⟨_,d,f⟩ := discard_run j (unary i ++ r) (args priv i j a)
+  have l : (unary j).length = j+1 := by simp [unary]
+  exact ⟨_,by omega,Runs.seq (raiseField_run i _ _) (Runs.seq (raiseField_run j _ _)
+    (Runs.seq (push_run [] [false] [] w a []) (Runs.seq p (Runs.seq q (Runs.seq u f)))))⟩
+
+def eraseFlags := Code.loop (fun h => h 0 == some true) (.seq dropHead dropHead)
+
+theorem eraseFlags_run (qs : List (Query t)) (r a : Word) :
+    Runs eraseFlags ![flagged qs r,a,[]] ![false :: r,a,[]] (3*qs.length+1) := by
+  induction qs with
+  | nil => exact Runs.stop rfl
+  | cons q qs ih =>
+    rw [List.length_cons,show 3*(qs.length+1)+1 = 1+(1+1)+(3*qs.length+1) by omega]
+    exact Runs.more rfl (Runs.seq (drop_run true (answer q :: flagged qs r) a)
+      (drop_run (answer q) _ _)) ih
+
+def loadComparisons := Code.seq compareBody (.seq discard (.seq discard (.seq eraseFlags dropHead)))
+
+def loadCost (n : ℕ) := compareCost n+6*n+3*n^3+6
+
+theorem loadComparisons_run (v : Fin (3*t.m)) (r a : Word) :
+    ∃ k ≤ loadCost (3*t.m), Runs loadComparisons ![unary v.val ++ deck t r,a,[]]
+      ![r,bitTape (comparisons t v) a,[]] k := by
+  let y := bitTape (comparisons t v) a
+  obtain ⟨_,b,p⟩ := compareBody_run v r a
+  obtain ⟨_,d,q⟩ := discard_run v.val (deck t r) y
+  obtain ⟨_,e,z⟩ := discard_run (3*t.m) (flagged (canonical t) r) y
+  have cap := canonical_count t
+  exact ⟨_,by unfold loadCost;omega,Runs.seq p (Runs.seq q (Runs.seq z
+    (Runs.seq (eraseFlags_run _ _ _) (drop_run false r y))))⟩
+
+def liftIndex := Code.seq routeIndex (.seq (push [false] [] []) (.seq reloadCount peel))
+
+theorem liftIndex_run (bs r a : Word) (i : ℕ) :
+    Runs liftIndex ![r,bitTape bs (unary i ++ a),[]]
+      ![unary i ++ r,bitTape bs a,[]] (6*bs.length+4*i+9) := by
+  have q := reloadCount_run i (false :: r) (bitTape bs a) []
+  have e : List.replicate i true ++ false :: r = unary i ++ r := by simp [unary]
+  rw [e,List.append_nil] at q
+  have z (x y : Word) : Runs peel ![x,y,[false]] ![x,y,[]] 1 := by
+    apply atomEq;funext j;fin_cases j <;> cases x <;> cases y <;> rfl
+  convert Runs.seq (routeIndex_run bs r a i) (Runs.seq (push_run [false] [] [] r _ _)
+    (Runs.seq q (z _ _))) using 1
+  all_goals first | rfl | omega
+
+def selectPrefixBits (priv : Bool) :=
+  if priv then fillRest else Code.seq liftIndex (.seq seekSite fillRest)
+
+def ids (v : Vertex t) (a : Word) :=
+  unary (rowOf v).val ++ (unary (slotOf v) ++ false :: a)
+
+theorem selectPrefixBits_run (h : 0 ∉ counts t) (v : Vertex t) (r a : Word) :
+    ∃ k ≤ 13*(3*t.m)^3+12, Runs (selectPrefixBits v.isRight)
+      ![r,bitTape (comparisons t (rowOf v))
+        (args v.isRight (rowOf v).val (slotOf v) a),[]]
+      ![r,false :: ids v a,(baseMask t v).reverse] k := by
+  have cap (u : Fin (3*t.m)) : (comparisons t u).length ≤ (3*t.m)^3 := by
+    unfold comparisons;rw [List.length_map]
+    exact (List.length_filter_le _ _).trans (canonical_count t)
+  cases v with
+  | inr p =>
+    have q := fillRest_run (comparisons t p.1.1) r (ids (.inr p) a) []
+    have l := cap p.1.1
+    rw [List.append_nil] at q
+    refine ⟨3*(comparisons t p.1.1).length+1,by omega,?_⟩
+    simpa [selectPrefixBits,baseMask,ids,args,rowOf,slotOf,comparisons] using q
+  | inl c =>
+    let y := ids (t:=t) (.inl c) a
+    let bs := comparisons t c.1
+    have hi : c.2.val < (bs.filter id).length := by
+      rw [comparisons_count]
+      exact slot_lt h (.inl c)
+    have l : bs.length ≤ (3*t.m)^3 := cap _
+    have j := List.length_filter_le id bs
+    obtain ⟨s,k,m,e,p,q⟩ := seekSite_run bs r y [] c.2.val hi rfl
+    have eq : markHit c.2.val bs = baseMask t (.inl c) := by
+      have z : hit c.1 = (fun q : Query t => decide (c.1 = q.i ∨ c.1 = q.j ∨ c.1 = q.k)) := by
+        funext q;simp [hit,members]
+      simp [bs,comparisons,baseMask,z]
+    rw [eq,List.append_nil] at q
+    exact ⟨_,by omega,Runs.seq (liftIndex_run bs r y c.2.val) (Runs.seq p q)⟩
+
+def productCost (t : Triples) :=
+  let s := labelsNeeded t
+  3*rowTime (counts t)+4+(4*(counts t).sum+3*(3*t.m)+6+
+    (2*(degreeWord t).length+3*t.m+2+(s*(4*s+9)+3+(3*(stepCost s ((primeLimit s)^3)+2)+1))))
+
+def vertexBody (priv : Bool) := Code.seq (unpackKey priv) (.seq loadComparisons
+  (.seq (selectPrefixBits priv) (.seq popOne (singleProduct priv))))
+
+def vertexCost (t : Triples) :=
+  let n := 3*t.m
+  6*n+17*n^3+26+loadCost n+(13*n^3+12)+1+productCost t
+
+theorem vertexBody_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    ∃ k ≤ vertexCost t, Runs (vertexBody v.isRight)
+      ![deck t (productTable t),unary (rowOf v).val ++ (unary (slotOf v) ++ a),[]]
+      ![unary (factorProduct h (incident h v)) ++ primeOutput t,false :: a,[]] k := by
+  obtain ⟨_,b,p⟩ := unpackKey_run v.isRight (rowOf v).val (slotOf v) (deck t (productTable t)) a
+  obtain ⟨_,d,q⟩ := loadComparisons_run (rowOf v) (productTable t)
+    (args v.isRight (rowOf v).val (slotOf v) a)
+  obtain ⟨_,e,z⟩ := selectPrefixBits_run h v (productTable t) a
+  obtain ⟨_,g,u⟩ := singleProduct_run h v a
+  have bound := (slot_lt h v).trans_le ((Finset.card_filter_le t.candidates
+    (fun S => rowOf v ∈ S)).trans t.candidateBound)
+  exact ⟨_,by unfold vertexCost productCost;dsimp only;omega,Runs.seq p (Runs.seq q
+    (Runs.seq z (Runs.seq (popAny false _ _ _) u)))⟩
+
+def privateCase := Code.loop (fun h => h 1 == some true) (.seq popOne (.seq popOne
+  (.seq (vertexBody true) (push [] [false,true] []))))
+def cloneCase := Code.loop (fun h => h 1 == some false) (.seq popOne
+  (.seq (vertexBody false) (push [] [true] [])))
+def consumeVertex := Code.seq popOne (.seq privateCase (.seq popOne (.seq cloneCase
+  (.seq popOne popOne))))
+
+theorem consumeVertex_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    ∃ k ≤ vertexCost t+10, Runs consumeVertex
+      ![deck t (productTable t),vertexFrame v ++ a,[]]
+      ![unary (factorProduct h (incident h v)) ++ primeOutput t,a,[]] k := by
+  let r := deck t (productTable t)
+  let w := unary (factorProduct h (incident h v)) ++ primeOutput t
+  let y := unary (rowOf v).val ++ (unary (slotOf v) ++ a)
+  obtain ⟨k,b,p⟩ := vertexBody_run h v a
+  have finish := Runs.seq (popAny true w (false :: a) []) (popAny false w a [])
+  simp only [vertexFrame,List.cons_append,List.append_assoc]
+  cases v with
+  | inl c =>
+    have skip : Runs privateCase ![r,false :: false :: y,[]] ![r,false :: false :: y,[]] 1 :=
+      Runs.stop rfl
+    have q : Runs cloneCase ![r,false :: y,[]] ![w,true :: false :: a,[]] (1+(1+(k+1))+1) :=
+      Runs.more rfl (Runs.seq (popAny false r y []) (Runs.seq p (push_run [] [true] [] w _ []))) (Runs.stop rfl)
+    exact ⟨_,by omega,Runs.seq (popAny true r _ []) (Runs.seq skip
+      (Runs.seq (popAny false r _ []) (Runs.seq q finish)))⟩
+  | inr x =>
+    have q : Runs privateCase ![r,true :: x.2 :: y,[]] ![w,false :: true :: false :: a,[]]
+        (1+(1+(1+(k+1)))+1) := Runs.more rfl (Runs.seq (popAny true r _ [])
+          (Runs.seq (popAny x.2 r y []) (Runs.seq p (push_run [] [false,true] [] w _ [])))) (Runs.stop rfl)
+    have skip : Runs cloneCase ![w,true :: false :: a,[]] ![w,true :: false :: a,[]] 1 :=
+      Runs.stop rfl
+    exact ⟨_,by omega,Runs.seq (popAny true r _ []) (Runs.seq q
+      (Runs.seq (popAny false w _ []) (Runs.seq skip finish)))⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

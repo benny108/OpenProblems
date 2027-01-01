@@ -610,3 +610,22 @@ the table. Under the positive-degree hypothesis, `rawVertices_run`
 starts with the raw instance and returns the product table and vertex
 tape on separate stacks within tableCost + enumCost transitions.
 Consuming those records and constructing their weights remain open.
+
+### Reading a vertex record and computing its product
+
+The program branches on the private flag, consumes the side bit and
+copies the row and slot for the degree scan. For a clone it also
+retains a slot counter for selection. After comparisons, the query
+deck is discarded to expose the product table. The selector stops
+at its first set output and fills the remaining positions with zeros,
+so it cannot mistake the underlying table for more counter marks.
+A private vertex skips selection and emits only zeros for original
+edges. Both paths feed the same degree-based bridge construction.
+
+Given the query deck above the product table and one vertex record
+above an arbitrary list of bits, `consumeVertex_run` returns the
+incident prime product above the prime output, preserves that list
+exactly and empties the scratch stack. The side bit distinguishes
+keys but does not affect the product of the two private partners.
+Preparing the deck above the table and restoring the input layout
+for subsequent records remain separate obligations.
