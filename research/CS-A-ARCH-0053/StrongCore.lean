@@ -10654,3 +10654,331 @@ theorem checkDigitOrder_run (x y : ℕ) (r a : Word) :
   omega
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def skipDigit := Code.seq (permCode flip01 cleanDigitTail) dropHead
+theorem skipDigit_run (bs r a : Word) :
+    Runs skipDigit ![digitWord bs ++ r,a,[]] ![r,a,[]] (3*bs.length+1+1) := by
+  have q := perm_run _ flip01_inv (cleanDigitTail_run bs a r [])
+  have e (i j z : Word) : ![i,j,z] ∘ flip01 = ![j,i,z] := by funext i;fin_cases i <;> rfl
+  rw [e,e] at q
+  exact Runs.seq q (drop_run _ _ _)
+
+def backDigit := permCode flip01 moveDigits
+theorem backDigit_run (bs r a : Word) :
+    Runs backDigit ![r,digitWord bs ++ a,[]] ![digitWord bs ++ r,a,[]] (5*bs.length+3) := by
+  have q := perm_run _ flip01_inv (moveDigits_run bs a r)
+  have e (i j z : Word) : ![i,j,z] ∘ flip01 = ![j,i,z] := by funext i;fin_cases i <;> rfl
+  rw [e,e] at q
+  exact q
+
+def advanceDigit := Code.seq (replayMain (.seq skipDigit moveDigits))
+  (.seq moveDigits (.seq skipDigit backDigit))
+
+theorem advanceDigit_run (x y : ℕ) (r a : Word) :
+    let w := digitRow x ++ (digitRow y ++ r)
+    ∃ k ≤ 200*w.length+150, Runs advanceDigit ![w,a,[]]
+      ![digitRow x ++ r,digitRow y ++ a,[]] k := by
+  obtain ⟨_,m,p⟩ := replayMain_run (Runs.seq (skipDigit_run x.bits _ a)
+    (moveDigits_run y.bits r a)) rfl
+  refine ⟨_,?_,Runs.seq p (Runs.seq (moveDigits_run x.bits _ _)
+    (Runs.seq (skipDigit_run y.bits r _) (backDigit_run x.bits r _)))⟩
+  simp only [digitRow,List.length_append,digitSize] at m ⊢
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def digitTape (xs : List ℕ) := xs.flatMap digitRow ++ [false]
+def seekBitRow := Code.loop (fun h => h 1 == some true)
+  (.seq popOne (.seq advanceDigit (replayMain checkDigitOrder)))
+
+theorem tapeCons (x : ℕ) (xs : List ℕ) :
+    digitTape (x::xs) = digitRow x ++ digitTape xs := by simp [digitTape,List.append_assoc]
+
+theorem lookBit (x : ℕ) (xs : List ℕ) (a : Word) :
+    let w := digitRow x ++ digitTape xs
+    ∃ k ≤ 300*w.length+300, Runs (replayMain checkDigitOrder) ![w,a,[]]
+      ![w,decide (x<xs.headD 0) :: a,[]] k := by
+  cases xs with
+  | nil => exact checkDigitOrder_run x 0 [] a
+  | cons y ys => rw [tapeCons];exact checkDigitOrder_run x y _ a
+
+theorem seekBitRow_run (x : ℕ) (xs : List ℕ) (a : Word) (B : ℕ)
+    (bd : (digitRow x ++ digitTape xs).length ≤ B) :
+    ∃ us vs : List ℕ, us ++ vs = xs ∧ us ++ x::vs = xs.orderedInsert beforeRow x ∧
+      ∃ k ≤ xs.length*(500*B+452)+1, Runs seekBitRow
+        ![digitRow x ++ digitTape xs,decide (x<xs.headD 0) :: a,[]]
+        ![digitRow x ++ digitTape vs,false :: (us.reverse.flatMap digitRow ++ a),[]] k := by
+  induction xs generalizing a with
+  | nil =>
+    simp only [List.headD_nil,Nat.not_lt_zero,decide_false]
+    exact ⟨[],[],rfl,rfl,1,by simp,Runs.stop rfl⟩
+  | cons y ys ih =>
+    simp only [List.headD_cons]
+    by_cases h : x < y
+    · rw [tapeCons] at bd
+      have bs : (digitRow x ++ digitTape ys).length ≤ B := by
+        simp only [List.length_append] at bd ⊢;omega
+      obtain ⟨us,vs,e,f,_,m,u⟩ := ih (digitRow y ++ a) bs
+      obtain ⟨_,d,p⟩ := advanceDigit_run x y (digitTape ys) a
+      obtain ⟨_,g,q⟩ := lookBit x ys (digitRow y ++ a)
+      refine ⟨y::us,vs,by simp [e],?_,?_⟩
+      · rw [List.orderedInsert_of_not_le beforeRow ys (not_le_of_gt h)]
+        simp [f]
+      simp only [h,decide_true,tapeCons,List.length_cons,Nat.succ_mul ys.length,
+        List.reverse_cons,List.flatMap_append,List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc]
+      exact ⟨_,by omega,Runs.more rfl (Runs.seq (popAny true _ _ _) (Runs.seq p q)) u⟩
+    · simp only [h,decide_false]
+      exact ⟨[],y::ys,rfl,by simp [List.orderedInsert,beforeRow,le_of_not_gt h],1,by omega,Runs.stop rfl⟩
+
+def rewindBits := Code.loop (fun h => (h 1).isSome) backDigit
+
+theorem digitNonempty (x : ℕ) (a : Word) : (digitRow x ++ a).head?.isSome = true := by
+  unfold digitRow
+  cases x.bits <;> simp [digitWord,frameAux]
+
+theorem rewindBits_run (us : List ℕ) (r : Word) :
+    ∃ k ≤ 4*(us.flatMap digitRow).length+1, Runs rewindBits ![r,us.reverse.flatMap digitRow,[]]
+      ![us.flatMap digitRow ++ r,[],[]] k := by
+  induction us using List.reverseRecOn generalizing r with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | append_singleton xs y ih =>
+    obtain ⟨_,l,p⟩ := ih (digitRow y ++ r)
+    simp only [List.reverse_append,List.reverse_singleton,List.singleton_append,List.flatMap_cons,
+      List.flatMap_append,List.flatMap_nil,List.append_nil,List.append_assoc,List.length_append]
+    refine ⟨_,?_,Runs.more (digitNonempty y _) (backDigit_run y.bits r _) p⟩
+    rw [digitRow,digitSize];omega
+
+def insertDigit := Code.seq (replayMain checkDigitOrder) (.seq seekBitRow (.seq popOne rewindBits))
+
+theorem insertDigit_run (x : ℕ) (xs : List ℕ) (B : ℕ)
+    (bd : (digitRow x ++ digitTape xs).length ≤ B) :
+    ∃ k ≤ 300*B+300+(xs.length*(500*B+452)+1+(1+(4*B+1))),
+      Runs insertDigit ![digitRow x ++ digitTape xs,[],[]]
+        ![digitTape (xs.orderedInsert beforeRow x),[],[]] k := by
+  obtain ⟨_,l,p⟩ := lookBit x xs []
+  obtain ⟨us,vs,e,f,_,m,q⟩ := seekBitRow_run x xs [] B bd
+  rw [List.append_nil] at q
+  obtain ⟨_,d,u⟩ := rewindBits_run us (digitRow x ++ digitTape vs)
+  have v : (us.flatMap digitRow).length ≤ B := by
+    rw [← e,digitTape,List.flatMap_append] at bd
+    simp only [List.length_append] at bd;omega
+  rw [← f,show digitTape (us ++ x::vs) = us.flatMap digitRow ++ (digitRow x ++ digitTape vs)
+    by simp [digitTape,List.append_assoc]]
+  exact ⟨_,by omega,Runs.seq p (Runs.seq q (Runs.seq (popOne_run _ _) u))⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+local instance : Std.Total beforeRow := ⟨fun a b => le_total b a⟩
+local instance : IsTrans ℕ beforeRow := ⟨fun _ _ _ h g => le_trans g h⟩
+
+def digitSort := Code.loop (fun h => (h 1).isSome) (.seq backDigit (shieldClosed insertDigit))
+def digitStep (B : ℕ) := 5*B+7+9*(300*B+300+(B*(500*B+452)+1+(1+(4*B+1))))
+
+theorem flatPerm {α : Type} {xs ys : List α} (p : xs.Perm ys) (f : α → Word) :
+    (xs.flatMap f).length = (ys.flatMap f).length := by
+  rw [List.length_flatMap,List.length_flatMap]
+  exact (p.map _).sum_eq
+
+theorem digitCount (xs : List ℕ) : xs.length ≤ (xs.flatMap digitRow).length := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.length_cons,List.flatMap_cons,List.length_append,digitRow,digitSize];omega
+
+theorem digitSort_run (xs ys : List ℕ) (B : ℕ)
+    (bd : (xs.flatMap digitRow).length+(digitTape ys).length ≤ B) (ord : ys.Pairwise beforeRow) :
+    ∃ zs : List ℕ, zs.Perm (xs.reverse ++ ys) ∧ zs.Pairwise beforeRow ∧
+    ∃ k ≤ xs.length*digitStep B+1, Runs digitSort
+      ![digitTape ys,xs.flatMap digitRow,[]] ![digitTape zs,[],[]] k := by
+  induction xs generalizing ys with
+  | nil => exact ⟨ys,by simp,ord,1,by simp,Runs.stop rfl⟩
+  | cons x xs ih =>
+    rw [List.flatMap_cons,List.length_append] at bd
+    have bx : (digitRow x ++ digitTape ys).length ≤ B := by rw [List.length_append];omega
+    have sz : x.bits.length ≤ B := by rw [digitRow,digitSize] at bd;omega
+    obtain ⟨_,g,p⟩ := insertDigit_run x ys B bx
+    obtain ⟨_,l,q⟩ := shieldClosed_run p (xs.flatMap digitRow)
+    have perm := List.perm_orderedInsert beforeRow x ys
+    have cap : (xs.flatMap digitRow).length+(digitTape (ys.orderedInsert beforeRow x)).length ≤ B := by
+      unfold digitTape at *
+      rw [List.length_append,flatPerm perm,List.flatMap_cons,List.length_append]
+      rw [List.length_append] at bd;omega
+    obtain ⟨zs,e,o,_,m,u⟩ := ih (ys.orderedInsert beforeRow x) cap (List.Pairwise.orderedInsert x ys ord)
+    refine ⟨zs,by simpa [List.append_assoc] using e.trans (perm.append_left xs.reverse),o,?_⟩
+    have h : ys.length ≤ B := by
+      have y := digitCount ys
+      rw [digitTape,List.length_append] at bd;omega
+    have d := Nat.mul_le_mul_right (500*B+452) h
+    rw [List.flatMap_cons,List.length_cons,Nat.succ_mul xs.length]
+    exact ⟨_,by unfold digitStep at *;omega,Runs.more (digitNonempty x _)
+      (Runs.seq (backDigit_run x.bits _ _) q) u⟩
+
+theorem sortedBits_run (xs : List ℕ) :
+    let B := (xs.flatMap digitRow).length+1
+    ∃ k ≤ xs.length*digitStep B+1, Runs digitSort ![[false],digitStream xs,[]]
+      ![digitTape (descending xs),[],[]] k := by
+  obtain ⟨zs,e,o,_,l,p⟩ := digitSort_run xs.reverse [] ((xs.flatMap digitRow).length+1)
+    (by rw [flatPerm (List.reverse_perm xs)];simp [digitTape]) (by simp)
+  rw [List.reverse_reverse,List.append_nil] at e
+  have u := List.pairwise_mergeSort (le:=fun a b : ℕ => decide (b ≤ a))
+    (by simp;intros;omega) (by simp;intros;omega) xs
+  have eq : zs = descending xs := List.Perm.eq_of_pairwise (le:=beforeRow)
+    (fun _ _ _ _ x y => le_antisymm y x) o (by simp only [decide_eq_true_eq] at u;exact u)
+    (e.trans (List.mergeSort_perm _ _).symm)
+  rw [eq] at p
+  rw [List.length_reverse] at l
+  exact ⟨_,l,p⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def reverseDigits := Code.loop (fun h => h 0 == some true) moveDigits
+
+theorem reverseDigits_run (xs : List ℕ) (pos : ∀ x ∈ xs,0 < x) (a : Word) :
+    ∃ k ≤ 4*(xs.flatMap digitRow).length+1, Runs reverseDigits ![digitTape xs,a,[]]
+      ![[false],digitStream xs ++ a,[]] k := by
+  induction xs generalizing a with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons x xs ih =>
+    obtain ⟨_,l,p⟩ := ih (fun y hy => pos y (by simp [hy])) (digitRow x ++ a)
+    have e : (digitRow x ++ digitTape xs).head? = some true := by
+      have d := roomBits x
+      have h := pos x (by simp)
+      unfold digitRow
+      cases eq : x.bits with
+      | nil => rw [eq,List.length_nil,pow_zero] at d;omega
+      | cons b bs => rw [digitCons];rfl
+    rw [tapeCons,List.flatMap_cons,List.length_append,digitStream,List.reverse_cons,
+      List.flatMap_append,List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc]
+    refine ⟨_,?_,Runs.more (by change ((digitRow x ++ digitTape xs).head? == some true) = true;rw [e];rfl)
+      (moveDigits_run x.bits _ _) p⟩
+    rw [digitRow,digitSize];omega
+
+def countDigits := Code.loop (fun h => h 0 == some true)
+  (.seq dropHead (.atom fun h => ![[],true :: keep h 1,keep h 2]))
+
+theorem countDigits_run (bs r a : Word) :
+    Runs countDigits ![digitWord bs ++ r,a,[]]
+      ![false :: r,List.replicate bs.length true ++ a,[]] (3*bs.length+1) := by
+  induction bs generalizing a with
+  | nil => exact Runs.stop rfl
+  | cons x xs ih =>
+    rw [digitCons,List.length_cons,show 3*(xs.length+1)+1 = 1+(1+1)+(3*xs.length+1) by omega,
+      List.replicate_succ',List.append_assoc]
+    refine Runs.more rfl (Runs.seq (drop_run _ _ _) (atomEq ?_)) (ih (true::a))
+    funext i;fin_cases i <;> cases a <;> rfl
+
+def emitBinary := Code.seq (replayMain (.seq stripDigits (shuttle true)))
+  (.seq (push [] [false] []) (.seq countDigits dropHead))
+
+theorem emitBinary_run (x : ℕ) (r a : Word) :
+    ∃ k ≤ 300*(digitRow x ++ r).length+150, Runs emitBinary ![digitRow x ++ r,a,[]]
+      ![r,binary x ++ a,[]] k := by
+  have p := stripDigits_run x.bits r a []
+  rw [List.append_nil] at p
+  have q := shuttle_run true (false :: r) x.bits.reverse a
+  simp only [ite_true,List.reverse_reverse,List.length_reverse] at q
+  obtain ⟨_,l,u⟩ := replayMain_run (Runs.seq p q) rfl
+  have v := countDigits_run x.bits r (false :: (x.bits ++ a))
+  rw [show List.replicate x.bits.length true ++ false :: (x.bits ++ a) = binary x ++ a by
+    simp [binary,unary,List.append_assoc]] at v
+  refine ⟨_,?_,Runs.seq u (Runs.seq (push_run [] [false] [] _ _ []) (Runs.seq v (drop_run _ _ _)))⟩
+  simp only [digitRow,List.length_append,digitSize,List.length_cons] at l ⊢
+  omega
+
+def emitAllBits := Code.loop (fun h => (h 0).isSome) emitBinary
+
+theorem emitAllBits_run (xs : List ℕ) (a : Word) (B : ℕ) (bd : (xs.flatMap digitRow).length ≤ B) :
+    ∃ k ≤ xs.length*(300*B+151)+1, Runs emitAllBits ![xs.flatMap digitRow,a,[]]
+      ![[],xs.reverse.flatMap binary ++ a,[]] k := by
+  induction xs generalizing a with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons x xs ih =>
+    rw [List.flatMap_cons] at bd
+    obtain ⟨_,l,p⟩ := emitBinary_run x (xs.flatMap digitRow) a
+    obtain ⟨_,d,q⟩ := ih (binary x ++ a) (by rw [List.length_append] at bd;omega)
+    rw [List.flatMap_cons,List.length_cons,Nat.succ_mul xs.length,List.reverse_cons,List.flatMap_append,
+      List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc]
+    exact ⟨_,by omega,Runs.more (digitNonempty x _) p q⟩
+
+def serializeDigits := Code.seq reverseDigits (.seq dropHead (permCode flip01 emitAllBits))
+
+theorem serializeDigits_run (xs : List ℕ) (pos : ∀ x ∈ xs,0 < x) :
+    let B := (xs.flatMap digitRow).length
+    ∃ k ≤ 4*B+1+(1+(xs.length*(300*B+151)+1)), Runs serializeDigits ![digitTape xs,[],[]]
+      ![xs.flatMap binary,[],[]] k := by
+  obtain ⟨_,l,p⟩ := reverseDigits_run xs pos []
+  rw [List.append_nil] at p
+  obtain ⟨_,d,q⟩ := emitAllBits_run xs.reverse [] _ (flatPerm (List.reverse_perm xs) digitRow).le
+  rw [List.length_reverse] at d
+  rw [List.reverse_reverse,List.append_nil] at q
+  have u := perm_run _ flip01_inv q
+  have e (i j z : Word) : ![i,j,z] ∘ flip01 = ![j,i,z] := by funext i;fin_cases i <;> rfl
+  rw [e,e] at u
+  exact ⟨_,Nat.add_le_add l (Nat.add_le_add le_rfl d),Runs.seq p (Runs.seq (drop_run _ _ _) u)⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+theorem digitExpansion (xs : List ℕ) (pos : ∀ x ∈ xs,0 < x) :
+    ((xs.map fun x => 8*x).flatMap digitRow).length ≤ 7*(xs.flatMap binary).length := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    have d := ih fun y hy => pos y (by simp [hy])
+    rw [List.map_cons,List.flatMap_cons,List.length_append,digitRow,digitSize,
+      (octupleBits x (pos x (by simp))).1,List.length_append,List.flatMap_cons,List.length_append,
+      show (binary x).length = 2*x.bits.length+1 by simp [binary,unary];omega]
+    simp only [List.length_cons,List.length_nil];omega
+
+theorem gapRowSize (A : ℕ) (ha : 0 < A) (xs : List ℕ) (pos : ∀ x ∈ xs,0 < x) :
+    ((gapRows A xs).flatMap digitRow).length+1 ≤ 7*(binary A ++ xs.flatMap binary).length+10 := by
+  have d := digitExpansion xs pos
+  rw [gapRows,List.flatMap_cons,List.flatMap_cons,List.length_append,List.length_append,
+    show (digitRow 2).length = 5 by decide,digitRow,digitSize,(octupleBits A ha).2.2,
+    List.length_append,List.length_append,show (binary A).length = 2*A.bits.length+1 by simp [binary,unary];omega]
+  simp only [List.length_cons,List.length_nil];omega
+
+def sortedGapCode := Code.seq frameBatch (.seq (push [false] [] []) (.seq digitSort serializeDigits))
+def sortedGapCost (N : ℕ) :=
+  let B := 7*N+10
+  7*N+2+(1+(B*digitStep B+1+(4*B+1+(1+(B*(300*B+151)+1)))))
+
+theorem sortedGap_run (A : ℕ) (ha : 0 < A) (xs : List ℕ) (pos : ∀ x ∈ xs,0 < x) :
+    let w := binary A ++ xs.flatMap binary
+    ∃ k ≤ sortedGapCost w.length, Runs sortedGapCode ![w,[],[]]
+      ![(descending (gapRows A xs)).flatMap binary,[],[]] k := by
+  let ys := gapRows A xs
+  let B := 7*(binary A ++ xs.flatMap binary).length+10
+  have perm : (descending ys).Perm ys := List.mergeSort_perm _ _
+  have pz (x : ℕ) (hx : x ∈ descending ys) : 0 < x := by
+    have h := perm.mem_iff.mp hx
+    simp only [ys,gapRows,List.mem_cons,List.mem_map] at h
+    rcases h with rfl|rfl|⟨j,hj,rfl⟩
+    · decide
+    · omega
+    · have := pos j hj;omega
+  obtain ⟨_,l,p⟩ := frameBatch_run A ha xs pos
+  obtain ⟨_,d,q⟩ := sortedBits_run ys
+  obtain ⟨_,m,u⟩ := serializeDigits_run _ pz
+  rw [flatPerm perm,perm.length_eq] at m
+  have cap : (ys.flatMap digitRow).length+1 ≤ B := gapRowSize A ha xs pos
+  have len : ys.length ≤ B := (digitCount ys).trans (by omega)
+  have size : (ys.flatMap digitRow).length ≤ B := by omega
+  refine ⟨_,Nat.add_le_add l (Nat.add_le_add le_rfl (Nat.add_le_add (d.trans ?_) (m.trans ?_))),
+    Runs.seq p (Runs.seq (push_run [false] [] [] [] _ []) (Runs.seq q u))⟩
+  · unfold digitStep
+    unfold B at *
+    gcongr
+  · unfold B at *
+    gcongr
+
+theorem sortedGap_bound (N : ℕ) : sortedGapCost N ≤ (N+2)^28 := by
+  unfold sortedGapCost digitStep
+  dsimp only
+  ring_nf
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

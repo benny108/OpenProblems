@@ -953,3 +953,24 @@ three-stack program checkDigitOrder_run returns the strict comparison
 and restores both operands and the suffix. Its cost bound is linear
 in the framed input tape length. These routines still need to be
 composed with binary sorting and serialization.
+
+### Binary sorting and row serialization
+
+The insertion procedure compares adjacent framed binary lengths and
+moves strictly larger rows to a temporary stack. Restoration places
+the new length before the first equal or smaller value. The invariant
+in digitSort_run tracks the combined bit length across the unread and
+sorted lists. Each insertion preserves that length because it is a
+permutation, including when values coincide.
+
+All constructed lengths are positive. Their nonempty bit strings let
+reverseDigits distinguish a row from the final false sentinel. The
+serializer uses a replayed scan for the data bits and a second scan
+for their length prefix. Reversing the row order before prepending
+these fields restores the exact descending binary sequence.
+
+For N the length of the encoded target A followed by the item fields,
+the framed list and sentinel occupy at most 7N + 10 bits. Theorems
+sortedGap_run and sortedGap_bound verify the three-stack program from
+that input suffix to all sorted binary row fields in at most (N + 2)^28
+transitions. This bound excludes the batch header and cost parameters.
