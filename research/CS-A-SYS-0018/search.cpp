@@ -7,14 +7,14 @@ using namespace std;
 using U = unsigned long long;
 constexpr int N=41, B=77;
 U binom[N][N], ways[N][B], best[N][B];
-int n,b;
+int n,b,maxSupport;
 vector<int> parts;
 long long tested;
 
 void visit(int left,int limit){
     int m=parts.size();
     if(left){
-        if(m==n || left>(n-m)*limit)return;
+        if(m==maxSupport || left>(n-m)*limit)return;
         for(int x=min(limit,left);x>=1;--x){
             parts.push_back(x);
             for(int r=m+1;r>=1;--r)
@@ -42,7 +42,7 @@ void visit(int left,int limit){
     }
 }
 int main(int argc,char**argv){
-    if(argc!=3)return 2;
+    if(argc!=3 && argc!=4)return 2;
     int cap=atoi(argv[1]),total=atoi(argv[2]);
     if(cap<2||cap>=N||total<1||total>=B)return 2;
     for(int i=0;i<=cap;++i){
@@ -51,7 +51,9 @@ int main(int argc,char**argv){
     }
     ways[0][0]=1;
     for(b=1;b<=total;++b){
-        for(n=2;n<=cap;++n){
+        for(n=(argc==4?cap:2);n<=cap;++n){
+            maxSupport=argc==4?atoi(argv[3]):n;
+            if(maxSupport<1||maxSupport>n)return 2;
             for(int r=1;r<n;++r)for(int d=1;d<=b;++d){
                 U top=0;
                 for(int k=1;k<=n;++k){
