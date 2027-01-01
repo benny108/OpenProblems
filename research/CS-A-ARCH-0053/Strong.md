@@ -159,7 +159,28 @@ unassigned blocks. In the forward direction `fromBins` constructs the
 splits and proves the wave bounds using the layer formula. Theorem
 `binCover` handles both directions of the element and dummy assignment.
 
-The code checks the construction hypotheses on finite examples. Their
-general realization by the clone and prime selection algorithms, and the
-polynomial-time stack machine, still require formal proofs. In particular
-`coverSchedule` does not by itself prove `StrongHard`.
+Theorem `primeWeights` now derives the element lengths for distinct
+triples of degree at most three on a universe of cardinality divisible
+by three. It assumes the prime labels have already been supplied.
+The formal induction in `buildWeights` enforces a stronger local rule
+than the Python compiler. When adding v, for each p not incident to v,
+it avoids a zero residue for every updated incident triple sum. This
+includes all closing checks in Section 2. Subsequent additions incident
+to p leave that residue unchanged. The same 4s+1 candidate bound applies.
+The two procedures may choose different lengths. Both satisfy the
+interface used by `compileLabels`.
+
+Theorem `labelledReduction` constructs a sorted batch, including all
+anchor occurrences, from these hypotheses for a nonempty universe.
+It proves equivalence with deadline feasibility for the rational
+instance defined by `makeInstance`. The theorem `sizeBounds` bounds
+the resulting width, number of sequences and maximum length. In detail,
+for v elements, s triples and all assigned primes at most U, put
+M₀ = U³(2+12s). The three bounds are respectively 3vM₀+1,
+v+s+(s+1)W and vM₀+U+3.
+
+These are mathematical existence and size results. Lean does not
+yet verify the conversion of arbitrary 3-PARTITION inputs to these
+bounded-degree triples, the supply of polynomially bounded primes,
+or the uniform polynomial-time machine. In particular this is not a
+machine-checked proof of the entire `StrongHard` proposition.

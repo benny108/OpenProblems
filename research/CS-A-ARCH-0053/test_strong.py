@@ -24,6 +24,12 @@ def verify(x):
     assert set(dummy) == set(range(len(ps)))
     assert set(anchors) == set(range(len(ps)+1))
     assert min(anchors.values())>W
+    U, s, v = max(ps), len(ps), len(elements)
+    M = U**3*(2+12*s)
+    assert all(length % 3 == 1 and length <= M for length in elements.values())
+    assert W <= 3*v*M+1
+    assert sum(row[1] for row in x.rows) <= v+s+(s+1)*W
+    assert K <= v*M+U+3
     for j,edge in enumerate(x.edges):
         assert dummy[j] == sum(elements[v] for v in edge)
         assert anchors[j]+dummy[j] == ps[j]*W

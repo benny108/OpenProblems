@@ -1,3 +1,4 @@
+import Mathlib.Data.Fin.Tuple.Sort
 import Mathlib.LinearAlgebra.Matrix.SchurComplement
 import Mathlib.Analysis.Real.Sqrt
 
@@ -1153,4 +1154,355 @@ theorem coverSchedule (b : Batch) (D : Finset ℕ) (out : 3 ∉ D)
     omega
   exact (scheduleIff b (insert 3 D) prime anchors K D.card kmax (card_insert_of_notMem out) vol).trans
     (binCover b D out E w a e vl dl al prime anchor element inc dummy space sink)
+end Boundless.Curated.CS_A_ARCH_0053
+
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+
+theorem avoidProd (p : ℕ) (hp : Nat.Prime p) (J : Finset ℕ)
+    (pr : ∀ j ∈ J,Nat.Prime j) (no : p ∉ J) : ¬ p ∣ ∏ j ∈ J,j := by
+  induction J using Finset.induction_on with
+  | empty => simpa using hp.ne_one
+  | @insert j S hj ih =>
+    rw [prod_insert hj,hp.dvd_mul]
+    simp only [mem_insert,not_or] at no
+    exact not_or.mpr ⟨fun h => no.1 (((Nat.dvd_prime (pr j (mem_insert_self _ _))).mp h).resolve_left
+      hp.ne_one),ih (fun i hi => pr i (mem_insert_of_mem hi)) no.2⟩
+
+theorem oneBad {F c p z N : ℕ} (prime : Nat.Prime p) (big : N < p)
+    (gt : 3 < p) (no : ¬ p ∣ F) :
+    ((range (N+1)).filter fun t => p ∣ F*(c+3*t)+z).card ≤ 1 := by
+  have aux (i j : ℕ) (a : p ∣ F*(c+3*i)+z) (b : p ∣ F*(c+3*j)+z)
+      (u : i < N+1) : i ≤ j := by
+    by_contra! lt
+    have d := Nat.dvd_sub a b
+    rw [Nat.add_sub_add_right,← Nat.mul_sub,Nat.add_sub_add_left,← Nat.mul_sub] at d
+    have e := (prime.dvd_mul.mp d).resolve_left no
+    have f := (prime.dvd_mul.mp e).resolve_left
+      (show ¬p ∣ 3 from fun h => gt.not_ge (Nat.le_of_dvd (by decide) h))
+    have := Nat.le_of_dvd (by omega : 0 < i-j) f
+    omega
+  apply card_le_one.mpr
+  intro i hi j hj
+  obtain ⟨a,b⟩ := mem_filter.mp hi
+  obtain ⟨d,e⟩ := mem_filter.mp hj
+  exact le_antisymm (aux i j b e (mem_range.mp a)) (aux j i e b (mem_range.mp d))
+
+theorem nextWeight {D J : Finset ℕ} {H : ℕ} (pos : 0 < H)
+    (pr : ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ H)
+    (sub : J ⊆ D) (small : J.card ≤ 3) (old : ℕ → ℕ) :
+    ∃ w : ℕ, w % 3 = 1 ∧ w ≤ H^3*(2+12*D.card) ∧
+      (∀ p ∈ J,p ∣ w) ∧ (∀ p ∈ D, p ∉ J → ¬ p ∣ w ∧ ∀ j ∈ J, ¬ p ∣ w + old j) := by
+  let F := ∏ j ∈ J,j
+  have prime (j) (hj : j ∈ J) := (pr j (sub hj)).1
+  have no : ¬3 ∣ F := avoidProd 3 Nat.prime_three J prime
+    (fun h => (lt_irrefl 3) (pr 3 (sub h)).2.1)
+  obtain ⟨c,hc,modc⟩ : ∃ c : ℕ, c ≤ 2 ∧ F*c % 3 = 1 := by
+    by_cases h : F%3 = 1
+    · exact ⟨1,by decide,by simpa using h⟩
+    exact ⟨2,by decide,by omega⟩
+  let checks := (D \ J) ×ˢ (insert 0 (J.image old))
+  let bad := fun q : ℕ × ℕ =>
+    (range (4*D.card+1)).filter fun t => q.1 ∣ F*(c+3*t)+q.2
+  have bound (q) (hq : q ∈ checks) : (bad q).card ≤ 1 := by
+    obtain ⟨hd,hj⟩ := mem_sdiff.mp (mem_product.mp hq).1
+    obtain ⟨p,g,b,_⟩ := pr _ hd
+    exact oneBad p b g (avoidProd _ p J prime hj)
+  have size : checks.card ≤ 4*D.card := by
+    unfold checks
+    rw [card_product,mul_comm]
+    apply Nat.mul_le_mul _ (card_le_card sdiff_subset)
+    have a := card_insert_le 0 (J.image old)
+    have b : (J.image old).card ≤ J.card := card_image_le
+    omega
+  have room : (checks.biUnion bad).card < (range (4*D.card+1)).card := by
+    rw [card_range]
+    have h := card_biUnion_le.trans (sum_le_sum bound)
+    simp only [sum_const,smul_eq_mul,mul_one] at h
+    omega
+  obtain ⟨t,ht,ok⟩ := exists_mem_notMem_of_card_lt_card room
+  have good (p) (hp : p ∈ D) (nj : p ∉ J) (z) (hz : z ∈ insert 0 (J.image old)) :
+      ¬ p ∣ F*(c+3*t)+z := fun h => ok (mem_biUnion.mpr
+        ⟨(p,z),mem_product.mpr ⟨mem_sdiff.mpr ⟨hp,nj⟩,hz⟩,mem_filter.mpr ⟨ht,h⟩⟩)
+  refine ⟨F*(c+3*t),?_,?_,fun p hp => dvd_mul_of_dvd_left (dvd_prod_of_mem (fun i => i) hp) _,?_⟩
+  · rw [mul_add,← mul_assoc,mul_comm F 3,mul_assoc,Nat.add_mul_mod_self_left]
+    exact modc
+  · apply Nat.mul_le_mul
+    · have h := prod_le_prod (s:=J) fun j hj => (pr j (sub hj)).2.2.2
+      rw [prod_const] at h
+      exact h.trans (Nat.pow_le_pow_right pos small)
+    have := mem_range.mp ht
+    omega
+  intro p hp nj
+  exact ⟨by simpa using good p hp nj 0 (mem_insert_self _ _),
+    fun j hj => good p hp nj _ (mem_insert_of_mem (mem_image_of_mem old hj))⟩
+
+variable {V : Type} [Fintype V] [DecidableEq V]
+
+omit [Fintype V] in
+theorem buildWeights (D : Finset ℕ) (E : ℕ → Finset V) {H : ℕ} (pos : 0 < H)
+    (pr : ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ H)
+    (diff : ∀ j ∈ D, ∀ p ∈ D, j ≠ p → ∃ v ∈ E j, v ∉ E p)
+    (degree : ∀ v, (D.filter fun j => v ∈ E j).card ≤ 3)
+    (S : Finset V) :
+    ∃ w : V → ℕ, (∀ v ∉ S,w v = 0) ∧
+      (∀ v ∈ S, w v % 3 = 1 ∧ w v ≤ H^3*(2+12*D.card) ∧
+        ∀ p ∈ D, p ∣ w v ↔ v ∈ E p) ∧
+      ∀ j ∈ D, ∀ p ∈ D, j ≠ p → (∀ v ∈ E j, v ∉ E p → v ∈ S) →
+        ¬ p ∣ mass E w j := by
+  classical
+  induction S using Finset.induction_on with
+  | empty =>
+    refine ⟨fun _ => 0,by simp,by simp,?_⟩
+    intro j hj p hp ne done
+    obtain ⟨v,a,b⟩ := diff j hj p hp ne
+    exact (notMem_empty v (done v a b)).elim
+  | @insert v S no ih =>
+    obtain ⟨w,zero,valid,old⟩ := ih
+    let J := D.filter fun j => v ∈ E j
+    obtain ⟨a,moda,small,yes,avoid⟩ := nextWeight pos pr
+      (show J ⊆ D from filter_subset _ _) (degree v) (mass E w)
+    let u := fun i => (if i = v then a else 0) + w i
+    have same (i) (h : i ≠ v) : u i = w i := by simp [u,h]
+    have step (j : ℕ) : mass E u j = (if v ∈ E j then a else 0) + mass E w j := by
+      simp only [mass,u,sum_add_distrib,sum_ite_eq']
+    refine ⟨u,?_,?_,?_⟩
+    · intro i h
+      simp only [mem_insert,not_or] at h
+      rw [same i h.1,zero i h.2]
+    · intro i hi
+      rcases mem_insert.mp hi with rfl|hs
+      · have h : u i = a := by simp [u,zero i no]
+        rw [h]
+        refine ⟨moda,small,?_⟩
+        intro p hp
+        exact ⟨fun d => by
+          by_contra m
+          exact (avoid p hp (fun z => m (mem_filter.mp z).2)).1 d,
+          fun t => yes p (mem_filter.mpr ⟨hp,t⟩)⟩
+      rw [same i (by rintro rfl;contradiction)]
+      exact valid i hs
+    intro j hj p hp ne done
+    rw [step]
+    by_cases aE : v ∈ E j ∧ v ∉ E p
+    · simp only [aE.1,↓reduceIte]
+      exact (avoid p hp (fun z => aE.2 (mem_filter.mp z).2)).2 j (mem_filter.mpr ⟨hj,aE.1⟩)
+    have prev := old j hj p hp ne (fun i h ni =>
+      (mem_insert.mp (done i h ni)).resolve_left (by rintro rfl;exact aE ⟨h,ni⟩))
+    by_cases t : v ∈ E j
+    · simp only [t,↓reduceIte]
+      have dv := yes p (mem_filter.mpr ⟨hp,by by_contra z;exact aE ⟨t,z⟩⟩)
+      exact fun d => prev ((Nat.dvd_add_iff_right dv).mpr d)
+    simpa [t] using prev
+
+theorem primeWeights (D : Finset ℕ) (E : ℕ → Finset V) {H : ℕ} (pos : 0 < H)
+    (pr : ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ H)
+    (triples : ∀ j ∈ D, (E j).card = 3)
+    (distinct : Set.InjOn E (D : Set ℕ))
+    (degree : ∀ v, (D.filter fun j => v ∈ E j).card ≤ 3)
+    (total : 3 ∣ Fintype.card V) :
+    ∃ w : V → ℕ, (∀ v, 0 < w v ∧ w v ≤ H^3*(2+12*D.card)) ∧
+      (∀ v, ¬3 ∣ w v) ∧ (∀ v, ∀ h ∈ D, h ∣ w v ↔ v ∈ E h) ∧
+      (∀ j ∈ D, 3 ∣ mass E w j ∧ ∀ h ∈ D, h ∣ mass E w j ↔ h = j) ∧
+      3 ∣ ∑ v,w v := by
+  classical
+  have diff (j) (hj : j ∈ D) (p) (hp : p ∈ D) (ne : j ≠ p) : ∃ v ∈ E j, v ∉ E p := by
+    by_contra! sub
+    exact ne (distinct hj hp (eq_of_subset_of_card_le (fun i hi => sub i hi)
+      (by rw [triples p hp,triples j hj])))
+  obtain ⟨w,_,info,ok⟩ := buildWeights D E pos pr diff degree univ
+  have vinfo (v) := info v (mem_univ _)
+  have sum3 (S : Finset V) (h : 3 ∣ S.card) : 3 ∣ ∑ v ∈ S,w v := by
+    apply Nat.dvd_of_mod_eq_zero
+    rw [sum_nat_mod]
+    simp only [show ∀ i,w i % 3 = 1 from fun i => (vinfo i).1,sum_const,smul_eq_mul,
+      mul_one,Nat.mod_eq_zero_of_dvd h]
+  refine ⟨w,fun v => ⟨by have := (vinfo v).1;omega,(vinfo v).2.1⟩,
+    fun v d => by have := Nat.mod_eq_zero_of_dvd d;have := (vinfo v).1;omega,
+    fun v => (vinfo v).2.2,?_,sum3 univ (by rwa [card_univ])⟩
+  intro j hj
+  refine ⟨sum3 (E j) (by rw [triples j hj]),?_⟩
+  intro p hp
+  constructor
+  · intro d
+    by_contra ne
+    exact ok j hj p hp (Ne.symm ne) (fun i _ _ => mem_univ i) d
+  rintro rfl
+  exact Finset.dvd_sum fun i hi => ((vinfo i).2.2 p hp).mpr hi
+end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+
+noncomputable def orderBatch {I : Type} [Fintype I] (L : I → ℕ) (W : ℕ)
+    (hi : 0 < Fintype.card I) (hw : 0 < W) (hl : ∀ i,0 < L i) : Batch :=
+  let v := L ∘ (Fintype.equivFin I).symm
+  ⟨Fintype.card I,W,v ∘ Tuple.sortDesc v,hi,hw,fun _ => hl _,Tuple.antitone_sortDesc v⟩
+
+theorem orderRows {I : Type} [Fintype I] (L : I → ℕ) (W : ℕ)
+    (hi : 0 < Fintype.card I) (hw : 0 < W) (hl : ∀ i,0 < L i) :
+    ∃ e : I ≃ Fin (orderBatch L W hi hw hl).B,
+       ∀ i, (orderBatch L W hi hw hl).L (e i) = L i := by
+  let v := L ∘ (Fintype.equivFin I).symm
+  refine ⟨(Fintype.equivFin I).trans (Tuple.sortDesc v).symm,?_⟩
+  intro i
+  change v (Tuple.sortDesc v ((Tuple.sortDesc v).symm (Fintype.equivFin I i))) = _
+  simp [v]
+
+def makeInstance (b : Batch) (P : Finset ℕ) (m K : ℕ) : Instance :=
+  ⟨b,K+2,((m:ℚ)+2)*(K+2),1,1,
+    ((m:ℚ)+2)*(K+2)*(∑ h ∈ P,h : ℕ) + (m+1:ℚ)*(K+2)+K+1,by
+      refine ⟨by positivity,by positivity,one_pos,one_pos,by positivity⟩⟩
+
+variable {V : Type} [Fintype V]
+
+structure Labelling (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ) : Prop where
+  positive : ∀ v, 0 < w v
+  element : ∀ v, ¬3 ∣ w v
+  inc : ∀ v, ∀ h ∈ D, h ∣ w v ↔ v ∈ E h
+  dummy : ∀ j ∈ D, 3 ∣ mass E w j ∧ ∀ h ∈ D, h ∣ mass E w j ↔ h = j
+  total : 3 ∣ ∑ v,w v
+
+def reserve (E : ℕ → Finset V) (w : V → ℕ) (h : ℕ) :=
+  (if h = 3 then ∑ i,w i else mass E w h) / h
+
+def width (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ) :=
+  3 * (insert 3 D : Finset ℕ).sup (reserve E w) + 1
+
+abbrev Anchors (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ) :=
+  Σ h : ↥(insert 3 D : Finset ℕ), Fin (width D E w - reserve E w h.val)
+
+def label (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ) (i : Anchors D E w) :=
+  i.1.val
+
+theorem anchorMass (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ)
+    (h : ℕ) (hh : h ∈ insert 3 D) :
+    bucket (label D E w) (label D E w) h = (width D E w - reserve E w h)*h := by
+  unfold bucket
+  rw [sum_filter,Fintype.sum_sigma]
+  let j : ↥(insert 3 D : Finset ℕ) := ⟨h,hh⟩
+  rw [sum_eq_single_of_mem j (mem_univ _)]
+  · simp [label,j]
+  intro i _ ne
+  have hn : i.val ≠ h := fun x => ne (Subtype.ext x)
+  simp [label,hn]
+
+abbrev Rows (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ) :=
+  V ⊕ (↥D ⊕ Anchors D E w)
+
+def rowLength (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ) : Rows D E w → ℕ :=
+  Sum.elim w (Sum.elim (fun j => mass E w j.val) (label D E w))
+
+theorem compileLabels [Nonempty V] (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ)
+    (lab : Labelling D E w)
+    (triples : ∀ j ∈ D, (E j).card = 3)
+    (pr : ∀ p ∈ D, Nat.Prime p ∧ 3 < p) :
+    ∃ b : Batch, b.W = width D E w ∧
+      (∃ e : Rows D E w ≃ Fin b.B, ∀ i,b.L (e i) = rowLength D E w i) ∧
+      (feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔ covers D E) := by
+  classical
+  have out : 3 ∉ D := fun h => (lt_irrefl 3) (pr _ h).2
+  have prime (h) (hh : h ∈ insert 3 D) : Nat.Prime h := by
+    rcases mem_insert.mp hh with rfl|t
+    · exact Nat.prime_three
+    exact (pr _ t).1
+  have hl (i : Rows D E w) : 0 < rowLength D E w i := by
+    rcases i with v|j|a
+    · exact lab.positive v
+    · apply sum_pos
+      · exact fun v _ => lab.positive v
+      exact card_pos.mp (by rw [triples _ j.property];decide)
+    exact (prime _ a.1.property).pos
+  have hi : 0 < Fintype.card (Rows D E w) := Fintype.card_pos
+  have hw : 0 < width D E w := Nat.succ_pos _
+  let b := orderBatch (rowLength D E w) (width D E w) hi hw hl
+  obtain ⟨e,eq⟩ := orderRows (rowLength D E w) (width D E w) hi hw hl
+  refine ⟨b,rfl,⟨e,eq⟩,?_⟩
+  let a := label D E w
+  have big (h) (hh : h ∈ insert 3 D) : 3*reserve E w h < width D E w :=
+    Nat.lt_succ_of_le (Nat.mul_le_mul_left _ (le_sup hh))
+  have many (h) (hh : h ∈ insert 3 D) : b.W < bucket a a h := by
+    rw [anchorMass D E w h hh]
+    change width D E w < _
+    have t := big h hh
+    have z := (prime _ hh).one_lt
+    nlinarith [Nat.mul_le_mul_left (width D E w - reserve E w h) (show 2 ≤ h by omega),
+      Nat.sub_add_cancel (show reserve E w h ≤ width D E w by omega)]
+  have space (h) (hh : h ∈ insert 3 D) :
+      bucket a a h + h * reserve E w h = h*b.W := by
+    rw [anchorMass D E w h hh,mul_comm _ h,← mul_add]
+    have := big h hh
+    rw [Nat.sub_add_cancel (by omega : reserve E w h ≤ width D E w)]
+    rfl
+  have normal (h) (hh : h ∈ D) : bucket a a h + mass E w h = h*b.W := by
+    have ne : h ≠ 3 := fun t => out (t ▸ hh)
+    have r := space h (mem_insert_of_mem hh)
+    have div := ((lab.dummy h hh).2 h hh).mpr rfl
+    simpa [reserve,ne,Nat.mul_div_cancel' div] using r
+  have sink : bucket a a 3 + (∑ v,w v) = 3*b.W := by
+    simpa [reserve,Nat.mul_div_cancel' lab.total] using space 3 (mem_insert_self _ _)
+  have res := coverSchedule b D out E w a e (fun v => eq (.inl v))
+    (fun j => eq (.inr (.inl j))) (fun i => eq (.inr (.inr i))) prime
+    (fun i => i.1.property) lab.element lab.inc lab.dummy normal sink many (univ.sup b.L)
+    (fun i => le_sup (mem_univ i))
+  simpa [feasible,time,makeInstance,cost] using res
+
+theorem labelledReduction [Nonempty V] [DecidableEq V] (D : Finset ℕ)
+    (E : ℕ → Finset V) {H : ℕ} (pos : 0 < H)
+    (pr : ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ H)
+    (triples : ∀ j ∈ D, (E j).card = 3)
+    (distinct : Set.InjOn E (D : Set ℕ))
+    (degree : ∀ v, (D.filter fun j => v ∈ E j).card ≤ 3)
+    (total : 3 ∣ Fintype.card V) :
+    ∃ w : V → ℕ, Labelling D E w ∧ (∀ v,w v ≤ H^3*(2+12*D.card)) ∧
+      ∃ b : Batch, b.W = width D E w ∧
+      (∃ e : Rows D E w ≃ Fin b.B, ∀ i,b.L (e i) = rowLength D E w i) ∧
+      (feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔ covers D E) := by
+  obtain ⟨w,sz,el,inc,dummy,sink⟩ := primeWeights D E pos pr triples distinct degree total
+  have lab : Labelling D E w := ⟨fun v => (sz v).1,el,inc,dummy,sink⟩
+  exact ⟨w,lab,fun v => (sz v).2,compileLabels D E w lab triples
+    fun p hp => ⟨(pr p hp).1,(pr p hp).2.1⟩⟩
+
+theorem sizeBounds (D : Finset ℕ) (E : ℕ → Finset V) (w : V → ℕ)
+    (b : Batch) (H M : ℕ) (top : ∀ p ∈ D,p ≤ H) (small : ∀ v,w v ≤ M)
+    (bw : b.W = width D E w) (e : Rows D E w ≃ Fin b.B)
+    (eq : ∀ i,b.L (e i) = rowLength D E w i) :
+    b.W ≤ 3*(Fintype.card V*M)+1 ∧
+    b.B ≤ Fintype.card V + (D.card + (D.card+1)*b.W) ∧
+    univ.sup b.L ≤ Fintype.card V*M+H+3 := by
+  have sumBound : ∑ v,w v ≤ Fintype.card V*M := by
+    simpa using sum_le_sum (s:=univ) (fun v _ => small v)
+  have z (h) : mass E w h ≤ Fintype.card V*M :=
+    (sum_le_sum_of_subset (subset_univ (E h))).trans sumBound
+  have r (h) : reserve E w h ≤ Fintype.card V*M := by
+    unfold reserve
+    apply (Nat.div_le_self _ _).trans
+    split
+    · exact sumBound
+    exact z h
+  refine ⟨?_,?_,?_⟩
+  · rw [bw]
+    exact Nat.add_le_add_right (Nat.mul_le_mul_left _ (Finset.sup_le (fun i _ => r i))) _
+  · have c := Fintype.card_congr e
+    simp only [Rows,Anchors,Fintype.card_sum,Fintype.card_sigma,Fintype.card_fin,
+      Fintype.card_coe] at c
+    rw [← c,bw]
+    apply Nat.add_le_add_left
+    apply Nat.add_le_add_left
+    have u := sum_le_sum (s:=univ) (fun i : ↥(insert 3 D : Finset ℕ) => fun _ =>
+      Nat.sub_le (width D E w) (reserve E w i.val))
+    rw [sum_const,card_univ,Fintype.card_coe,smul_eq_mul] at u
+    exact u.trans (Nat.mul_le_mul_right _ (card_insert_le _ _))
+  · apply Finset.sup_le
+    intro i _
+    obtain ⟨j,rfl⟩ := e.surjective i
+    rw [eq]
+    rcases j with v|h|a
+    · have t : w v ≤ Fintype.card V*M :=
+        (single_le_sum (f:=w) (fun _ _ => Nat.zero_le _) (mem_univ v)).trans sumBound
+      exact t.trans (by omega)
+    · exact (z h.val).trans (by omega)
+    change a.1.val ≤ _
+    rcases mem_insert.mp a.1.property with t|t
+    · omega
+    exact (top _ t).trans (by omega)
 end Boundless.Curated.CS_A_ARCH_0053
