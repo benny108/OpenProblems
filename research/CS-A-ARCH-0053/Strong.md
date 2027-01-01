@@ -742,3 +742,25 @@ exactly allowed(ds,ws,F,x). The theorem weightTest_run bounds the step
 count by testBudget and restores the input, leaving one Boolean on the
 second stack. This verifies one candidate. The bounded search and final
 instance encoder still need machine proofs.
+
+### Compiling bounded search
+
+For s labels let n = 12s + 3. The machine scans n−1 through 0.
+Immediately before testing i, the incumbent is the least passing index
+strictly above i, or zero if that suffix has no passing index. Acceptance
+overwrites the incumbent with i. Rejection retains it. In particular,
+the zero default needs no special branch even when the test accepts zero.
+
+The more general invariant in selectFirst_run allows any initial
+incumbent j ≤ n. After scanning m−1 through 0, the result is the first
+match in the ascending range of length m, defaulting to j. For a test
+cost bounded by C and m = n, the loop costs at most n(C + 7n + 14) + 2
+steps including removal of the counter delimiter.
+
+makePair_run builds (F, Fi) from (i, F). The replay wrapper restores
+the counter and the input table after weightTest. Finally chooseWeight_run
+multiplies the selected index by F and proves equality with pickWeight
+for arbitrary positive labels and any prior weight list. The explicit
+bound chooseCost includes the copies and restoration. This subroutine
+expects n on the input stack. Iterating it over the product stream and
+assembling the final instance remain separate obligations.

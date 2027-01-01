@@ -8172,3 +8172,145 @@ theorem weightTest_run (ds ws : List ℕ) (F x : ℕ) (pos : ∀ p ∈ ds,0 < p)
     (Runs.seq (raiseField_run ds.length w _) q))⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def replaceBest := Code.seq (.loop (fun h => h 1 == some true)
+  (.seq popOne (.seq (permCode flip01 discard) (.seq (fetch 0) (push [] [false] []))))) popOne
+
+theorem replaceBest_run (i j : ℕ) (r a : Word) (b : Bool) :
+    let w := unary i ++ r
+    ∃ k ≤ 4*i+3*j+12, Runs replaceBest ![w,b :: (unary j ++ a),[]]
+      ![w,unary (if b then i else j) ++ a,[]] k := by
+  let w := unary i ++ r
+  cases b with
+  | false => exact ⟨_,by omega,Runs.seq (Runs.stop rfl) (popOne_run _ _)⟩
+  | true =>
+    have p : Runs popOne ![w,true :: (unary j ++ a),[]] ![w,unary j ++ a,[]] 1 := by
+      apply atomEq;funext t;fin_cases t <;> unfold w <;> cases unary i <;> cases r <;> rfl
+    obtain ⟨_,l,d⟩ := discard_run j a w
+    have q := perm_run _ flip01_inv d
+    have e (x y z : Word) : ![x,y,z] ∘ flip01 = ![y,x,z] := by funext i;fin_cases i <;> rfl
+    rw [e,e] at q
+    have u := fetch_run [] i r a
+    simp only [List.flatMap_nil,List.nil_append,List.length_nil] at u
+    exact ⟨_,by omega,Runs.seq (Runs.more rfl (Runs.seq p (Runs.seq q
+      (Runs.seq u (push_run [] [false] [] w _ [])))) (Runs.stop rfl)) (popOne_run _ _)⟩
+
+def selectFirst (test : Code) := down (.seq test replaceBest)
+
+theorem selectFirst_run (test : Code) (f : ℕ → Bool) (n C : ℕ) (r a : Word)
+    (step : ∀ i < n, ∀ z : Word, ∃ k ≤ C, Runs test ![unary i ++ r,z,[]]
+      ![unary i ++ r,f i :: z,[]] k) :
+    ∃ k ≤ n*(C+7*n+14)+2, Runs (selectFirst test) ![unary n ++ r,unary 0 ++ a,[]]
+      ![r,unary (((List.range n).find? f).getD 0) ++ a,[]] k := by
+  have aux (m : ℕ) (hm : m ≤ n) (j : ℕ) (hj : j ≤ n) :
+      ∃ k ≤ m*(C+7*n+14)+1,
+        Runs (.loop (fun h => h 0 == some true) (.seq dropHead (.seq test replaceBest)))
+          ![unary m ++ r,unary j ++ a,[]]
+          ![false :: r,unary (((List.range m).find? f).getD j) ++ a,[]] k := by
+    induction m generalizing j with
+    | zero => exact ⟨1,by simp,Runs.stop rfl⟩
+    | succ m ih =>
+      obtain ⟨_,g,p⟩ := step m hm (unary j ++ a)
+      obtain ⟨_,l,q⟩ := replaceBest_run m j r a (f m)
+      obtain ⟨_,d,u⟩ := ih (by omega) (if f m then m else j) (by split <;> omega)
+      have eq : ((List.range (m+1)).find? f).getD j =
+          ((List.range m).find? f).getD (if f m then m else j) := by
+        rw [List.range_succ,List.find?_append]
+        cases (List.range m).find? f <;> cases h : f m <;> simp [h]
+      rw [eq,show unary (m+1) ++ r = true :: (unary m ++ r) by simp [unary,List.replicate_succ],
+        Nat.succ_mul]
+      exact ⟨_,by omega,Runs.more rfl (Runs.seq (drop_run _ _ _) (Runs.seq p q)) u⟩
+  obtain ⟨_,l,p⟩ := aux n le_rfl 0 (by omega)
+  exact ⟨_,by omega,Runs.seq p (drop_run _ _ _)⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def makePair := Code.seq (grab [1,0,1]) (.seq discard (.seq discard
+  (.seq raiseField (.seq raiseField (.seq multiply raiseField)))))
+
+theorem makePair_run (i F : ℕ) (r a : Word) :
+    ∃ k ≤ 25*(i+F+3)+mulCost i F, Runs makePair ![unary i ++ (unary F ++ r),a,[]]
+      ![unary F ++ (unary (F*i) ++ r),a,[]] k := by
+  obtain ⟨_,g,p⟩ := grab_run [i,F] r a [1,0,1] (by simp)
+  have e : ([i,F].flatMap unary).length = i+F+2 := by simp [unary];omega
+  rw [e] at g
+  simp at g
+  simp [List.append_assoc] at p
+  obtain ⟨_,d,q⟩ := discard_run i (unary F ++ r) (unary F ++ (unary i ++ (unary F ++ a)))
+  obtain ⟨_,l,u⟩ := discard_run F r (unary F ++ (unary i ++ (unary F ++ a)))
+  obtain ⟨_,b,v⟩ := multiply_run i F r (unary F ++ a)
+  rw [Nat.mul_comm F i]
+  exact ⟨_,by omega,Runs.seq p (Runs.seq q (Runs.seq u (Runs.seq (raiseField_run F r _)
+    (Runs.seq (raiseField_run i _ _) (Runs.seq v (raiseField_run F _ _))))))⟩
+
+def tryCost (s F n L : ℕ) :=
+  let U := F+n+2+L
+  let V := F+F*n+2+L
+  9*(8*U+5)+3+9*(25*(n+F+3)+mulCost n F+testBudget s F (F*n) (s+V+2)+(2*V+1))+2
+
+def chooseK := selectFirst (replayMain (.seq makePair weightTest))
+
+theorem chooseK_run (ds ws : List ℕ) (F n : ℕ) (pos : ∀ p ∈ ds,0 < p) (r a : Word) :
+    let t := labelTail [ds.length] ws ds r
+    let j := ((List.range n).find? fun i => allowed ds ws F (F*i)).getD 0
+    ∃ k ≤ n*(tryCost ds.length F n t.length+7*n+14)+2,
+      Runs chooseK ![unary n ++ (unary F ++ t),unary 0 ++ a,[]]
+        ![unary F ++ t,unary j ++ a,[]] k := by
+  let t := labelTail [ds.length] ws ds r
+  apply selectFirst_run _ (fun i => allowed ds ws F (F*i))
+  intro i hi z
+  obtain ⟨_,l,p⟩ := makePair_run i F t z
+  obtain ⟨_,d,q⟩ := weightTest_run ds ws F (F*i) pos r z
+  have e : labelTail [F,F*i,ds.length] ws ds r = unary F ++ (unary (F*i) ++ t) := by
+    simp [t,labelTail,List.append_assoc]
+  rw [e] at q d
+  obtain ⟨_,m,u⟩ := replayMain_run (Runs.seq p q) rfl
+  refine ⟨_,m.trans ?_,u⟩
+  simp only [List.length_append,show ∀ x, (unary x).length = x+1 by simp [unary]] at d ⊢
+  have h := Nat.mul_le_mul_left F hi.le
+  have v : F+1+(F*i+1+t.length) ≤ F+F*n+2+t.length := by omega
+  have w : i+1+(F+1+t.length) ≤ F+n+2+t.length := by omega
+  have g : mulCost i F ≤ mulCost n F := by unfold mulCost;gcongr
+  have b : testBudget ds.length F (F*i) (ds.length+(F+1+(F*i+1+t.length))+2) ≤
+      testBudget ds.length F (F*n) (ds.length+(F+F*n+2+t.length)+2) := by
+    unfold testBudget outerLimit edgeBound
+    gcongr
+  change _ ≤ tryCost ds.length F n t.length
+  unfold tryCost
+  dsimp only
+  omega
+
+def chooseWeight := Code.seq (push [] [false] []) (.seq chooseK (.seq raiseField multiply))
+
+def chooseCost (s F L : ℕ) :=
+  let n := 12*s+3
+  1+(n*(tryCost s F n L+7*n+14)+2+(1+(2*n+1+1)+mulCost n F))
+
+theorem chooseWeight_run (ds ws : List ℕ) (F : ℕ) (pos : ∀ p ∈ ds,0 < p) (r a : Word) :
+    let t := labelTail [ds.length] ws ds r
+    ∃ k ≤ chooseCost ds.length F t.length,
+      Runs chooseWeight ![unary (12*ds.length+3) ++ (unary F ++ t),a,[]]
+        ![unary (pickWeight ds ws F) ++ t,a,[]] k := by
+  let t := labelTail [ds.length] ws ds r
+  let n := 12*ds.length+3
+  let f := fun i => allowed ds ws F (F*i)
+  let j := ((List.range n).find? f).getD 0
+  have hj : j ≤ n := by
+    unfold j
+    cases e : (List.range n).find? f with
+    | none => exact Nat.zero_le _
+    | some i => exact (List.mem_range.mp (List.mem_of_find?_eq_some e)).le
+  obtain ⟨_,l,p⟩ := chooseK_run ds ws F n pos r a
+  obtain ⟨_,d,q⟩ := multiply_run j F t a
+  have g : mulCost j F ≤ mulCost n F := by unfold mulCost;gcongr
+  rw [show pickWeight ds ws F = j*F from Nat.mul_comm F j]
+  refine ⟨_,?_,Runs.seq (push_run [] [false] [] _ a []) (Runs.seq p
+    (Runs.seq (raiseField_run j _ a) q))⟩
+  unfold chooseCost
+  dsimp only
+  unfold n t at *
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
