@@ -224,6 +224,14 @@ item occurs, the construction therefore uses 3c − N private pairs,
 and its prime label count s satisfies s + 2N = 7c and s ≤ 7N³.
 These bounds are included in `Triples.reduction`.
 
+Theorem `Triples.boundedOutput` bounds the entire unary output length
+by 26 + outputLimit(9N³, 7N³). The first argument bounds the expanded
+universe size N + 3(3c − N), the second bounds s. The polynomial
+`outputLimit` substitutes these bounds into the row and width estimates
+and the unary encoding cost `wire`. This includes all five rational
+fields (integer numerators, unit denominators) and their delimiters.
+The fixed negative instance takes exactly 26 bits.
+
 The enumeration bound counts tuples. It does not bound the cost of
 deduplication or verify a uniform three-stack machine and its running
 time. The full `StrongHard` proposition remains open in Lean.

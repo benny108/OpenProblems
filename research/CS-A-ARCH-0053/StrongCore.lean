@@ -1701,6 +1701,77 @@ theorem cloneSelection {V J : Type} (F : J → Finset V)
 end Boundless.Curated.CS_A_ARCH_0053
 namespace Boundless.Curated.CS_A_ARCH_0053
 open Finset
+
+def wire (B W K m S : ℕ) :=
+  B+1+(W+1)+B*(K+1)+(K+2+3)+((m+2)*(K+2)+3)+4+4+
+    ((m+2)*(K+2)*S+(m+1)*(K+2)+K+1+3)
+
+theorem wireSize (b : Batch) (P : Finset ℕ) (m K : ℕ) (hk : univ.sup b.L ≤ K) :
+    (encode unary (makeInstance b P m K)).length ≤ wire b.B b.W K m (∑ h ∈ P,h) := by
+  have rows (l : List ℕ) (h : ∀ x ∈ l,x ≤ K) :
+      (l.flatMap unary).length ≤ l.length*(K+1) := by
+    induction l with
+    | nil => simp
+    | cons a l ih =>
+      simp only [List.flatMap_cons,List.length_append,List.length_cons,add_mul,one_mul]
+      have z : (unary a).length = a+1 := by simp [unary]
+      have := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
+      have := h a (by simp)
+      omega
+  have r := rows (List.ofFn b.L) (by
+    intro x hx
+    obtain ⟨i,rfl⟩ := List.mem_ofFn.mp hx
+    exact (le_sup (mem_univ i)).trans hk)
+  rw [List.length_ofFn] at r
+  have u (n) : (unary n).length = n+1 := by simp [unary]
+  simp only [encode,makeInstance,List.length_append,List.flatMap_cons,List.flatMap_nil,
+    List.length_nil,u]
+  norm_cast
+  norm_num only [Rat.num_one,Rat.den_one,Rat.num_natCast,Rat.den_natCast,Int.natAbs_natCast]
+  unfold wire
+  omega
+
+def outputLimit (v s : ℕ) :=
+  let H := primeLimit s
+  let M := H^3*(2+12*s)
+  let W := 3*(v*M)+1
+  wire (v+(s+(s+1)*W)) W (v*M+H+3) s ((s+1)*(H+3))
+
+theorem outputMono {v s v' s' : ℕ} (a : v ≤ v') (b : s ≤ s') :
+    outputLimit v s ≤ outputLimit v' s' := by
+  unfold outputLimit wire primeLimit
+  dsimp only
+  gcongr
+
+theorem outputSize (b : Batch) (D : Finset ℕ) (v : ℕ)
+    (top : ∀ p ∈ D,p ≤ primeLimit D.card)
+    (hw : b.W ≤ 3*(v*((primeLimit D.card)^3*(2+12*D.card)))+1)
+    (hb : b.B ≤ v+(D.card+(D.card+1)*b.W))
+    (hk : univ.sup b.L ≤ v*((primeLimit D.card)^3*(2+12*D.card))+primeLimit D.card+3) :
+    (encode unary (makeInstance b (insert 3 D) D.card (univ.sup b.L))).length ≤
+      outputLimit v D.card := by
+  have hs : (∑ h ∈ insert 3 D,h) ≤ (D.card+1)*(primeLimit D.card+3) := by
+    calc
+      _ ≤ ∑ _h ∈ insert 3 D, (primeLimit D.card+3) := by
+        apply sum_le_sum
+        intro i hi
+        rcases mem_insert.mp hi with rfl|h
+        · omega
+        exact (top i h).trans (by omega)
+      _ ≤ _ := by
+        rw [sum_const,smul_eq_mul]
+        exact Nat.mul_le_mul_right _ (card_insert_le _ _)
+  apply (wireSize _ _ _ _ le_rfl).trans
+  unfold outputLimit
+  dsimp only
+  have hB := hb.trans (Nat.add_le_add_left (Nat.add_le_add_left
+    (Nat.mul_le_mul_left _ hw) _) _)
+  unfold wire
+  gcongr
+end Boundless.Curated.CS_A_ARCH_0053
+
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
 namespace Expansion
 variable {C B J : Type} [Fintype C] [DecidableEq J] [DecidableEq C] [DecidableEq B]
 variable (owner : C → J) (edge : Bool → B → C)
@@ -1939,15 +2010,22 @@ theorem unrestrictedDegree [DecidableEq V] [Fintype J] [Nonempty V]
     (tri : ∀ j,(F j).card = 3) (dv : 3 ∣ Fintype.card V) :
     ∃ D : Finset ℕ, D.card = Fintype.card J + (∑ v,n v)*2 ∧
       (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
-      ∃ b : Batch, feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔
-        exactCover F := by
+      ∃ b : Batch,
+        (encode unary (makeInstance b (insert 3 D) D.card (univ.sup b.L))).length ≤
+          outputLimit (Fintype.card V + 3 * ∑ v,n v) D.card ∧
+        (feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔
+        exactCover F) := by
   let _ : Nonempty (Σ v,Fin (n v+1)) := ⟨⟨Classical.arbitrary V,0⟩⟩
   obtain ⟨t,i,d⟩ := expandedStructure n F occ tri
-  obtain ⟨D,c,p,_,_,_,_,b,_,_,e⟩ :=
+  obtain ⟨D,c,p,E,w,_,small,b,bw,⟨r,eq⟩,e⟩ :=
     boundedReduction _ t i d (by rw [expandedCard];exact dvd_add dv (dvd_mul_right _ _))
-  exact ⟨D,by simpa [Fintype.card_sigma] using c,p,b,e.trans (expandedCover n F occ)⟩
+  have top := fun q h => (p q h).2.2.2
+  obtain ⟨hw,hb,hk⟩ := sizeBounds D E w b _ _ top small bw r eq
+  rw [expandedCard] at hw hb hk
+  exact ⟨D,by simpa [Fintype.card_sigma] using c,p,b,outputSize b D _ top hw hb hk,e.trans (expandedCover n F occ)⟩
 end Expansion
 end Boundless.Curated.CS_A_ARCH_0053
+
 namespace Boundless.Curated.CS_A_ARCH_0053
 open Finset
 namespace Triples
@@ -2054,6 +2132,7 @@ theorem reduction :
         (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
         D.card + 2*(3*t.m) = 7*t.candidates.card ∧
         D.card ≤ 7*(3*t.m)^3 ∧
+        (encode unary x).length ≤ outputLimit (9*(3*t.m)^3) (7*(3*t.m)^3) ∧
         x = makeInstance x.b (insert 3 D) D.card (univ.sup x.b.L)) := by
   classical
   let F := fun j : ↥t.candidates => j.val
@@ -2065,7 +2144,7 @@ theorem reduction :
       have pos := Fintype.card_pos_iff.mpr (show Nonempty (O v) from ⟨⟨j,hj⟩⟩)
       exact ⟨Fintype.equivOfCardEq (by rw [Fintype.card_fin];unfold n;omega)⟩
     let _ : Nonempty (Fin (3*t.m)) := ⟨⟨0,by have := t.many;omega⟩⟩
-    obtain ⟨D,dc,pr,b,e⟩ := Expansion.unrestrictedDegree n F
+    obtain ⟨D,dc,pr,b,len,e⟩ := Expansion.unrestrictedDegree n F
       (fun v => Classical.choice (occ v)) (fun j => (mem_filter.mp j.property).2.1)
       (by rw [Fintype.card_fin];exact dvd_mul_right _ _)
     have total : (∑ v,n v) + 3*t.m = 3*t.candidates.card := by
@@ -2077,7 +2156,10 @@ theorem reduction :
       exact h.trans t.incidenceCount
     rw [Fintype.card_coe] at dc
     have bound := t.candidateBound
-    exact ⟨_,t.candidateCover.trans e.symm,Or.inr ⟨D,pr,by omega,by omega,rfl⟩⟩
+    rw [Fintype.card_fin] at len
+    have out := len.trans (outputMono (v':=9*(3*t.m)^3) (s':=7*(3*t.m)^3)
+      (by omega) (by omega))
+    exact ⟨_,t.candidateCover.trans e.symm,Or.inr ⟨D,pr,by omega,by omega,out,rfl⟩⟩
   · have no : ¬ packs t := by
       intro pack
       obtain ⟨p,h⟩ := t.candidateCover.mp pack
@@ -2099,5 +2181,17 @@ theorem reduction :
     obtain ⟨ra,rv,rd,rg,rm⟩ := r
     norm_num [ra,rv,rd,rg,rm] at h
     split at h <;> linarith [Nat.cast_nonneg (α:=ℝ) (fan reject.b p)]
+
+theorem boundedOutput :
+    ∃ x : Instance, (packs t ↔ feasible x) ∧
+      (encode unary x).length ≤ 26 + outputLimit (9*(3*t.m)^3) (7*(3*t.m)^3) := by
+  obtain ⟨x,e,h⟩ := t.reduction
+  refine ⟨x,e,?_⟩
+  rcases h with rfl|⟨_,_,_,_,l,_⟩
+  · have f : (encode unary reject).length = 26 := by decide
+    rw [f]
+    exact Nat.le_add_right _ _
+  exact l.trans (Nat.le_add_left _ _)
+
 end Triples
 end Boundless.Curated.CS_A_ARCH_0053
