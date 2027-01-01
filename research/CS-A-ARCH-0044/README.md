@@ -82,3 +82,13 @@ largest edge lag. Indeed splitting an SCC creates a closed processor walk
 of cross arcs (contract consecutive equal processors), each of ratio at least
 M. Otherwise an unsplit largest SCC forces load at least M. This argument
 is on paper. Idle.lean proves only the general load inequality.
+
+Run `python3 scc_place.py` to test the end-to-end constructor. Call
+`partition(weights, edges, p)` with zero-based vertices and (u,v,lag)
+triples. Iterative Kosaraju adds linear time and space before ordered packing.
+The test covers every loopless digraph on 0 through 4 labeled vertices
+(4,166 graphs), loads taken from the prefix of [2,0,3,1], lag 1 or 2
+according to source parity, and two processors with cross latency 12.
+An independent transitive closure checks the blocks. For every unrestricted
+placement the strict test rejects periods below two thirds of the constructed
+period, checking the 3/2 guarantee on these inputs. No runtime gain is inferred.
