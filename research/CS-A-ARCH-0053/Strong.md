@@ -384,3 +384,13 @@ degree layout on stacks 0 and 1, returning a feasibility-equivalent
 encoded instance with empty work stacks within (L+2)^d steps, suffices
 for StrongHard with exponent max(16,d)+1. Its program hypothesis
 remains to be discharged.
+
+The deterministic selector `primeList s` scans through 128(s+1)²,
+filters by trial division and the strict lower bounds 3 and 4s,
+then takes the first s survivors. Theorems `trial_spec`,
+`primeList_sorted` and `primeList_spec` certify primality, strict
+order and exact cardinality, including the empty request.
+`Triples.reduction` now specifies this exact label set on its
+constructed branch. The Python implementation stops after s primes
+and tests divisors through the integer square root. The Lean selector
+is executable, but its three-stack implementation is still pending.

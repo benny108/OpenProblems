@@ -5,7 +5,7 @@ polynomial in the source size but intentionally avoided here.
 """
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from itertools import combinations, count
+from itertools import combinations
 from math import isqrt, prod
 
 
@@ -37,11 +37,16 @@ def triples(items, target):
 
 def primes(m):
     result = []
-    for p in count(4*m+1):
+    if type(m) is not int or m < 0:
+        raise ValueError("expected a nonnegative label count")
+    if not m:
+        return result
+    for p in range(4*m+1, 128*(m+1)**2+1):
         if all(p % d for d in range(2, isqrt(p)+1)):
             result.append(p)
             if len(result) == m:
                 return result
+    raise ArithmeticError("prime supply bound exhausted")
 
 
 def labels(edges, ps):

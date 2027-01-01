@@ -1568,19 +1568,67 @@ variable {V J : Type} [Fintype V] [Fintype J] [DecidableEq V]
 def exactCover (F : J → Finset V) : Prop :=
   ∃ picked : J → Prop, ∀ v, ∃! j, picked j ∧ v ∈ F j
 
+
+def trial (p : ℕ) : Bool :=
+  decide (2 ≤ p) && (List.range p).all fun d => decide (d < 2 ∨ p % d ≠ 0)
+
+theorem trial_spec (p : ℕ) : trial p = true ↔ Nat.Prime p := by
+  simp only [trial,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true,List.mem_range,
+    Nat.prime_def_lt',Nat.dvd_iff_mod_eq_zero]
+  constructor
+  · rintro ⟨a,h⟩
+    exact ⟨a,fun m b c => (h m c).resolve_left (by omega)⟩
+  · rintro ⟨a,h⟩
+    exact ⟨a,fun m c => or_iff_not_imp_left.mpr fun b => h m (by omega) c⟩
+
+def primePool (s : ℕ) := (List.range (primeLimit s+1)).filter
+  fun p => decide (3 < p ∧ 4*s < p) && trial p
+
+def primeList (s : ℕ) := (primePool s).take s
+
+theorem pool_spec (s p : ℕ) : p ∈ primePool s ↔
+    Nat.Prime p ∧ 3 < p ∧ 4*s < p ∧ p ≤ primeLimit s := by
+  simp only [primePool,List.mem_filter,List.mem_range,Bool.and_eq_true,
+    decide_eq_true_eq,trial_spec,Nat.lt_succ_iff]
+  tauto
+
+theorem primeList_sorted (s : ℕ) : (primeList s).Pairwise (· < ·) :=
+  (List.pairwise_lt_range.filter _).take
+
+theorem primeList_length (s : ℕ) : (primeList s).length = s := by
+  obtain ⟨D,c,h⟩ := primeSupply s
+  have sub : D ⊆ (primePool s).toFinset := by
+    intro p hp
+    exact List.mem_toFinset.mpr ((pool_spec _ _).mpr (h p hp))
+  have l := Finset.card_le_card sub
+  rw [c,List.toFinset_card_of_nodup (show (primePool s).Nodup from List.nodup_range.filter _)] at l
+  exact List.length_take_of_le l
+
+theorem primeList_spec (s : ℕ) :
+    (primeList s).toFinset.card = s ∧
+    ∀ p ∈ (primeList s).toFinset, Nat.Prime p ∧ 3 < p ∧ 4*s < p ∧ p ≤ primeLimit s := by
+  have nd : (primeList s).Nodup := (primeList_sorted s).imp (fun h => ne_of_lt h)
+  exact ⟨(List.toFinset_card_of_nodup nd).trans (primeList_length s),
+    fun p hp => (pool_spec _ _).mp (List.mem_of_mem_take (List.mem_toFinset.mp hp))⟩
+
 theorem boundedReduction [Nonempty V] (F : J → Finset V)
     (tri : ∀ j,(F j).card = 3) (inj : Function.Injective F)
     (deg : ∀ v,(univ.filter fun j => v ∈ F j).card ≤ 3)
     (total : 3 ∣ Fintype.card V) :
     ∃ D : Finset ℕ, D.card = Fintype.card J ∧
       (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
+      D = (primeList D.card).toFinset ∧
       ∃ E : ℕ → Finset V, ∃ w : V → ℕ, Labelling D E w ∧
       (∀ v,w v ≤ (primeLimit D.card)^3*(2+12*D.card)) ∧
       ∃ b : Batch, b.W = width D E w ∧
       (∃ e : Rows D E w ≃ Fin b.B, ∀ i,b.L (e i) = rowLength D E w i) ∧
       (feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔ exactCover F) := by
   classical
-  obtain ⟨D,c,pr⟩ := primeSupply (Fintype.card J)
+  let D := (primeList (Fintype.card J)).toFinset
+  obtain ⟨c,pr⟩ := primeList_spec (Fintype.card J)
+  change D.card = Fintype.card J at c
+  change ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*Fintype.card J < p ∧ p ≤ primeLimit (Fintype.card J) at pr
+  have deterministic : D = (primeList D.card).toFinset := by rw [c]
   rw [← c] at pr
   let e : ↥D ≃ J := Fintype.equivOfCardEq (by simpa using c)
   let E := fun p => if hp : p ∈ D then F (e ⟨p,hp⟩) else ∅
@@ -1610,7 +1658,7 @@ theorem boundedReduction [Nonempty V] (F : J → Finset V)
   obtain ⟨w,l,m,b,t,r,iff⟩ := labelledReduction D E
     (by unfold primeLimit;positivity : 0 < primeLimit D.card) pr
     (fun p hp => by rw [atD p hp];apply tri) di d total
-  refine ⟨D,c,pr,E,w,l,m,b,t,r,iff.trans ?_⟩
+  refine ⟨D,c,pr,deterministic,E,w,l,m,b,t,r,iff.trans ?_⟩
   constructor
   · rintro ⟨f,fd,h⟩
     refine ⟨fun j => (univ.filter fun v => f v = (e.symm j).val) = F j,?_⟩
@@ -2010,6 +2058,7 @@ theorem unrestrictedDegree [DecidableEq V] [Fintype J] [Nonempty V]
     (tri : ∀ j,(F j).card = 3) (dv : 3 ∣ Fintype.card V) :
     ∃ D : Finset ℕ, D.card = Fintype.card J + (∑ v,n v)*2 ∧
       (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
+      D = (primeList D.card).toFinset ∧
       ∃ b : Batch,
         (encode unary (makeInstance b (insert 3 D) D.card (univ.sup b.L))).length ≤
           outputLimit (Fintype.card V + 3 * ∑ v,n v) D.card ∧
@@ -2017,12 +2066,12 @@ theorem unrestrictedDegree [DecidableEq V] [Fintype J] [Nonempty V]
         exactCover F) := by
   let _ : Nonempty (Σ v,Fin (n v+1)) := ⟨⟨Classical.arbitrary V,0⟩⟩
   obtain ⟨t,i,d⟩ := expandedStructure n F occ tri
-  obtain ⟨D,c,p,E,w,_,small,b,bw,⟨r,eq⟩,e⟩ :=
+  obtain ⟨D,c,p,deterministic,E,w,_,small,b,bw,⟨r,eq⟩,e⟩ :=
     boundedReduction _ t i d (by rw [expandedCard];exact dvd_add dv (dvd_mul_right _ _))
   have top := fun q h => (p q h).2.2.2
   obtain ⟨hw,hb,hk⟩ := sizeBounds D E w b _ _ top small bw r eq
   rw [expandedCard] at hw hb hk
-  exact ⟨D,by simpa [Fintype.card_sigma] using c,p,b,outputSize b D _ top hw hb hk,e.trans (expandedCover n F occ)⟩
+  exact ⟨D,by simpa [Fintype.card_sigma] using c,p,deterministic,b,outputSize b D _ top hw hb hk,e.trans (expandedCover n F occ)⟩
 end Expansion
 end Boundless.Curated.CS_A_ARCH_0053
 
@@ -2148,6 +2197,7 @@ theorem reduction :
     ∃ x : Instance, (packs t ↔ feasible x) ∧
       (x = reject ∨ ∃ D : Finset ℕ,
         (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
+      D = (primeList D.card).toFinset ∧
         D.card + 2*(3*t.m) = 7*t.candidates.card ∧
         D.card ≤ 7*(3*t.m)^3 ∧
         (encode unary x).length ≤ outputLimit (9*(3*t.m)^3) (7*(3*t.m)^3) ∧
@@ -2162,7 +2212,7 @@ theorem reduction :
       have pos := Fintype.card_pos_iff.mpr (show Nonempty (O v) from ⟨⟨j,hj⟩⟩)
       exact ⟨Fintype.equivOfCardEq (by rw [Fintype.card_fin];unfold n;omega)⟩
     let _ : Nonempty (Fin (3*t.m)) := ⟨⟨0,by have := t.many;omega⟩⟩
-    obtain ⟨D,dc,pr,b,len,e⟩ := Expansion.unrestrictedDegree n F
+    obtain ⟨D,dc,pr,deterministic,b,len,e⟩ := Expansion.unrestrictedDegree n F
       (fun v => Classical.choice (occ v)) (fun j => (mem_filter.mp j.property).2.1)
       (by rw [Fintype.card_fin];exact dvd_mul_right _ _)
     have total : (∑ v,n v) + 3*t.m = 3*t.candidates.card := by
@@ -2177,7 +2227,7 @@ theorem reduction :
     rw [Fintype.card_fin] at len
     have out := len.trans (outputMono (v':=9*(3*t.m)^3) (s':=7*(3*t.m)^3)
       (by omega) (by omega))
-    exact ⟨_,t.candidateCover.trans e.symm,Or.inr ⟨D,pr,by omega,by omega,out,rfl⟩⟩
+    exact ⟨_,t.candidateCover.trans e.symm,Or.inr ⟨D,pr,deterministic,by omega,by omega,out,rfl⟩⟩
   · have no : ¬ packs t := by
       intro pack
       obtain ⟨p,h⟩ := t.candidateCover.mp pack
@@ -2190,7 +2240,7 @@ theorem boundedOutput :
       (encode unary x).length ≤ 26 + outputLimit (9*(3*t.m)^3) (7*(3*t.m)^3) := by
   obtain ⟨x,e,h⟩ := t.reduction
   refine ⟨x,e,?_⟩
-  rcases h with rfl|⟨_,_,_,_,l,_⟩
+  rcases h with rfl|⟨_,_,_,_,_,l,_⟩
   · have f : (encode unary reject).length = 26 := by decide
     rw [f]
     exact Nat.le_add_right _ _

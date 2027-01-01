@@ -1,5 +1,5 @@
 """Exact arithmetic checks on the reduction. No GPU access."""
-from strong import compile_instance
+from strong import compile_instance, primes
 from waves import cost
 from math import isqrt
 
@@ -46,6 +46,14 @@ def verify(x):
 
 
 def check():
+    assert primes(0) == []
+    assert primes(4) == [17, 19, 23, 29]
+    for n in range(1, 33):
+        ps = primes(n)
+        assert len(ps) == n and ps == sorted(set(ps))
+        assert 4*n < ps[0] and ps[-1] <= 128*(n+1)**2
+        assert ps == [x for x in range(4*n+1, ps[-1]+1)
+                      if all(x % d for d in range(2, x))]
     for a,t,groups in [([2]*3,6,[(0,1,2)]),([2]*6,6,[(0,1,2),(3,4,5)]),
                        ([4,5,6]*2,15,[(0,1,2),(3,4,5)]),
                        ([4,5,6]*2,15,[(0,4,5),(1,2,3)])]:
