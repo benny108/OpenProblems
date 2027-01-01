@@ -422,3 +422,14 @@ degree fields, framed flags and raw input. The explicit transition
 bound in `primeStage_run` is dominated by the loose clock (L+2)^241.
 This stage supplies the labels. Constructing the weighted rows and
 encoding the scheduling instance remain to be verified on stacks.
+
+The deterministic indexing used by `StackCode.orderedReduction`
+retains positive queries in (k,j,i) order. Each item's clone order
+is the subsequence containing that item. Original edges precede
+bridge edges, which are ordered by item, adjacent pair and endpoint
+(false before true). Theorem `rank_pair` matches each edge to the
+prime of the same rank. The two lists have equal length and no
+duplicates. The resulting assignment admits bounded weights and
+a sorted batch whose feasibility is equivalent to packing.
+This verifies the indexing mathematically. Stack instructions for
+the assignment and weight construction remain to be supplied.

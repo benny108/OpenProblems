@@ -1611,26 +1611,20 @@ theorem primeList_spec (s : ℕ) :
   exact ⟨(List.toFinset_card_of_nodup nd).trans (primeList_length s),
     fun p hp => (pool_spec _ _).mp (List.mem_of_mem_take (List.mem_toFinset.mp hp))⟩
 
-theorem boundedReduction [Nonempty V] (F : J → Finset V)
+theorem assignedReduction [Nonempty V] (F : J → Finset V)
     (tri : ∀ j,(F j).card = 3) (inj : Function.Injective F)
     (deg : ∀ v,(univ.filter fun j => v ∈ F j).card ≤ 3)
-    (total : 3 ∣ Fintype.card V) :
-    ∃ D : Finset ℕ, D.card = Fintype.card J ∧
-      (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
-      D = (primeList D.card).toFinset ∧
-      ∃ E : ℕ → Finset V, ∃ w : V → ℕ, Labelling D E w ∧
+    (total : 3 ∣ Fintype.card V)
+    (D : Finset ℕ) (e : ↥D ≃ J)
+    (pr : ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) :
+    ∃ E : ℕ → Finset V, (∀ p : ↥D, E p.val = F (e p)) ∧
+      ∃ w : V → ℕ, Labelling D E w ∧
       (∀ v,w v ≤ (primeLimit D.card)^3*(2+12*D.card)) ∧
       ∃ b : Batch, b.W = width D E w ∧
       (∃ e : Rows D E w ≃ Fin b.B, ∀ i,b.L (e i) = rowLength D E w i) ∧
       (feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔ exactCover F) := by
   classical
-  let D := (primeList (Fintype.card J)).toFinset
-  obtain ⟨c,pr⟩ := primeList_spec (Fintype.card J)
-  change D.card = Fintype.card J at c
-  change ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*Fintype.card J < p ∧ p ≤ primeLimit (Fintype.card J) at pr
-  have deterministic : D = (primeList D.card).toFinset := by rw [c]
-  rw [← c] at pr
-  let e : ↥D ≃ J := Fintype.equivOfCardEq (by simpa using c)
+  have c : D.card = Fintype.card J := by simpa using Fintype.card_congr e
   let E := fun p => if hp : p ∈ D then F (e ⟨p,hp⟩) else ∅
   have atD (p) (hp : p ∈ D) : E p = F (e ⟨p,hp⟩) := by simp [E,hp]
   have back (j) : E (e.symm j).val = F j := by
@@ -1658,7 +1652,7 @@ theorem boundedReduction [Nonempty V] (F : J → Finset V)
   obtain ⟨w,l,m,b,t,r,iff⟩ := labelledReduction D E
     (by unfold primeLimit;positivity : 0 < primeLimit D.card) pr
     (fun p hp => by rw [atD p hp];apply tri) di d total
-  refine ⟨D,c,pr,deterministic,E,w,l,m,b,t,r,iff.trans ?_⟩
+  refine ⟨E,fun p => atD p.val p.property,w,l,m,b,t,r,iff.trans ?_⟩
   constructor
   · rintro ⟨f,fd,h⟩
     refine ⟨fun j => (univ.filter fun v => f v = (e.symm j).val) = F j,?_⟩
@@ -1690,6 +1684,29 @@ theorem boundedReduction [Nonempty V] (F : J → Finset V)
       apply eq_empty_of_forall_notMem
       intro v hv
       exact yes ((eq v).mp (mem_filter.mp hv).2 ▸ (hg v).1)
+
+theorem boundedReduction [Nonempty V] (F : J → Finset V)
+    (tri : ∀ j,(F j).card = 3) (inj : Function.Injective F)
+    (deg : ∀ v,(univ.filter fun j => v ∈ F j).card ≤ 3)
+    (total : 3 ∣ Fintype.card V) :
+    ∃ D : Finset ℕ, D.card = Fintype.card J ∧
+      (∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*D.card < p ∧ p ≤ primeLimit D.card) ∧
+      D = (primeList D.card).toFinset ∧
+      ∃ E : ℕ → Finset V, ∃ w : V → ℕ, Labelling D E w ∧
+      (∀ v,w v ≤ (primeLimit D.card)^3*(2+12*D.card)) ∧
+      ∃ b : Batch, b.W = width D E w ∧
+      (∃ e : Rows D E w ≃ Fin b.B, ∀ i,b.L (e i) = rowLength D E w i) ∧
+      (feasible (makeInstance b (insert 3 D) D.card (univ.sup b.L)) ↔ exactCover F) := by
+  classical
+  let D := (primeList (Fintype.card J)).toFinset
+  obtain ⟨c,pr⟩ := primeList_spec (Fintype.card J)
+  change D.card = Fintype.card J at c
+  change ∀ p ∈ D, Nat.Prime p ∧ 3 < p ∧ 4*Fintype.card J < p ∧ p ≤ primeLimit (Fintype.card J) at pr
+  have deterministic : D = (primeList D.card).toFinset := by rw [c]
+  rw [← c] at pr
+  let e : ↥D ≃ J := Fintype.equivOfCardEq (by simpa using c)
+  obtain ⟨E,_,h⟩ := assignedReduction F tri inj deg total D e pr
+  exact ⟨D,c,pr,deterministic,E,h⟩
 end Boundless.Curated.CS_A_ARCH_0053
 namespace Boundless.Curated.CS_A_ARCH_0053
 open Finset
@@ -4746,4 +4763,166 @@ theorem primeStage_computed (t : Triples) :
   apply (Nat.add_le_add u f).trans
   rw [← mul_two,pow_succ _ 240]
   exact Nat.mul_le_mul_left _ (by omega)
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def ranking {α : Type} [DecidableEq α] (l : List α) (n : ℕ) (len : l.length = n)
+    (nd : l.Nodup) (all : ∀ x,x ∈ l) : Fin n ≃ α where
+  toFun i := l[i.val]'(by rw [len];exact i.isLt)
+  invFun x := ⟨l.idxOf x,by rw [← len];exact List.idxOf_lt_length_iff.mpr (all x)⟩
+  left_inv i := Fin.ext (nd.idxOf_getElem _ _)
+  right_inv x := List.getElem_idxOf (List.idxOf_lt_length_iff.mpr (all x))
+
+def accepted (t : Triples) := ((canonical t).filter answer).map members
+
+theorem mem_accepted (S : Finset (Fin (3*t.m))) :
+    S ∈ accepted t ↔ S ∈ t.candidates := by
+  simp only [accepted,List.mem_map,List.mem_filter,canonical_cover,members]
+  grind
+
+def originals (t : Triples) : List ↥t.candidates :=
+  (accepted t).attachWith (· ∈ t.candidates) (fun _ h => (mem_accepted _).mp h)
+
+theorem original_mem (j : ↥t.candidates) : j ∈ originals t :=
+  (List.mem_attachWith _ j).mpr ((mem_accepted _).mpr j.property)
+
+theorem originals_nd (t : Triples) : (originals t).Nodup := by
+  apply List.nodup_attachWith.mpr
+  exact List.Nodup.map_on (fun q a p b => members_inj q (List.mem_filter.mp a).1 p
+    (List.mem_filter.mp b).1) ((canonical_unique t).filter _)
+
+def occurrences (v : Fin (3*t.m)) : List {j : ↥t.candidates // v ∈ j.val} :=
+  ((originals t).filter (fun j => decide (v ∈ j.val))).attachWith
+    (fun j => v ∈ j.val) (fun _ h => of_decide_eq_true (List.mem_filter.mp h).2)
+
+theorem occurrence_mem (v : Fin (3*t.m)) (j : {j : ↥t.candidates // v ∈ j.val}) :
+    j ∈ occurrences v :=
+  (List.mem_attachWith _ j).mpr (List.mem_filter.mpr ⟨original_mem _,decide_eq_true j.property⟩)
+
+theorem occurrence_length (v : Fin (3*t.m)) : (occurrences v).length = degreeOf v := by
+  let l := (originals t).filter (fun j => decide (v ∈ j.val))
+  have nd : (l.map Subtype.val).Nodup :=
+    List.Nodup.map Subtype.val_injective ((originals_nd t).filter _)
+  have e : (l.map Subtype.val).toFinset = t.candidates.filter fun S => v ∈ S := by
+    ext S
+    rw [List.mem_toFinset,List.mem_map,Finset.mem_filter]
+    constructor
+    · rintro ⟨j,h,rfl⟩
+      exact ⟨j.property,of_decide_eq_true (List.mem_filter.mp h).2⟩
+    · rintro ⟨h,a⟩
+      exact ⟨⟨S,h⟩,List.mem_filter.mpr ⟨original_mem _,decide_eq_true a⟩,rfl⟩
+  rw [degreeOf,← e,List.toFinset_card_of_nodup nd,List.length_map,occurrences,List.length_attachWith]
+
+def links (t : Triples) (v : Fin (3*t.m)) := degreeOf (t:=t) v - 1
+
+def cloneOrder (h : 0 ∉ counts t) (v : Fin (3*t.m)) :
+    Fin (links t v+1) ≃ {j : ↥t.candidates // v ∈ j.val} :=
+  ranking (occurrences v) _ (by
+    have z : degreeOf (t:=t) v ≠ 0 := fun e => h ((missing_iff t).mpr ⟨v,e⟩)
+    rw [occurrence_length,links];omega)
+    (List.nodup_attachWith.mpr ((originals_nd t).filter _)) (occurrence_mem v)
+
+abbrev Bridge (t : Triples) := Σ v, Fin (links t v)
+abbrev EdgeId (t : Triples) := ↥t.candidates ⊕ (Bridge t × Bool)
+
+def bridges (t : Triples) : List (Bridge t) :=
+  (List.finRange (3*t.m)).flatMap fun v => (List.finRange (links t v)).map (Sigma.mk v)
+
+theorem bridges_nd (t : Triples) : (bridges t).Nodup := by
+  refine List.nodup_flatMap.mpr ⟨fun v _ => ?_,List.Pairwise.imp ?_ (List.nodup_finRange _)⟩
+  · apply List.Nodup.map _ (List.nodup_finRange _)
+    intro i j e
+    simpa using e
+  · intro i j ne
+    apply List.disjoint_left.mpr
+    intro b x y
+    obtain ⟨_,_,rfl⟩ := List.mem_map.mp x
+    obtain ⟨_,_,e⟩ := List.mem_map.mp y
+    exact ne (congrArg Sigma.fst e.symm)
+
+def edgeOrder (t : Triples) : List (EdgeId t) :=
+  (originals t).map Sum.inl ++ (bridges t).flatMap fun b =>
+    [Sum.inr (b,false),Sum.inr (b,true)]
+
+theorem edgeOrder_nd (t : Triples) : (edgeOrder t).Nodup := by
+  refine List.nodup_append.mpr ⟨(originals_nd t).map Sum.inl_injective,?_,?_⟩
+  · apply List.nodup_flatMap.mpr
+    refine ⟨by simp,List.Pairwise.imp ?_ (bridges_nd t)⟩
+    intro i j ne
+    simp [Function.onFun,List.disjoint_left]
+    grind
+  · simp only [List.mem_map,List.mem_flatMap]
+    grind
+
+theorem edge_mem (e : EdgeId t) : e ∈ edgeOrder t := by
+  rcases e with j|⟨⟨v,i⟩,a⟩
+  · exact List.mem_append_left _ (List.mem_map.mpr ⟨j,original_mem _,rfl⟩)
+  · apply List.mem_append_right
+    refine List.mem_flatMap.mpr ⟨⟨v,i⟩,?_,by cases a <;> simp⟩
+    exact List.mem_flatMap.mpr ⟨v,List.mem_finRange _,List.mem_map.mpr ⟨i,List.mem_finRange _,rfl⟩⟩
+
+theorem edge_length (h : 0 ∉ counts t) : (edgeOrder t).length = labelsNeeded t := by
+  have a : (originals t).length = t.candidates.card := by
+    rw [originals,List.length_attachWith,accepted,List.length_map,accepted_count]
+  have b : (bridges t).length = ((counts t).map (fun d => d-1)).sum := by
+    rw [bridges,List.length_flatMap,counts,List.map_map]
+    congr 2
+    funext v
+    rw [List.length_map,List.length_finRange];rfl
+  rw [edgeOrder,List.length_append,List.length_map,a,labelExpansion h,← b]
+  simp [List.length_flatMap,mul_comm]
+
+def edgeRank (h : 0 ∉ counts t) : Fin (labelsNeeded t) ≃ EdgeId t :=
+  ranking (edgeOrder t) _ (edge_length h) (edgeOrder_nd t) edge_mem
+
+def primeOrder (s : ℕ) : List ↥(primeList s).toFinset :=
+  (primeList s).attachWith (· ∈ (primeList s).toFinset) (fun _ h => List.mem_toFinset.mpr h)
+
+def primeRank (s : ℕ) : Fin s ≃ ↥(primeList s).toFinset :=
+  ranking (primeOrder s) _ (by rw [primeOrder,List.length_attachWith,primeList_length])
+    (List.nodup_attachWith.mpr ((primeList_sorted s).imp fun h => ne_of_lt h))
+    (fun p => (List.mem_attachWith _ _).mpr (List.mem_toFinset.mp p.property))
+
+def assignment (h : 0 ∉ counts t) : EdgeId t ≃ ↥(primeList (labelsNeeded t)).toFinset :=
+  (edgeRank h).symm.trans (primeRank (labelsNeeded t))
+
+theorem rank_pair (h : 0 ∉ counts t) (i : Fin (labelsNeeded t)) :
+    assignment h (edgeRank h i) = primeRank _ i := by simp [assignment]
+
+def expanded (h : 0 ∉ counts t) :=
+  Expansion.triple (Expansion.original (links t) (fun j : ↥t.candidates => j.val)
+    (cloneOrder h)) (Expansion.endpoint (links t))
+
+theorem expanded_iff (h : 0 ∉ counts t) : exactCover (expanded h) ↔ packs t :=
+  (Expansion.expandedCover (links t) (fun j : ↥t.candidates => j.val)
+    (cloneOrder h)).trans t.candidateCover.symm
+
+theorem expanded_facts (h : 0 ∉ counts t) :
+    (∀ j,(expanded h j).card = 3) ∧ Function.Injective (expanded h) ∧
+    (∀ x,(Finset.univ.filter fun j => x ∈ expanded h j).card ≤ 3) :=
+  Expansion.expandedStructure (links t) (fun j : ↥t.candidates => j.val) (cloneOrder h)
+    (fun j => ((t.mem_candidates _).mp j.property).1)
+
+abbrev Vertex (t : Triples) := (Σ v, Fin (links t v+1)) ⊕ (Bridge t × Bool)
+
+theorem orderedReduction (h : 0 ∉ counts t) :
+    let D := (primeList (labelsNeeded t)).toFinset
+    ∃ E : ℕ → Finset (Vertex t), (∀ j, E (assignment h j).val = expanded h j) ∧
+      ∃ w : Vertex t → ℕ, Labelling D E w ∧
+      (∀ v,w v ≤ (primeLimit D.card)^3*(2+12*D.card)) ∧
+      ∃ b : Batch, b.W = width D E w ∧
+      (∃ e : Rows D E w ≃ Fin b.B, ∀ i,b.L (e i) = rowLength D E w i) ∧
+      (feasible (makeInstance b (insert 3 D) D.card (Finset.univ.sup b.L)) ↔ packs t) := by
+  have : Nonempty (Vertex t) := ⟨Sum.inl ⟨⟨0,by have := t.many;omega⟩,0⟩⟩
+  obtain ⟨tri,inj,deg⟩ := expanded_facts h
+  have dv : 3 ∣ Fintype.card (Vertex t) := by
+    unfold Vertex Bridge
+    rw [Expansion.expandedCard,Fintype.card_fin]
+    exact dvd_add (dvd_mul_right _ _) (dvd_mul_right _ _)
+  obtain ⟨c,pr⟩ := primeList_spec (labelsNeeded t)
+  obtain ⟨E,lab,w,l,m,b,u,r,g⟩ := assignedReduction (expanded h) tri inj deg dv _
+    (assignment h).symm (by rw [c];exact pr)
+  refine ⟨E,fun j => ?_,w,l,m,b,u,r,g.trans (expanded_iff h)⟩
+  rw [lab,Equiv.symm_apply_apply]
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
