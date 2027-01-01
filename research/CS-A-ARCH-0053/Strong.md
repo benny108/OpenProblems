@@ -629,3 +629,25 @@ exactly and empties the scratch stack. The side bit distinguishes
 keys but does not affect the product of the two private partners.
 Preparing the deck above the table and restoring the input layout
 for subsequent records remain separate obligations.
+
+### Batch products from the raw instance
+
+The machine first enumerates the vertices while retaining a protected
+copy of the input. It then regenerates the query deck, moves it out of
+the way during table construction, and restores it above the product
+table. This gives the first two stacks required by the vertex reader.
+
+For each record, the program creates a framed working copy of the
+first stack. Permuting the protected-stack transformation lets it
+discard the spent copy without touching the original. A second
+application protects previously accumulated products on stack two.
+Each output record consists of a framed unary product followed by
+the two-bit delimiter false, true. Prepending records reverses their
+order. Equal products for different vertices retain separate records.
+
+Under the positive-degree hypothesis, `rawProducts_run` proves that
+the program starts from the raw instance with both auxiliary stacks
+empty, consumes every vertex record and leaves the work table intact.
+The transition bound is `rawProductCost`. A bound solely in the raw
+input length, the greedy weight selection and the final scheduling
+instance encoding still require proofs.

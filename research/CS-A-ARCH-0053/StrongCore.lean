@@ -6825,3 +6825,240 @@ theorem consumeVertex_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
       (Runs.seq (popAny false w _ []) (Runs.seq skip finish)))⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def saveFlags := Code.loop (fun h => h 0 == some true)
+  (.seq dropHead (.atom fun h => ![[],keep h 1,keep h 0 ++ true :: keep h 2]))
+
+theorem saveFlags_run (qs : List (Query t)) (r b : Word) :
+    Runs saveFlags ![flagged qs r,[],b]
+      ![false :: r,[],(qs.flatMap fun q => [true,answer q]).reverse ++ b]
+      (3*qs.length+1) := by
+  induction qs generalizing b with
+  | nil => exact Runs.stop rfl
+  | cons q qs ih =>
+    rw [List.length_cons,List.flatMap_cons,List.reverse_append,List.append_assoc,
+      show 3*(qs.length+1)+1 = 1+(1+1)+(3*qs.length+1) by omega]
+    have p : Runs dropHead ![flagged (q :: qs) r,[],b] ![answer q :: flagged qs r,[],b] 1 := by
+      apply atomEq;funext i;fin_cases i <;> cases b <;> rfl
+    refine Runs.more rfl (Runs.seq p (atomEq ?_)) (ih (answer q :: true :: b))
+    funext i;fin_cases i <;> cases b <;> rfl
+
+def takeDeck := Code.seq (transfer false)
+  (.seq (.atom fun h => ![[],[],false :: keep h 2])
+    (.seq saveFlags (.seq (.atom fun h => ![[],[],false :: keep h 2]) (shuttle true))))
+
+theorem takeDeck_run (t : Triples) (r : Word) :
+    Runs takeDeck ![deck t r,[],[]] ![r,deck t [],[]]
+      (2*(3*t.m)+3*(canonical t).length+2*(deck t []).length+5) := by
+  let n := 3*t.m
+  let qs := canonical t
+  let z := qs.flatMap (fun q => [true,answer q])
+  let u := List.replicate n true
+  have sep (w b : Word) : Runs (.atom fun h => ![[],[],false :: keep h 2])
+      ![false :: w,[],b] ![w,[],false :: b] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases b <;> rfl
+  have p := shuttle_run true r (deck t []).reverse []
+  rw [List.reverse_reverse,List.length_reverse,List.append_nil] at p
+  have e : (deck t []).reverse = false :: (z.reverse ++ false :: u) := by
+    simp [deck,flagged,unary,z,u,n,qs,List.append_assoc]
+  rw [e] at p
+  have q := transfer_run false n (flagged qs r) [] []
+  simp only [Bool.false_eq_true,ite_false,List.append_nil] at q
+  convert Runs.seq q (Runs.seq (sep _ _) (Runs.seq (saveFlags_run qs r (false :: u))
+    (Runs.seq (sep _ _) p))) using 1
+  all_goals first | rfl | unfold n qs;omega
+
+def prepareWork := Code.seq scan (.seq prepare (.seq takeDeck
+  (.seq (shieldClosed tableStage) exportLabels)))
+
+def workCost (t : Triples) :=
+  scanCost t.m (dataWord t).length + (10*t.m+4*(canonical t).length+16+
+    (2*(3*t.m)+3*(canonical t).length+2*(deck t []).length+5+
+      (9*tableCost t+3+(4*(deck t []).length+2))))
+
+def workTable (t : Triples) := deck t (productTable t)
+
+theorem prepareWork_run (h : 0 ∉ counts t) :
+    ∃ k ≤ workCost t, Runs prepareWork ![dataWord t,[],[]] ![workTable t,[],[]] k := by
+  obtain ⟨_,b,p⟩ := scan_run t
+  have e := prepare_run t.m (unary t.target ++ (List.ofFn t.item).flatMap unary)
+    ((canonical t).map answer)
+  rw [List.flatMap_map,List.length_map] at e
+  obtain ⟨_,d,q⟩ := tableStage_run t
+  simp only [h,ite_false] at q
+  obtain ⟨_,l,f⟩ := shieldClosed_run q (deck t [])
+  have z := export_run_word (deck t []) (productTable t)
+  have eq : deck t [] ++ productTable t = workTable t := by
+    simp [deck,flagged,workTable,List.append_assoc]
+  rw [eq] at z
+  exact ⟨_,by unfold workCost;omega,Runs.seq p (Runs.seq e
+    (Runs.seq (takeDeck_run t (dataWord t)) (Runs.seq f z)))⟩
+
+def permCode (σ : Fin 3 → Fin 3) : Code → Code
+  | .atom f => .atom fun h => (f (h ∘ σ)) ∘ σ
+  | .seq p q => .seq (permCode σ p) (permCode σ q)
+  | .loop g p => .loop (fun h => g (h ∘ σ)) (permCode σ p)
+
+theorem perm_run (σ : Fin 3 → Fin 3) (hs : Function.Involutive σ)
+    {c s u k} (p : Runs c s u k) : Runs (permCode σ c) (s ∘ σ) (u ∘ σ) k := by
+  have e (w : Stacks) : heads (w ∘ σ) ∘ σ = heads w := by
+    funext i;simp [heads,hs i]
+  induction p with
+  | atom f s =>
+    apply atomEq
+    unfold applyTop
+    dsimp only
+    rw [e]
+    rfl
+  | seq _ _ ih jh => exact Runs.seq ih jh
+  | stop h => apply Runs.stop;simpa only [e] using h
+  | more h _ _ ih jh => exact Runs.more (by rw [e];exact h) ih jh
+
+def flip01 : Fin 3 → Fin 3 := ![1,0,2]
+def flip12 : Fin 3 → Fin 3 := ![0,2,1]
+theorem flip01_inv : Function.Involutive flip01 := by intro i;fin_cases i <;> rfl
+theorem flip12_inv : Function.Involutive flip12 := by intro i;fin_cases i <;> rfl
+
+def spareMain (c : Code) := permCode flip01 (shield (permCode flip01 c))
+def spareLast (c : Code) := permCode flip12 (shield (permCode flip12 c))
+def wrap (r w : Word) := frameAux w ++ false :: true :: r
+
+theorem spareMain_run {c r a b x y z k} (p : Runs c ![r,a,b] ![x,y,z] k) (w : Word) :
+    ∃ m ≤ 9*k, Runs (spareMain c) ![wrap w r,a,b] ![wrap w x,y,z] m := by
+  obtain ⟨_,d,q⟩ := shield_run _ w (perm_run _ flip01_inv p)
+  have eq (l m n : Word) : protect w (![l,m,n] ∘ flip01) ∘ flip01 = ![wrap w l,m,n] := by funext i;fin_cases i <;> rfl
+  have z1 := perm_run _ flip01_inv q
+  rw [eq,eq] at z1
+  exact ⟨_,d,z1⟩
+
+theorem spareLast_run {c r a x y k} (p : Runs c ![r,a,[]] ![x,y,[]] k) (w : Word) :
+    ∃ m ≤ 9*k+3, Runs (.seq (push [] [] [false,true]) (.seq (spareLast c) (.seq peel peel)))
+      ![r,a,w] ![x,y,w] m := by
+  obtain ⟨_,d,q⟩ := shield_run _ w (perm_run _ flip12_inv p)
+  have u (v : Bool) (l : Word) : Runs peel ![x,y,v :: l] ![x,y,l] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases x <;> cases y <;> rfl
+  have eq (l m : Word) : protect w (![l,m,[]] ∘ flip12) ∘ flip12 = ![l,m,false :: true :: w] := by funext i;fin_cases i <;> rfl
+  have z1 := perm_run _ flip12_inv q
+  rw [eq,eq] at z1
+  exact ⟨_,by omega,Runs.seq (push_run [] [] [false,true] r a w)
+    (Runs.seq z1 (Runs.seq (u false _) (u true _)))⟩
+
+def backupMain := Code.seq (reflectCode restore) (.seq forkAux
+  (.seq (shuttle false) (.seq (push [false,true] [] []) packFlags)))
+
+theorem backupMain_run (w : Word) :
+    Runs backupMain ![w,[],[]] ![wrap w w,[],[]] (8*w.length+5) := by
+  have p := reflect_run (restore_run w [] [])
+  rw [List.append_nil] at p
+  have q := forkAux_run w.reverse [] []
+  rw [List.reverse_reverse,List.append_nil,List.length_reverse] at q
+  have z := shuttle_run false w w []
+  simp only [Bool.false_eq_true,ite_false,List.append_nil] at z
+  exact (show 2*w.length+1+(2*w.length+1+(2*w.length+1+(1+(2*w.length+1)))) =
+    8*w.length+5 by omega) ▸ Runs.seq p (Runs.seq q (Runs.seq z
+      (Runs.seq (push_run [false,true] [] [] w [] _) (packFlags_run w (false :: true :: w) []))))
+
+def clearMain := permCode flip01 wipeOne
+theorem clearMain_run (r a b : Word) :
+    Runs clearMain ![r,a,b] ![[],a,b] (2*r.length+1) := by
+  have e (x y z : Word) : ![x,y,z] ∘ flip01 = ![y,x,z] := by funext i;fin_cases i <;> rfl
+  have p := perm_run _ flip01_inv (wipe_run a r b)
+  rw [e,e] at p
+  exact p
+
+def replayMain (c : Code) := Code.seq (shieldClosed backupMain)
+  (.seq (spareMain (.seq c clearMain)) (.seq dropHead dropHead))
+
+theorem replayMain_run {c r a b x y z k} (p : Runs c ![r,a,b] ![x,y,z] k) (hb : b = []) :
+    ∃ m ≤ 9*(8*r.length+5)+3+9*(k+(2*x.length+1))+2,
+      Runs (replayMain c) ![r,a,b] ![r,y,z] m := by
+  subst b
+  obtain ⟨_,d,q⟩ := shieldClosed_run (backupMain_run r) a
+  obtain ⟨_,l,u⟩ := spareMain_run (Runs.seq p (clearMain_run x y z)) r
+  have del (i : Bool) (w : Word) : Runs dropHead ![i :: w,y,z] ![w,y,z] 1 := by
+    apply atomEq;funext j;fin_cases j <;> cases y <;> cases z <;> rfl
+  exact ⟨_,by omega,Runs.seq q (Runs.seq u (Runs.seq (del false _) (del true _)))⟩
+
+def emitProduct := Code.seq consumeVertex
+  (.seq (push [] [] [false]) (.seq (transfer false) dropHead))
+
+def emitBudget (t : Triples) :=
+  vertexCost t+10+(1+(2*(primeLimit (labelsNeeded t))^3+1+1))
+
+theorem emitProduct_run (h : 0 ∉ counts t) (v : Vertex t) (a : Word) :
+    ∃ k ≤ emitBudget t, Runs emitProduct ![workTable t,vertexFrame v ++ a,[]]
+      ![primeOutput t,a,unary (factorProduct h (incident h v))] k := by
+  let H := primeLimit (labelsNeeded t)
+  have bound (js : List (EdgeId t)) : factorProduct h js ≤ H^js.length := by
+    induction js with
+    | nil => simp [factorProduct]
+    | cons j js ih =>
+      rw [List.length_cons,pow_succ',factorProduct,List.map_cons,List.prod_cons]
+      exact Nat.mul_le_mul (((primeList_spec _).2 _ (assignment h j).property).2.2.2) ih
+  have cap := (bound (incident h v)).trans (Nat.pow_le_pow_right
+    (by unfold H primeLimit;positivity) (incident_size h v))
+  obtain ⟨_,b,p⟩ := consumeVertex_run h v a
+  let n := factorProduct h (incident h v)
+  have q := transfer_run false n (primeOutput t) a [false]
+  have del (w : Word) : Runs dropHead ![false :: primeOutput t,a,w] ![primeOutput t,a,w] 1 := by
+    apply atomEq;funext i;fin_cases i <;> cases a <;> cases w <;> rfl
+  exact ⟨_,by unfold emitBudget;unfold n H at *;omega,Runs.seq p
+    (Runs.seq (push_run [] [] [false] _ a []) (Runs.seq q (del _)))⟩
+
+def batchBody := Code.seq (push [] [] [false,true]) (spareLast (replayMain emitProduct))
+def batchBudget (t : Triples) :=
+  1+9*(9*(8*(workTable t).length+5)+3+9*(emitBudget t+(2*(primeOutput t).length+1))+2)
+
+def encodedProduct (h : 0 ∉ counts t) (v : Vertex t) :=
+  wrap [] (unary (factorProduct h (incident h v)))
+
+theorem batchBody_run (h : 0 ∉ counts t) (v : Vertex t) (a b : Word) :
+    ∃ k ≤ batchBudget t, Runs batchBody ![workTable t,vertexFrame v ++ a,b]
+      ![workTable t,a,encodedProduct h v ++ b] k := by
+  obtain ⟨_,d,p⟩ := emitProduct_run h v a
+  obtain ⟨_,l,q⟩ := replayMain_run p rfl
+  obtain ⟨_,z,u⟩ := shield_run _ b (perm_run _ flip12_inv q)
+  have e (x y w : Word) : protect b (![x,y,w] ∘ flip12) ∘ flip12 =
+      ![x,y,wrap b w] := by funext i;fin_cases i <;> rfl
+  have g := perm_run _ flip12_inv u
+  rw [e,e] at g
+  have eq : encodedProduct h v ++ b = wrap b (unary (factorProduct h (incident h v))) := by
+    simp [encodedProduct,wrap,List.append_assoc]
+  rw [eq]
+  exact ⟨_,by unfold batchBudget;omega,Runs.seq (push_run [] [] [false,true] _ _ b) g⟩
+
+def allProducts := Code.loop (fun h => h 1 == some true) batchBody
+
+theorem allProducts_run (h : 0 ∉ counts t) (vs : List (Vertex t)) (b : Word) :
+    ∃ k ≤ vs.length*(batchBudget t+1)+1,
+      Runs allProducts ![workTable t,vs.flatMap vertexFrame,b]
+        ![workTable t,[],vs.reverse.flatMap (encodedProduct h) ++ b] k := by
+  induction vs generalizing b with
+  | nil => exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons v vs ih =>
+    obtain ⟨_,d,p⟩ := batchBody_run h v (vs.flatMap vertexFrame) b
+    obtain ⟨_,e,q⟩ := ih (encodedProduct h v ++ b)
+    rw [List.length_cons,add_mul,one_mul,List.flatMap_cons,List.reverse_cons,
+      List.flatMap_append,List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc]
+    exact ⟨_,by omega,Runs.more rfl p q⟩
+
+def rawProducts := Code.seq (replayMain (.seq tableStage enumerateVertices))
+  (.seq (shieldClosed prepareWork) allProducts)
+def rawProductCost (t : Triples) :=
+  9*(8*(dataWord t).length+5)+3+9*(tableCost t+enumCost t+(2*(productTable t).length+1))+2+
+    (9*workCost t+3+((vertexOrder t).length*(batchBudget t+1)+1))
+
+theorem rawProducts_run (h : 0 ∉ counts t) :
+    ∃ k ≤ rawProductCost t, Runs rawProducts ![dataWord t,[],[]]
+      ![workTable t,[],(vertexOrder t).reverse.flatMap (encodedProduct h)] k := by
+  obtain ⟨_,b,p⟩ := rawVertices_run h
+  obtain ⟨_,d,q⟩ := replayMain_run p rfl
+  obtain ⟨_,e,z⟩ := prepareWork_run h
+  obtain ⟨_,l,f⟩ := shieldClosed_run z (vertexTape t)
+  obtain ⟨_,g,u⟩ := allProducts_run h (vertexOrder t) []
+  rw [List.append_nil] at u
+  exact ⟨_,by unfold rawProductCost;omega,Runs.seq q (Runs.seq f u)⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
