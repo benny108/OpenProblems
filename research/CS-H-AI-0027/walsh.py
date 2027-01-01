@@ -30,7 +30,8 @@ def centers(n,m):
     return result
 
 
-def fast(table):
+def fast(table,*,dyadic=False):
+    """dyadic=True returns mismatch values directly, not numerator weights."""
     N=len(table)
     if N<2 or N&(N-1) or any(t not in (0,1) for t in table):
         raise ValueError
@@ -47,14 +48,18 @@ def fast(table):
         scale=[Rational(p,p-1+bin(x).count('1')) for x in masks]
         kernel.append([transform([v if x>>j&1 else 0 for x,v in zip(masks,scale)])
                        for j in range(m)])
+    unit=Rational(p-1,n+1)+1
     w=[[] for _ in range(m)]
     for r in range(L):
         A=Matrix(m,m,lambda i,j:kernel[i][j][r])
         solution=A.LUsolve(Matrix([t[r] for t in targets]))
         for j,v in enumerate(solution):
+            if dyadic:
+                # Nearest integer, ties to positive infinity.
+                v=int((L*p*v/unit+Rational(1,2))//1)
             w[j].append(v)
     heads={c:[0]*n for c in C}
     for j,row in enumerate(w):
         for c,v in zip(C,transform(row)):
-            heads[c][j]=Rational(p,L)*v
+            heads[c][j]=Rational(v,L*L) if dyadic else Rational(p,L)*v
     return p,heads

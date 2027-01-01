@@ -70,3 +70,58 @@ and one seeded table each for n=4 through 9. It verified every output
 gap exactly and checked equality with the dense coefficients through
 n=5. At n=9 the 512 by 512 system splits into 64 systems of order eight.
 The lower bound in the proposed tight-order statement remains open.
+
+## Sharp order when attention masses are shared across all truth tables
+
+Fix n≥1. Choose the positive masses of every head once for all target
+functions, allowing all scalar values to depend on the truth table. The
+construction above already has this property. The minimum universal
+head count in this regime lies between ceil((2^n−1)/n) and 2^n/m.
+In particular it is exactly 2^n/n for n a power of two. For n=1 the
+construction as written uses two heads, but a single head suffices by
+assigning a signed value separately to each bit and zero to the query.
+
+For the lower bound, write the numerator of each head as a+u·x and
+denominator as b+v·x by subtracting each bit-zero contribution from its
+bit-one contribution. The constant b is positive. Its ratio equals
+
+    a/b + sum_i (u_i−(a/b)v_i) x_i/(b+v·x).
+
+For k heads the output therefore uses at most 1+nk fixed features,
+including one shared constant. The feature rows must be independent.
+If a nonzero linear dependence exists, negate it if necessary so some
+coefficient is positive. Ask for output one exactly on positive
+coefficients. The weighted sum of gaps is then strictly negative, yet
+the dependence forces it to be zero. This respects the tie convention.
+For powers of two n≥2, n divides 2^n, so the rounded lower bound matches
+the construction. Fixed377.lean verifies the affine identity and the
+dimension obstruction for the resulting feature family. The reduction
+from each head to these features is given above. If the masses can also
+depend on the target, the feature matrix is no longer common, so this
+argument does not prove the catalogue lower bound.
+
+## Rounding before inverse transformation
+
+Use fast(table,dyadic=True). In this mode the second return value holds
+actual mismatch values, not numerator coefficients. Query and match
+values stay zero. Masses are unchanged. Let u=1+(p−1)/(n+1) be the
+mismatch mass. Before the inverse Walsh transform round each transformed
+coefficient times p/u to the nearest multiple of 1/L. Inversion averages
+L signed terms so every recovered scalar value changes by at most 1/(2L).
+Each head is a convex combination and the total gap changes by at most
+1/2. Thus the original ±1 targets retain their signs. Every final value
+is a multiple of 1/L², requiring at most 2 log₂ L fractional bits.
+
+For an integer-part bound let D be the product of p through p+n−1.
+After multiplication by D each transformed system and right-hand side
+have integer entries bounded in magnitude by LD. The determinant has
+absolute value at least one. By determinant expansion and Cramer's rule
+each transformed coefficient is bounded by m! (LD)^m. Scaling by p/u
+and averaging thus gives magnitude at most p m! (LD)^m + 1. Taking the
+first prime above n gives O(n² log(n+1)) integer bits by Bertrand's
+postulate. This is a representation bound for scalar values with exact
+masses, not a floating-point softmax accuracy result.
+
+Run python3 test_precision.py. On the same 282 tables, every dyadic
+denominator divided L², every classification was correct and the largest
+observed absolute gap error was 1/16.
