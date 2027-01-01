@@ -3593,3 +3593,137 @@ theorem degrees_run (t : Triples) (r a : Word) :
   rw [range_val,List.flatMap_map] at g
   simpa [emit] using g
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def popOne := Code.atom fun h => ![keep h 0,[],keep h 2]
+theorem popOne_run (r a : Word) :
+    Runs popOne ![r,false :: a,[]] ![r,a,[]] 1 := by
+  apply atomEq
+  funext i;fin_cases i <;> cases r <;> rfl
+
+def packFlags := Code.loop (fun h => (h 2).isSome)
+  (.atom fun h => ![true :: keep h 2 ++ keep h 0,keep h 1,[]])
+
+theorem packFlags_run (l : Word) (r a : Word) :
+    Runs packFlags ![r,a,l.reverse]
+      ![l.flatMap (fun x => [true,x]) ++ r,a,[]] (2*l.length+1) := by
+  induction l using List.reverseRecOn generalizing r with
+  | nil => exact Runs.stop rfl
+  | append_singleton l x ih =>
+    rw [List.reverse_append,List.length_append,List.length_singleton,
+      show 2*(l.length+1)+1 = 1+1+(2*l.length+1) by omega,List.flatMap_append,List.append_assoc]
+    refine Runs.more (t:=![true :: x :: r,a,l.reverse]) rfl ?_ (ih _)
+    apply atomEq
+    funext i;fin_cases i <;> cases r <;> cases a <;> rfl
+
+def prepare := Code.seq duplicate (.seq popOne (.seq (shuttle false)
+  (.seq (push [] [false] []) (.seq readField (.seq (push [false] [] [])
+    (.seq packFlags (.seq (push [false] [] []) (.seq timesThree popOne))))))))
+
+theorem prepare_run (m : ℕ) (r l : Word) :
+    Runs prepare ![unary m ++ r,false :: l,[]]
+      ![unary (3*m) ++ (l.flatMap (fun x => [true,x]) ++ (false :: (unary m ++ r))),[],[]]
+      (10*m+4*l.length+16) := by
+  let w := unary m ++ r
+  let f := l.flatMap (fun x => [true,x]) ++ (false :: w)
+  rw [show 10*m+4*l.length+16 = 6*m+6+(1+(2*l.length+1+(1+(2*m+2+
+    (1+(2*l.length+1+(1+(2*m+1+1)))))))) by omega]
+  refine Runs.seq (duplicate_run _ _ _) (Runs.seq (popOne_run _ _)
+    (Runs.seq (shuttle_run false _ l []) (Runs.seq (push_run [] [false] [] _ _ _)
+      (Runs.seq (readField_run m w [false] _) ?_))))
+  simp only [List.append_nil]
+  refine Runs.seq (push_run [false] [] [] _ _ _) (Runs.seq (packFlags_run l (false :: w) _)
+    (Runs.seq (push_run [false] [] [] _ _ _) (Runs.seq (timesThree_run m (false :: f)) ?_)))
+  simpa [unary,f,w] using popOne_run (unary (3*m) ++ f) []
+
+def degreeWord (t : Triples) :=
+  (List.finRange (3*t.m)).flatMap (fun v => unary (degreeOf (t:=t) v))
+
+def census := Code.seq scan (.seq prepare (.seq duplicate (down degreeBody)))
+
+def censusCost (m L : ℕ) :=
+  let n := 3*m
+  scanCost m L + (10*m+4*n^3+16+(6*n+6+(n*(degreeCost n+2)+2)))
+
+theorem census_run (t : Triples) :
+    ∃ c ≤ censusCost t.m (dataWord t).length, Runs census ![dataWord t,[],[]]
+      ![deck t (dataWord t),degreeWord t,[]] c := by
+  obtain ⟨u,h,r⟩ := scan_run t
+  have e := prepare_run t.m (unary t.target ++ (List.ofFn t.item).flatMap unary)
+    ((canonical t).map answer)
+  rw [List.flatMap_map,List.length_map] at e
+  obtain ⟨v,b,p⟩ := degrees_run t (dataWord t) []
+  rw [List.append_nil] at p
+  have z := canonical_count t
+  refine ⟨_,?_,Runs.seq r (Runs.seq e (Runs.seq
+    (duplicate_run (3*t.m) (flagged (canonical t) (dataWord t)) []) p))⟩
+  unfold censusCost
+  dsimp only
+  omega
+
+theorem degreeWord_bound (t : Triples) :
+    (degreeWord t).length ≤ 3*t.m*((3*t.m)^3+1) := by
+  unfold degreeWord
+  apply (flatBound _ _ ((3*t.m)^3+1) (by
+    intro v
+    have h := (Finset.card_filter_le t.candidates (fun S => v ∈ S)).trans t.candidateBound
+    simp only [degreeOf,unary,List.length_append,List.length_replicate,List.length_singleton]
+    omega)).trans
+  rw [List.length_finRange]
+
+def exportCensus := Code.seq census (.seq (shuttle false) restore)
+theorem exportCensus_run (t : Triples) :
+    let n := 3*t.m
+    ∃ c ≤ censusCost t.m (dataWord t).length + (4*(n*(n^3+1))+2),
+      Runs exportCensus ![dataWord t,[],[]]
+        ![degreeWord t ++ deck t (dataWord t),[],[]] c := by
+  obtain ⟨c,b,r⟩ := census_run t
+  have len := degreeWord_bound t
+  refine ⟨c+(2*(degreeWord t).length+1+(2*(degreeWord t).reverse.length+1)),
+    by rw [List.length_reverse];omega,?_⟩
+  refine Runs.seq r (Runs.seq (shuttle_run false _ (degreeWord t) []) ?_)
+  simpa using restore_run (degreeWord t).reverse (deck t (dataWord t)) []
+
+theorem censusClock (m L : ℕ) (h : m ≤ L) :
+    censusCost m L + (4*((3*m)*((3*m)^3+1))+2) ≤ (L+2)^16 := by
+  have a : censusCost m L + (4*((3*m)*((3*m)^3+1))+2) ≤
+      censusCost L L + (4*((3*L)*((3*L)^3+1))+2) := by
+    unfold censusCost scanCost degreeCost maskCost nestCost
+    dsimp only
+    gcongr
+  apply a.trans
+  unfold censusCost scanCost degreeCost maskCost nestCost
+  ring_nf
+  omega
+
+theorem census_computed (t : Triples) :
+    computes (compile exportCensus) 16 (dataWord t) (degreeWord t ++ deck t (dataWord t)) := by
+  obtain ⟨c,b,r⟩ := exportCensus_run t
+  have eq : (fun i : Fin 3 => if i = 0 then dataWord t else []) =
+      ![dataWord t,[],[]] := by funext i;fin_cases i <;> rfl
+  rw [← eq] at r
+  exact correct _ _ _ _ _ r (b.trans (censusClock _ _ (by
+    simp only [dataWord,raw,List.flatMap_cons,List.length_append,unary,List.length_replicate]
+    omega)))
+
+open Finset in
+theorem degreeWord_length (t : Triples) :
+    (degreeWord t).length = 3*t.candidates.card + 3*t.m := by
+  have total : (∑ v : Fin (3*t.m),degreeOf (t:=t) v) = 3*t.candidates.card := by
+    calc
+      _ = ∑ v : Fin (3*t.m), ∑ S ∈ t.candidates, if v ∈ S then 1 else 0 := by
+        apply sum_congr rfl
+        intro v _
+        rw [← sum_filter]
+        simp [degreeOf]
+      _ = ∑ _S ∈ t.candidates, 3 := by
+        rw [sum_comm]
+        apply sum_congr rfl
+        intro S h
+        rw [← sum_filter]
+        simpa using ((t.mem_candidates _).mp h).1
+      _ = _ := by simp [mul_comm]
+  unfold degreeWord
+  rw [List.length_flatMap,← List.ofFn_eq_map,List.sum_ofFn]
+  simp [unary,sum_add_distrib,total]
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
