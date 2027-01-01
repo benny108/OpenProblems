@@ -2,11 +2,19 @@
 
 Bin Huang (@benny108), ORCID 0009-0003-6759-8393. OpenAI Codex assisted with the derivation, implementation and Lean proof.
 
-Partial results for [CS-A-ARCH-0043](https://github.com/BoundlessResearch/OpenProblems/tree/main/problems/CS-A-ARCH-0043), motivated by [GGUFlash](https://arxiv.org/abs/2612.48743). No device measurements. We charge every snapshot including the root and reveal the endpoint after all writes. Recovery starts from an ancestor and evaluates the original suffix in order. This suffices for bit identity by induction on the suffix, with no reassociation.
+Results for [CS-A-ARCH-0043](https://github.com/BoundlessResearch/OpenProblems/tree/main/problems/CS-A-ARCH-0043), motivated by [GGUFlash](https://arxiv.org/abs/2612.48743). No device measurements. We charge every snapshot including the root and reveal the endpoint after all writes. Recovery starts from an ancestor and evaluates the original suffix in order. This suffices for bit identity by induction on the suffix, with no reassociation.
+
+## Verification
+
+[RollbackFull.lean](RollbackFull.lean) is self-contained apart from Mathlib. It includes the proposed [statement](https://github.com/BoundlessResearch/OpenProblems/pull/3365) at a4486c57 and the full BR.solution proof. Checked locally with Lean 4.36.0. The proposed conventions are under review. The four entry points are fixedAnswer, chainAnswer, treeAnswer and geometricAnswer.
+
+For a fixed device the inclusion-exclusion proof counts all legal placements. For each collection of requests to miss, discard all snapshots capable of meeting any selected deadline. If the root is discarded the count vanishes. Otherwise choose up to M−1 of the remaining nonroot snapshots, then alternate signs by the size of the selected request set.
+
+The lower-bound device maintains a finite trie. A token follows its labeled edge or enters an absorbing state. Two extra labels collapse toward that state in one and two steps, witnessing noninjectivity and nonassociativity without creating shortcuts between trie nodes. For any valid endpoint, reaching it requires a checkpoint on its ancestor chain and the exact intervening token sequence. The same device handles all leaf prices and thresholds.
 
 ## Linear frontier
 
-Each stored position covers at most R+1 endpoints within R steps. For K+1 endpoints this requires K < M(R+1). Conversely take every (R+1)-st position starting at zero through K. The quotient and remainder give the checkpoint and replay length. Thus the least radius is floor(K/M), proved in Frontier.lean. With R = floor(log₂ K), exactly floor(K/(R+1))+1 slots suffice, a sublinear budget as K grows.
+Each stored position covers at most R+1 endpoints within R steps. For K+1 endpoints this requires K < M(R+1). Conversely take every (R+1)-st position starting at zero through K. The quotient and remainder give the checkpoint and replay length. Thus the least radius is floor(K/M), proved in Frontier.lean. With R = max(1, floor(log₂ K)), exactly floor(K/(R+1))+1 slots suffice, a sublinear budget as K grows.
 
 There is an important quantifier distinction. For an arbitrary fixed update, exact snapshots may coincide. On labels 0,1,2 encoded as distinct floating-point words take Φ(s,x)=f(s) for f=(0,0,1). This is noninjective and nonassociative since f(f(2)) differs from f(2). Starting at 0 the root alone always suffices with zero calls. Conversely on labels 0 through K+1 let Φ(s,x)=min(s+1,K+1), starting at zero. This saturating noninjective nonassociative map requires exactly i-c evaluations from checkpoint c to reach i≤K, even with arbitrary token choices. Labels can use multiple words. This witnesses the worst case for individual calls, without assuming an oracle for shortcut folds.
 
@@ -35,4 +43,4 @@ Geometric.lean includes the candidate statement from PR #3365 followed by a proo
 
     I(C) − I(B) ≤ λ Z (|B| − |C|),    Z = Σ_{i=0}^K q^i.
 
-The proof shows nonemptiness and equality with all optimal placements, including ties, by constructing a minimum-length recovery for each endpoint. This finite formula can enumerate exponentially many subsets. The faster queue implementation above applies specifically to ordered replay. The other conjuncts of the proposed target remain separate.
+The proof shows nonemptiness and equality with all optimal placements, including ties, by constructing a minimum-length recovery for each endpoint. This finite formula can enumerate exponentially many subsets. The faster queue implementation above applies specifically to ordered replay. The earlier Geometric.lean snapshot predates the one-step correction at K=1. Use RollbackFull.lean for the current statement and all four proofs.
