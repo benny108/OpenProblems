@@ -9442,3 +9442,259 @@ theorem rowsMachine_run {t : Triples} (h : 0 ∉ counts t) :
   exact ⟨b,bw,ok,_,Nat.add_le_add l m,Runs.seq p q⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+theorem listSumCap (xs : List ℕ) (M : ℕ) (h : ∀ x ∈ xs,x ≤ M) : xs.sum ≤ xs.length*M := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.sum_cons,List.length_cons,Nat.succ_mul xs.length,add_comm]
+    exact Nat.add_le_add (ih fun y hy => h y (by simp [hy])) (h x (by simp))
+
+theorem weightedCap {t : Triples} (h : 0 ∉ counts t) :
+    (weightedOutput h).length ≤ tableCap (envelope t) := by
+  obtain ⟨_,_,q,_,_,_,_,_,v,j,z,_,_⟩ := tableEnvelope h
+  obtain ⟨_,_,w,ew,b,_⟩ := deterministicList_spec h
+  have c := (primeList_spec (labelsNeeded t)).1
+  rw [c] at b
+  have bx (x : ℕ) (hx : x ∈ deterministicList h) : x ≤ maxPick (envelope t) := by
+    rw [← ew] at hx
+    obtain ⟨y,_,rfl⟩ := List.mem_map.mp hx
+    exact (b y).trans (Nat.mul_le_mul (Nat.pow_le_pow_left z 3) (by omega))
+  have n : (deterministicList h).length ≤ envelope t := by rw [← ew,List.length_map];exact v
+  have u := listSumCap _ _ bx
+  have m := Nat.mul_le_mul_right (maxPick (envelope t)) n
+  rw [primeOutput,ite_eq_right h,List.length_append] at q
+  unfold weightedOutput weightTable labelTail tableCap
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.cons_append,List.nil_append,
+    List.length_append,primeList_length,show ∀ x, (unary x).length = x+1 by simp [unary]]
+  rw [show ((deterministicList h).flatMap unary).length =
+    (deterministicList h).sum+(deterministicList h).length by simp [unary],Nat.mul_add]
+  omega
+
+def maxRows (N : ℕ) := 2*N+(N+1)*(N+1)
+def maxRowSum (N : ℕ) := maxRows N*(N+3)
+
+theorem rawCaps (ds ws : List ℕ) (r : Word) :
+    let N := (weightTable ds ws r).length
+    (rawRows ds ws).length ≤ maxRows N ∧ (rawRows ds ws).sum ≤ maxRowSum N := by
+  let N := (weightTable ds ws r).length
+  have e : N = ds.length+1+(ws.length+1+(ws.sum+ws.length+(ds.sum+ds.length+r.length))) := by
+    simp [N,weightTable,labelTail,unary];omega
+  have a : (rawRows ds ws).length ≤ maxRows N := by
+    unfold rawRows maxRows
+    rw [List.length_append,List.length_append,List.length_map]
+    apply Nat.add_le_add (by omega)
+    apply (flatBound _ _ (N+1) (by
+      intro p
+      rw [List.length_replicate,rowQuota]
+      exact (Nat.sub_le _ _).trans (by omega))).trans
+    exact Nat.mul_le_mul_right _ (by rw [List.length_cons];omega)
+  refine ⟨a,(listSumCap _ (N+3) ?_).trans (Nat.mul_le_mul_right _ a)⟩
+  intro x hx
+  simp only [rawRows,List.mem_append,List.mem_map,List.mem_flatMap] at hx
+  rcases hx with (hx|⟨p,_,rfl⟩)|⟨p,hp,ha⟩
+  · have u : x ≤ ws.sum := List.single_le_sum (by intro i _;exact Nat.zero_le _) _ hx
+    omega
+  · have u := (priorFacts ws p).2
+    omega
+  · have ex : x = p := (List.mem_replicate.mp ha).2
+    rcases List.mem_cons.mp hp with rfl|hp
+    · omega
+    · have u : p ≤ ds.sum := List.single_le_sum (by intro i _;exact Nat.zero_le _) _ hp
+      omega
+
+
+def rowUpper (N : ℕ) :=
+  let X := maxRows N
+  let Y := maxRowSum N
+  let c := N*(massCost N+2)+2+(N*(10*N+8*N+22)+2)
+  allAnchorCost N + (9*(8*N+5)+3+9*(c+(2*N+1))+2+
+    (2*Y+4*X+1+(1+(X*sortStep X Y+1))))
+
+theorem buildCap (ds ws : List ℕ) (r : Word) :
+    buildCost ds ws r ≤ ((weightTable ds ws r).length+2)^26 := by
+  let N := (weightTable ds ws r).length
+  have e : N = ds.length+1+(ws.length+1+((ws.flatMap unary).length+((ds.flatMap unary).length+r.length))) := by
+    simp [N,weightTable,labelTail,unary];omega
+  obtain ⟨a,b⟩ := rawCaps ds ws r
+  have u : ws.length ≤ N := by omega
+  have v : ds.length ≤ N := by omega
+  have w : (ws.flatMap unary).length ≤ N := by omega
+  apply le_trans (b:=rowUpper N)
+  · unfold buildCost rowUpper sortStep insertionCost
+    dsimp only
+    unfold N at *
+    gcongr
+  · unfold rowUpper maxRowSum maxRows allAnchorCost anchorCost massCost sortStep insertionCost
+    dsimp only
+    change _ ≤ (N+2)^26
+    ring_nf
+    omega
+
+theorem rowsClock {t : Triples} (h : 0 ∉ counts t) :
+    weightCost h + buildCost (primeList (labelsNeeded t)) (deterministicList h) (liveOutput t)
+      ≤ ((dataWord t).length+2)^7723 := by
+  let B := envelope t
+  have b : 2 ≤ B := by
+    unfold B envelope
+    exact (show 2 ≤ ((dataWord t).length+2)^1 by simp).trans
+      (Nat.pow_le_pow_right (by omega) (by decide))
+  have x : B+2 ≤ ((dataWord t).length+2)^33 := by
+    rw [pow_succ _ 32]
+    exact (show B+2 ≤ B*2 by omega).trans (Nat.mul_le_mul_left _ (by omega))
+  have y : tableCap B+2 ≤ (B+2)^9 := by unfold tableCap maxPick;ring_nf;omega
+  have z : (weightedOutput h).length+2 ≤ ((dataWord t).length+2)^297 :=
+    ((Nat.add_le_add_right (weightedCap h) 2).trans y).trans
+      ((Nat.pow_le_pow_left x 9).trans (by rw [← pow_mul]))
+  have d : buildCost (primeList (labelsNeeded t)) (deterministicList h) (liveOutput t) ≤
+      ((dataWord t).length+2)^7722 :=
+    (buildCap _ _ _).trans ((Nat.pow_le_pow_left z 26).trans (by rw [← pow_mul]))
+  have l : weightCost h ≤ ((dataWord t).length+2)^7722 :=
+    (weightClock h).trans (Nat.pow_le_pow_right (Nat.succ_pos _) (by decide : 2146 ≤ 7722))
+  rw [pow_succ _ 7722]
+  apply le_trans _ (Nat.mul_le_mul_left _ (show 2 ≤ (dataWord t).length+2 by omega))
+  rw [mul_two]
+  exact Nat.add_le_add l d
+
+theorem rowsMachine_computed {t : Triples} (h : 0 ∉ counts t) :
+    let ds := primeList (labelsNeeded t)
+    ∃ b : Batch, b.W = (deterministicList h).sum+1 ∧
+      (feasible (makeInstance b (insert 3 ds.toFinset) ds.length (Finset.univ.sup b.L)) ↔ packs t) ∧
+      computes (compile rowsMachine) 7723 (dataWord t) (rowTape (List.ofFn b.L) (weightedOutput h)) := by
+  obtain ⟨b,bw,ok,_,l,p⟩ := rowsMachine_run h
+  exact ⟨b,bw,ok,raw_correct p (l.trans (rowsClock h))⟩
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+open Finset
+
+def parameterFields (K m S : ℕ) :=
+  let A := K+2
+  let V := (m+2)*A
+  [A,1,V,1,1,1,1,1,V*(S+4)-1,1]
+
+theorem parameterWire (b : Batch) (ds : List ℕ) (dn : ds.Nodup) (out : 3 ∉ ds) (K : ℕ) :
+    encode unary (makeInstance b (insert 3 ds.toFinset) ds.length K) =
+    unary b.B ++ (unary b.W ++ ((List.ofFn b.L).flatMap unary ++
+      (parameterFields K ds.length ds.sum).flatMap unary)) := by
+  have e : (∑ j ∈ insert 3 ds.toFinset,j) = 3+ds.sum := by
+    rw [sum_insert (by simpa using out),List.sum_toFinset _ dn];simp
+  have f : (ds.length+2)*(K+2)*(3+ds.sum)+(ds.length+1)*(K+2)+K+1 =
+      (ds.length+2)*(K+2)*(ds.sum+4)-1 := by
+    apply Nat.eq_sub_of_add_eq
+    ring
+  simp only [encode,makeInstance,e,List.flatMap_cons,List.flatMap_nil,List.append_assoc,List.append_nil]
+  norm_cast
+  norm_num only [Rat.num_one,Rat.den_one,Rat.num_natCast,Rat.den_natCast,Int.natAbs_natCast]
+  rw [f]
+  simp [parameterFields]
+
+theorem maxRowHead (b : Batch) :
+    (List.ofFn b.L).headD 0 = univ.sup b.L := by
+  let i : Fin b.B := ⟨0,b.batchPos⟩
+  have aux (xs : List ℕ) (h : 0 < xs.length) : xs.headD 0 = xs[0] := by cases xs with | nil => simp at h | cons _ _ => rfl
+  rw [aux _ (by simpa using b.batchPos),List.getElem_ofFn]
+  exact le_antisymm (Finset.le_sup (mem_univ _)) (Finset.sup_le fun j _ => b.sorted
+    (show i ≤ j from Nat.zero_le _))
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+
+def scaleHead (j c : ℕ) := Code.seq (grab [0,j]) (.seq raiseField (.seq raiseField
+  (.seq (push (List.replicate c true) [] []) multiply)))
+
+def scaleCost (L x y c : ℕ) := 2*(5*L+4)+1+(1+(2*x+1+1)+(1+(2*y+1+1)+(1+mulCost (c+y) x)))
+
+theorem scaleHead_run (ns : List ℕ) (x y j c : ℕ) (hj : j < ns.length)
+    (hx : ns[0]?.getD 0 = x) (hy : ns[j]?.getD 0 = y) (r a : Word) :
+    let w := ns.flatMap unary ++ r
+    ∃ k ≤ scaleCost (ns.flatMap unary).length x y c, Runs (scaleHead j c)
+      ![w,a,[]] ![unary ((c+y)*x) ++ w,a,[]] k := by
+  let w := ns.flatMap unary ++ r
+  obtain ⟨_,l,p⟩ := grab_run ns r a [0,j] (by simp;omega)
+  simp only [List.length_cons,List.length_nil] at l
+  simp only [List.map_cons,List.map_nil,hx,hy,List.flatMap_cons,List.flatMap_nil,
+    List.append_nil,List.append_assoc] at p
+  obtain ⟨_,d,q⟩ := multiply_run (c+y) x w a
+  rw [show unary (c+y) ++ (unary x ++ w) = List.replicate c true ++
+    (unary y ++ (unary x ++ w)) by simp only [unary,List.replicate_add,List.append_assoc]] at q
+  exact ⟨_,by unfold scaleCost;omega,Runs.seq p (Runs.seq (raiseField_run x w _)
+    (Runs.seq (raiseField_run y _ _) (Runs.seq (push_run (List.replicate c true) [] [] _ a []) q)))⟩
+
+def makeParameters := Code.seq (push [true,true] [] []) (.seq (scaleHead 1 2) (scaleHead 3 4))
+
+def paramCost (K m S : ℕ) :=
+  let A := K+2
+  let V := (m+2)*A
+  1+(scaleCost (A+m+S+3) A m 2 + scaleCost (V+A+m+S+4) V S 4)
+
+theorem makeParameters_run (K m S : ℕ) (r a : Word) :
+    let A := K+2
+    let V := (m+2)*A
+    ∃ k ≤ paramCost K m S, Runs makeParameters
+      ![unary K ++ (unary m ++ (unary S ++ r)),a,[]]
+      ![unary (V*(S+4)) ++ (unary V ++ (unary A ++ (unary m ++ (unary S ++ r)))),a,[]] k := by
+  let A := K+2
+  let V := (m+2)*A
+  obtain ⟨_,l,p⟩ := scaleHead_run [A,m,S] A m 1 2 (by simp) rfl rfl r a
+  obtain ⟨_,d,q⟩ := scaleHead_run [V,A,m,S] V S 3 4 (by simp) rfl rfl r a
+  rw [show ([A,m,S].flatMap unary).length = A+m+S+3 by simp [unary];omega] at l
+  rw [show ([V,A,m,S].flatMap unary).length = V+A+m+S+4 by simp [unary];omega] at d
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc] at p q
+  rw [Nat.add_comm 2 m] at p
+  rw [Nat.add_comm 4 S,Nat.mul_comm (S+4) V] at q
+  have u := push_run [true,true] [] [] (unary K ++ (unary m ++ (unary S ++ r))) a []
+  rw [show [true,true] ++ (unary K ++ (unary m ++ (unary S ++ r))) =
+    unary A ++ (unary m ++ (unary S ++ r)) by simp [A,unary,List.replicate_succ]] at u
+  exact ⟨_,Nat.add_le_add le_rfl (Nat.add_le_add l d),Runs.seq u (Runs.seq p q)⟩
+
+def emitNumber (tail : List ℕ) := Code.seq (push [] (false :: tail.flatMap unary) []) readField
+
+theorem emitNumber_run (x : ℕ) (tail : List ℕ) (r a : Word) :
+    Runs (emitNumber tail) ![unary x ++ r,a,[]]
+      ![r,unary x ++ (tail.flatMap unary ++ a),[]] (1+(2*x+2)) := by
+  have u := readField_run x r ((false :: tail.flatMap unary) ++ a) []
+  rw [show List.replicate x true ++ ((false :: tail.flatMap unary) ++ a) =
+    unary x ++ (tail.flatMap unary ++ a) by simp [unary]] at u
+  exact Runs.seq (push_run [] (false :: tail.flatMap unary) [] _ a []) u
+
+def parameterCode := Code.seq makeParameters (.seq dropHead (.seq (emitNumber [1])
+  (.seq (emitNumber [1,1,1,1,1]) (.seq (emitNumber [1]) (.seq discard discard)))))
+
+def parameterCost (K m S : ℕ) :=
+  let A := K+2
+  let V := (m+2)*A
+  paramCost K m S + 2*(V*(S+4)+V+A)+3*(m+S)+14
+
+theorem parameterCode_run (K m S : ℕ) (r a : Word) :
+    ∃ k ≤ parameterCost K m S, Runs parameterCode
+      ![unary K ++ (unary m ++ (unary S ++ r)),a,[]]
+      ![r,(parameterFields K m S).flatMap unary ++ a,[]] k := by
+  let A := K+2
+  let V := (m+2)*A
+  let M := V*(S+4)-1
+  let t := unary m ++ (unary S ++ r)
+  obtain ⟨_,l,p⟩ := makeParameters_run K m S r a
+  have eq : unary (V*(S+4)) = true :: unary M := by
+    have h : 0 < V*(S+4) := by unfold V A;positivity
+    have e : V*(S+4) = M+1 := by unfold M;omega
+    rw [e];simp [unary,List.replicate_succ]
+  rw [eq,List.cons_append] at p
+  let b := unary M ++ ([1].flatMap unary ++ a)
+  let c := unary V ++ ([1,1,1,1,1].flatMap unary ++ b)
+  let d := unary A ++ ([1].flatMap unary ++ c)
+  obtain ⟨_,g,u⟩ := discard_run m (unary S ++ r) d
+  obtain ⟨_,j,v⟩ := discard_run S r d
+  rw [show (parameterFields K m S).flatMap unary ++ a = d by
+    simp [d,c,b,M,V,A,parameterFields,List.append_assoc]]
+  refine ⟨_,?_,Runs.seq p (Runs.seq (drop_run true _ a)
+    (Runs.seq (emitNumber_run M [1] (unary V ++ (unary A ++ t)) a)
+    (Runs.seq (emitNumber_run V [1,1,1,1,1] (unary A ++ t) b)
+    (Runs.seq (emitNumber_run A [1] t c) (Runs.seq u v)))))⟩
+  unfold parameterCost
+  dsimp only
+  unfold M V A
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

@@ -871,3 +871,22 @@ sentinel and preserved weight table. The associated scheduling instance
 is feasible exactly for packable inputs. The explicit cost still needs
 a global polynomial bound in input length. The output also needs the
 instance header, rational parameters and removal of the working suffix.
+
+### Row clock and parameter serialization
+
+For a weight table of length N, at most 2N non-anchor rows and
+(N + 1)² anchor rows are created. Each value is at most N + 3.
+Substitution into the scan and insertion costs bounds buildCost by
+(N + 2)^26. With L the raw data length, rowsMachine_computed gives
+the conservative (L + 2)^7723 clock for the full positive-degree row
+construction, including the weight generator.
+
+Let K be the first sorted length, m the number of prime labels and
+S their sum excluding 3. Set A = K + 2 and V = (m + 2)A. The deadline
+simplifies to V(S + 4) − 1. All five parameters are integers, so their
+rational encoding consists of the ten fields
+[A, 1, V, 1, 1, 1, 1, 1, V(S + 4) − 1, 1]. Theorem parameterWire
+checks this identity against the original encoder for distinct labels
+excluding 3. The three-stack routine parameterCode_run consumes K, m, S
+and prepends these fields to the second stack. Extracting those inputs,
+emitting the header and composing the final clock remain to be done.
