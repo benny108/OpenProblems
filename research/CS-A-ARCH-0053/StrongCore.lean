@@ -6352,3 +6352,254 @@ theorem tableStage_run (t : Triples) :
   exact ⟨_,by omega,Runs.seq p (placeLabels_run t)⟩
 
 end Boundless.Curated.CS_A_ARCH_0053.StackCode
+namespace Boundless.Curated.CS_A_ARCH_0053.StackCode
+variable {t : Triples}
+
+def rowVertices (t : Triples) (u : Fin (3*t.m)) : List (Vertex t) :=
+  ((List.finRange (links t u+1)).map fun i => Sum.inl ⟨u,i⟩) ++
+  (List.finRange (links t u)).flatMap fun j =>
+    [Sum.inr (⟨u,j⟩,false),Sum.inr (⟨u,j⟩,true)]
+
+def vertexOrder (t : Triples) := (List.finRange (3*t.m)).flatMap (rowVertices t)
+
+theorem rowVertices_mem (u : Fin (3*t.m)) (v : Vertex t) :
+    v ∈ rowVertices t u ↔ rowOf v = u := by
+  constructor
+  · intro h
+    rcases List.mem_append.mp h with h|h
+    · obtain ⟨_,_,rfl⟩ := List.mem_map.mp h
+      rfl
+    · obtain ⟨j,_,e⟩ := List.mem_flatMap.mp h
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at e
+      rcases e with rfl|rfl <;> rfl
+  · rcases v with ⟨w,i⟩|⟨⟨w,j⟩,s⟩
+    · intro e;change w = u at e;subst w
+      exact List.mem_append_left _ (List.mem_map.mpr ⟨i,List.mem_finRange _,rfl⟩)
+    · intro e;change w = u at e;subst w
+      exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨j,List.mem_finRange _,by cases s <;> simp⟩)
+
+theorem vertexOrder_mem (v : Vertex t) : v ∈ vertexOrder t :=
+  List.mem_flatMap.mpr ⟨rowOf v,List.mem_finRange _,(rowVertices_mem _ _).mpr rfl⟩
+
+theorem vertexOrder_nd (t : Triples) : (vertexOrder t).Nodup := by
+  refine List.nodup_flatMap.mpr ⟨fun u _ => ?_,List.Pairwise.imp ?_ (List.nodup_finRange _)⟩
+  · refine List.nodup_append.mpr ⟨?_,?_,?_⟩
+    · apply List.Nodup.map _ (List.nodup_finRange _)
+      intro i j e;simpa using e
+    · refine List.nodup_flatMap.mpr ⟨by simp,List.Pairwise.imp ?_ (List.nodup_finRange _)⟩
+      intro i j ne
+      simp [Function.onFun,List.disjoint_left]
+      grind
+    · simp only [List.mem_map,List.mem_flatMap]
+      grind
+  · intro i j ne
+    apply List.disjoint_left.mpr
+    intro v x y
+    exact ne (((rowVertices_mem _ _).mp x).symm.trans ((rowVertices_mem _ _).mp y))
+
+def sideBit : Vertex t → Bool
+  | .inl _ => false
+  | .inr p => p.2
+
+def vertexFrame (v : Vertex t) : Word :=
+  true :: v.isRight :: sideBit v :: (unary (rowOf v).val ++ unary (slotOf v))
+def entry (privateBit side : Bool) (i j : ℕ) := true :: privateBit :: side :: (unary i ++ unary j)
+def rowStream (i d : ℕ) :=
+  (List.range d).flatMap (entry false false i) ++
+  (List.range (d-1)).flatMap (fun j => entry true false i j ++ entry true true i j)
+
+theorem rowStream_eq (h : 0 ∉ counts t) (u : Fin (3*t.m)) :
+    (rowVertices t u).flatMap vertexFrame = rowStream u.val (degreeOf (t:=t) u) := by
+  have e : links t u+1 = degreeOf (t:=t) u := by
+    have z : degreeOf (t:=t) u ≠ 0 := fun e => h ((missing_iff t).mpr ⟨u,e⟩)
+    unfold links;omega
+  have range_eq (n : ℕ) : List.range n = (List.finRange n).map Fin.val := by
+    apply List.ext_getElem <;> simp
+  unfold rowStream rowVertices
+  rw [List.flatMap_append,List.flatMap_map,List.flatMap_assoc,← e,Nat.add_sub_cancel,
+    range_eq,range_eq,List.flatMap_map,List.flatMap_map]
+  simp [sideBit,vertexFrame,entry,rowOf,slotOf]
+
+def emitEntry (p s : Bool) := Code.seq (fetch 0) (.seq (fetch 1) (push [] [true,p,s] []))
+
+theorem emitEntry_run (p s : Bool) (i j : ℕ) (r a : Word) :
+    let w := unary j ++ (unary i ++ r)
+    ∃ k ≤ 8*j+4*i+14, Runs (emitEntry p s) ![w,a,[]] ![w,entry p s i j ++ a,[]] k := by
+  have q := fetch_run [] j (unary i ++ r) a
+  have z := fetch_run [j] i r (unary j ++ a)
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.length_cons,List.length_nil,
+    List.nil_append] at q z
+  have e : (unary j).length = j+1 := by simp [unary]
+  dsimp only
+  rw [entry,List.cons_append,List.cons_append,List.cons_append,List.append_assoc]
+  exact ⟨_,by omega,Runs.seq q (Runs.seq z (push_run [] [true,p,s] [] _ _ _))⟩
+
+def readDegree := Code.seq (fetch 0) (.seq (push [] [true] []) (.seq lookup
+  (.seq (push [false] [] []) (.seq (marks false) popOne))))
+
+theorem readDegree_run (xs ys : List ℕ) (d : ℕ) (r a : Word) :
+    let i := xs.length
+    let w := unary i ++ ((xs ++ d :: ys).flatMap unary ++ r)
+    ∃ k ≤ 13*i+4*(xs.flatMap unary).length+6*d+16,
+      Runs readDegree ![w,a,[]] ![unary d ++ w,a,[]] k := by
+  let i := xs.length
+  let z := ys.flatMap unary ++ r
+  let w := unary i ++ (xs.flatMap unary ++ (unary d ++ z))
+  have p := fetch_run [] i (xs.flatMap unary ++ (unary d ++ z)) a
+  have q := lookup_run (i :: xs) d z a
+  simp only [List.flatMap_cons,List.flatMap_nil,List.nil_append,List.length_cons,List.length_nil,
+    List.append_assoc,List.length_append] at p q
+  have e : unary (xs.length+1) ++ a = true :: (unary i ++ a) := by simp [i,unary,List.replicate_succ]
+  rw [e] at q
+  have u := marks_run false d (false :: w) a []
+  have f : List.replicate d true ++ false :: w = unary d ++ w := by simp [unary]
+  simp only [Bool.false_eq_true,ite_false,f] at u
+  have l : (unary i).length = i+1 := by simp [unary]
+  dsimp only
+  rw [List.flatMap_append,List.flatMap_cons,List.append_assoc,List.append_assoc]
+  exact ⟨_,by unfold i at *;omega,Runs.seq p (Runs.seq (push_run [] [true] [] w _ [])
+    (Runs.seq q (Runs.seq (push_run [false] [] [] w _ []) (Runs.seq u (popOne_run _ _)))))⟩
+
+def emitPair := Code.seq (emitEntry true true) (emitEntry true false)
+def emitRow := Code.seq readDegree (.seq dropHead (.seq (down emitPair)
+  (.seq readDegree (down (emitEntry false false)))))
+def rowBudget (N : ℕ) := 2*(23*N+16)+1+2*(N*(2*(12*N+14)+2)+2)
+
+theorem emitRow_run (i d N : ℕ) (hd : 0 < d) (hi : i ≤ N) (hn : d ≤ N)
+    (r a : Word) (readD : ∀ b, ∃ k ≤ 23*N+16,
+      Runs readDegree ![unary i ++ r,b,[]] ![unary d ++ (unary i ++ r),b,[]] k) :
+    ∃ k ≤ rowBudget N, Runs emitRow ![unary i ++ r,a,[]]
+      ![unary i ++ r,rowStream i d ++ a,[]] k := by
+  let w := unary i ++ r
+  let pairs := fun j => entry true false i j ++ entry true true i j
+  obtain ⟨_,b,p⟩ := readD a
+  obtain ⟨_,c,q⟩ := down_run emitPair (d-1) (2*(12*N+14)) w pairs (by
+    intro j hj y
+    obtain ⟨_,l,u⟩ := emitEntry_run true true i j r y
+    obtain ⟨_,m,v⟩ := emitEntry_run true false i j r (entry true true i j ++ y)
+    unfold pairs;rw [List.append_assoc]
+    exact ⟨_,by omega,Runs.seq u v⟩) a
+  obtain ⟨_,e,f⟩ := readD ((List.range (d-1)).flatMap pairs ++ a)
+  obtain ⟨_,g,z⟩ := down_run (emitEntry false false) d (2*(12*N+14)) w (entry false false i)
+    (by intro j hj y;obtain ⟨_,l,u⟩ := emitEntry_run false false i j r y;exact ⟨_,by omega,u⟩)
+    ((List.range (d-1)).flatMap pairs ++ a)
+  have del : Runs dropHead ![unary d ++ w,a,[]] ![unary (d-1) ++ w,a,[]] 1 := by
+    have eq : unary d ++ w = true :: (unary (d-1) ++ w) := by
+      obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hd.ne'
+      simp [unary,List.replicate_succ]
+    rw [eq];exact drop_run _ _ _
+  have ub := Nat.mul_le_mul_right (2*(12*N+14)+2) ((Nat.sub_le d 1).trans hn)
+  have ub' := Nat.mul_le_mul_right (2*(12*N+14)+2) hn
+  rw [rowStream,List.append_assoc]
+  exact ⟨_,by unfold rowBudget;omega,Runs.seq p (Runs.seq del (Runs.seq q (Runs.seq f z)))⟩
+
+def vertexTape (t : Triples) := (vertexOrder t).flatMap vertexFrame
+def vertexBudget (t : Triples) := 3*t.m*(rowBudget (3*t.m+(degreeWord t).length)+2)+2
+
+theorem vertexTape_run (h : 0 ∉ counts t) (r a : Word) :
+    ∃ k ≤ vertexBudget t, Runs (down emitRow)
+      ![unary (3*t.m) ++ (degreeWord t ++ r),a,[]]
+      ![degreeWord t ++ r,vertexTape t ++ a,[]] k := by
+  let N := 3*t.m+(degreeWord t).length
+  let emit := fun i => rowStream i ((counts t)[i]?.getD 0)
+  have eq : vertexTape t = (List.range (3*t.m)).flatMap emit := by
+    have er : List.range (3*t.m) = (List.finRange (3*t.m)).map Fin.val := by
+      apply List.ext_getElem <;> simp
+    rw [vertexTape,vertexOrder,List.flatMap_assoc,er,List.flatMap_map]
+    apply List.flatMap_congr
+    intro u _
+    simp [emit,counts,rowStream_eq h]
+  rw [eq]
+  apply down_run
+  intro i hi b
+  let u : Fin (3*t.m) := ⟨i,hi⟩
+  let xs := ((List.finRange (3*t.m)).take i).map (fun v => degreeOf (t:=t) v)
+  let ys := ((List.finRange (3*t.m)).drop (i+1)).map (fun v => degreeOf (t:=t) v)
+  let d := degreeOf (t:=t) u
+  have len : xs.length = i := by simp [xs,Nat.min_eq_left hi.le]
+  have split : counts t = xs ++ d :: ys := by
+    rw [counts,splitRows (t:=t) u,List.map_append,List.map_cons]
+  have w : degreeWord t = (xs ++ d :: ys).flatMap unary := by
+    rw [← split];simp [counts,degreeWord,List.flatMap_map]
+  have size : (degreeWord t).length = (xs.flatMap unary).length + (d+1+(ys.flatMap unary).length) := by
+    rw [w,List.flatMap_append,List.flatMap_cons,List.length_append,List.length_append]
+    simp [unary]
+  have hd : 0 < d := Nat.pos_of_ne_zero (fun e => h ((missing_iff t).mpr ⟨u,e⟩))
+  have he : emit i = rowStream i d := by
+    simp [emit,counts,hi,d,u]
+  rw [he]
+  apply emitRow_run i d N hd (by unfold N;omega) (by unfold N;omega)
+  intro y
+  obtain ⟨_,z,p⟩ := readDegree_run xs ys d r y
+  rw [len,← w] at p
+  exact ⟨_,by unfold N;omega,p⟩
+
+
+def countRowsCode := Code.loop (fun h => h 0 == some true) (.seq discard (push [] [true] []))
+
+theorem countRowsCode_run (xs : List ℕ) (h : 0 ∉ xs) (r a : Word) :
+    ∃ k ≤ 3*xs.sum+4*xs.length+1,
+      Runs countRowsCode ![xs.flatMap unary ++ false :: r,false :: a,[]]
+        ![false :: r,unary xs.length ++ a,[]] k := by
+  suffices aux : ∀ y : Word, ∃ k ≤ 3*xs.sum+4*xs.length+1,
+      Runs countRowsCode ![xs.flatMap unary ++ false :: r,y,[]]
+        ![false :: r,List.replicate xs.length true ++ y,[]] k by
+    simpa [unary] using aux (false :: a)
+  induction xs with
+  | nil => intro y;exact ⟨1,by simp,Runs.stop rfl⟩
+  | cons x xs ih =>
+    intro y
+    obtain ⟨_,b,p⟩ := discard_run x (xs.flatMap unary ++ false :: r) y
+    obtain ⟨_,d,q⟩ := ih (fun e => h (List.mem_cons_of_mem _ e)) (true :: y)
+    rw [List.flatMap_cons,List.append_assoc,List.length_cons,List.sum_cons,
+      List.replicate_succ',List.append_assoc]
+    refine ⟨_,?_,Runs.more ?_ (Runs.seq p (push_run [] [true] [] _ _ [])) q⟩
+    · omega
+    · cases x with
+      | zero => simp at h
+      | succ x => simp [heads,unary,List.replicate_succ]
+
+def enumerateVertices := Code.seq twinRows (.seq (push [] [false] []) (.seq countRowsCode
+  (.seq (marks false) (.seq popOne (down emitRow)))))
+
+def enumCost (t : Triples) := 3*rowTime (counts t)+4+1+
+  (3*(counts t).sum+4*(3*t.m)+1)+(2*(3*t.m)+1)+1+vertexBudget t
+
+theorem enumerateVertices_run (h : 0 ∉ counts t) (a : Word) :
+    ∃ k ≤ enumCost t, Runs enumerateVertices ![productTable t,a,[]]
+      ![productTable t,vertexTape t ++ a,[]] k := by
+  let r := unary (labelsNeeded t) ++ primeOutput t
+  let n := 3*t.m
+  have e : (counts t).flatMap unary = degreeWord t := by simp [counts,degreeWord,List.flatMap_map]
+  have l : (counts t).length = n := by simp [counts,n]
+  have p := twinRows_run (counts t) h r a []
+  rw [e] at p
+  obtain ⟨_,b,q⟩ := countRowsCode_run (counts t) h (productTable t) a
+  rw [e,l] at q
+  rw [l] at b
+  have m := marks_run false n (false :: productTable t) a []
+  have eq : List.replicate n true ++ false :: productTable t = unary n ++ productTable t := by simp [unary]
+  simp only [Bool.false_eq_true,ite_false,eq] at m
+  obtain ⟨_,d,z⟩ := vertexTape_run h (false :: r) a
+  exact ⟨_,by unfold enumCost;unfold n at *;omega,Runs.seq p (Runs.seq (push_run [] [false] [] _ a [])
+    (Runs.seq q (Runs.seq m (Runs.seq (popOne_run _ _) z))))⟩
+
+theorem rawVertices_run (h : 0 ∉ counts t) :
+    ∃ k ≤ tableCost t+enumCost t, Runs (.seq tableStage enumerateVertices)
+      ![dataWord t,[],[]] ![productTable t,vertexTape t,[]] k := by
+  obtain ⟨_,b,p⟩ := tableStage_run t
+  simp only [h,ite_false] at p
+  obtain ⟨_,d,q⟩ := enumerateVertices_run h []
+  rw [List.append_nil] at q
+  exact ⟨_,by omega,Runs.seq p q⟩
+
+theorem vertexKey_inj (t : Triples) :
+    Function.Injective (fun v : Vertex t => (v.isRight,sideBit v,rowOf v,slotOf v)) := by
+  rintro (⟨u,i⟩|⟨⟨u,i⟩,s⟩) (⟨w,j⟩|⟨⟨w,j⟩,z⟩) e <;>
+    simp [sideBit,rowOf,slotOf] at e
+  · obtain ⟨rfl,h⟩ := e
+    rw [Fin.ext h]
+  · obtain ⟨rfl,rfl,h⟩ := e
+    rw [Fin.ext h]
+
+end Boundless.Curated.CS_A_ARCH_0053.StackCode

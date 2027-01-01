@@ -592,3 +592,21 @@ constructs the required first stack directly from the raw input,
 including the original rejection branch for missing items. Both
 auxiliary stacks end empty. Vertex enumeration and preparation of
 the other two stacks for repeated product calls remain open.
+
+### Enumerating the expanded vertices
+
+For a row of positive degree d, emit d clones in increasing slot
+order, then the two private vertices at each of the d−1 bridge slots.
+A leading record marker precedes the private flag, side bit, unary row
+and unary slot. Private partners share an incidence vector but the side
+bit distinguishes their keys. The order contains every vertex exactly
+once (`vertexOrder_mem`, `vertexOrder_nd`), and `vertexKey_inj` proves
+that distinct vertices have distinct field tuples.
+
+The machine counts the rows of a temporary copy of the degree table.
+It visits rows and slots in decreasing order while prepending records,
+so the final order is increasing. Each indexed degree lookup restores
+the table. Under the positive-degree hypothesis, `rawVertices_run`
+starts with the raw instance and returns the product table and vertex
+tape on separate stacks within tableCost + enumCost transitions.
+Consuming those records and constructing their weights remain open.
