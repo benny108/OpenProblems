@@ -1,4 +1,4 @@
-# Fixed-size distributed storage recovery through fourteen nodes
+# Fixed-size distributed storage recovery for arbitrary n in selected regimes and through fourteen nodes in general
 
 Bin Huang (ORCID 0009-0003-6759-8393), assisted by OpenAI Codex.
 
@@ -7,6 +7,29 @@ the fixed-size sampling conjecture of [Leong, Dimakis and Ho, Section I.B](https
 we obtain a computer-assisted result for every real budget and every
 1 ≤ r ≤ n ≤ 14. The unrestricted conjecture remains open here.
 The Lean lemmas and the standalone certificate checker have distinct roles below.
+
+## Direct Lean proofs for arbitrary n
+
+For 1 ≤ r ≤ n, `Storage.regimes` constructs a symmetric allocation at
+least as good as any given feasible allocation in each case below.
+These arguments use no external certificates.
+
+* T < 1. No read succeeds. Store zero everywhere.
+* rT ≥ n. Store 1/r everywhere, so every read succeeds, including at equality.
+* 1 ≤ T < 2 and 2r ≤ n. Two disjoint successful reads would cost at least
+  two units. Mathlib's `Finset.erdos_ko_rado` bounds the intersecting
+  family by the number of reads containing one fixed node. Placing one
+  unit there attains this bound.
+* T ≥ 1 and r(T−1) < 1. A successful read missing a maximum-weight node
+  would leave at most T−1 there, so its own r entries would sum to less
+  than one. A single unit on that node preserves every success.
+
+Thus `Storage.boundaryReads` covers every feasible budget for r = 1,
+2r = n, r = n−1 or r = n. For singleton reads, round each entry to the
+indicator that it reaches one. For half reads the transition occurs at
+T = 2. For n ≤ r+1, rT < n implies r(T−1) < 1.
+These are formalized special cases of the cited problem, with no
+priority claim for the mathematical arguments.
 
 ## Exact prefix certificates for n through 14
 
