@@ -185,6 +185,14 @@ most 128(s+1)² via the central binomial estimate. Theorem
 degree constraint and proves feasibility equivalent to choosing a
 subfamily covering each element exactly once.
 
+Theorem `bridgeCover_iff` proves that an injective assignment of
+adjacent clones to private pairs leaves exactly one external position.
+Conversely, skipping any desired position via Fin.succAbove supplies
+such an assignment. Theorem `cloneSelection` lifts this equivalence to
+every label for any fixed selection of original triples. This step
+models the pairs by their endpoint choices. The explicit expanded
+triple family and its degree bound still need formalization.
+
 These are mathematical existence and size results. Lean does not
 yet verify the conversion of arbitrary 3-PARTITION inputs to these
 bounded-degree triples or the uniform polynomial-time machine. In particular this is not a

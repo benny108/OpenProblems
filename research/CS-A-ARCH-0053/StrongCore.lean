@@ -1643,3 +1643,59 @@ theorem boundedReduction [Nonempty V] (F : J → Finset V)
       intro v hv
       exact yes ((eq v).mp (mem_filter.mp hv).2 ▸ (hg v).1)
 end Boundless.Curated.CS_A_ARCH_0053
+namespace Boundless.Curated.CS_A_ARCH_0053
+open Finset
+
+/-- Each private pair chooses an adjacent clone. External triples
+use exactly the remaining clones. -/
+def bridgeCover {n : ℕ} (outside : Fin (n+1) → Prop) : Prop :=
+  ∃ f : Fin n → Fin (n+1), Function.Injective f ∧
+    (∀ i, f i = i.castSucc ∨ f i = i.succ) ∧
+    ∀ j, outside j ↔ j ∉ Set.range f
+
+theorem bridgeCover_iff {n : ℕ} (outside : Fin (n+1) → Prop) :
+    bridgeCover outside ↔ ∃! j, outside j := by
+  classical
+  constructor
+  · rintro ⟨f,inj,_,free⟩
+    have size : (univ.image f)ᶜ.card = 1 := by
+      rw [card_compl,card_image_of_injective _ inj,card_univ]
+      simp
+    obtain ⟨p,hp⟩ := card_eq_one.mp size
+    have eq (j) : outside j ↔ j = p := by
+      rw [free,← mem_singleton,← hp]
+      simp [Set.mem_range]
+    exact ⟨p,(eq p).mpr rfl,fun j hj => (eq j).mp hj⟩
+  · rintro ⟨p,hp,unique⟩
+    refine ⟨p.succAbove,Fin.succAbove_right_injective,?_,?_⟩
+    · intro i
+      unfold Fin.succAbove
+      split <;> simp
+    · intro j
+      rw [Fin.range_succAbove]
+      simp only [Set.mem_compl_iff,Set.mem_singleton_iff,not_not]
+      exact ⟨unique j,fun e => e.symm ▸ hp⟩
+
+/-- Replacing all incidences by clones preserves exactly the admissible
+selections of original triples, including labels occurring only once. -/
+theorem cloneSelection {V J : Type} (F : J → Finset V)
+    (n : V → ℕ) (occ : ∀ v, Fin (n v + 1) ≃ {j // v ∈ F j})
+    (pick : J → Prop) :
+    (∀ v, ∃! j, pick j ∧ v ∈ F j) ↔
+    ∀ v, bridgeCover (fun i => pick ((occ v) i).val) := by
+  constructor
+  · intro h v
+    apply (bridgeCover_iff _).mpr
+    obtain ⟨j,⟨a,b⟩,u⟩ := h v
+    refine ⟨(occ v).symm ⟨j,b⟩,by simpa using a,?_⟩
+    intro i hi
+    apply (occ v).injective
+    rw [Equiv.apply_symm_apply]
+    exact Subtype.ext (u _ ⟨hi,((occ v) i).property⟩)
+  · intro h v
+    obtain ⟨i,hi,u⟩ := (bridgeCover_iff _).mp (h v)
+    refine ⟨((occ v) i).val,⟨hi,((occ v) i).property⟩,?_⟩
+    rintro j ⟨a,b⟩
+    have eq := u ((occ v).symm ⟨j,b⟩) (by simpa using a)
+    rw [← eq,Equiv.apply_symm_apply]
+end Boundless.Curated.CS_A_ARCH_0053
