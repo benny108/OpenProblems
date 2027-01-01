@@ -19,3 +19,65 @@ Branch on a job whose size differs from the most frequent initial eligible job s
 ## Reproduction
 
 Run python3 test_cache.py. An independent recursion enumerates resident sets after each request. The 2,589 cases include all three-page traces of length six for three capacities with one size/cost table, 400 seeded traces, one large-integer example and the empty trace. With no branching the single-scale comparison certified 2,465 optima and the multiscale version certified 2,497. The latter improved feasible cost on 36 cases and the cost lower bound on 11. The maximum positive-cost ratio of feasible cost to lower bound was 7/5. Complete search matched every oracle, with at most 39 nodes observed. The tests check the service trace and replay fault charges. These finite checks do not imply a uniform approximation below four.
+
+## Residual cover with integral slack
+
+Call schedule(pages,requests,K,hybrid=True). The additional subroutine
+uses the interval local-ratio idea of [Bar-Noy et al., A Unified Approach
+to Approximating Resource Allocation and Scheduling](https://csaws.cs.technion.ac.il/~reuven/PDF/bar_noy.pdf).
+The four-factor approach is prior work. We keep the integral slack in
+the witness argument and combine a per-pivot certificate with the
+circulation bounds.
+
+Divide eligible interval sizes by their gcd and floor residual capacities
+in the same units. This is exact for whole-interval decisions. Let M be
+the largest resulting size. For a nonempty job set the algorithm has
+cost at most (4−2/M) OPT. One can also use the maximum page size divided
+by the gcd of all page sizes, a possibly weaker parameter. This yields
+a uniform improvement on every class with a fixed bound on M, not over
+unrestricted input sizes. An empty job set is exact.
+
+**Cover formulation.** Starting with all eligible intervals retained,
+omit intervals to relieve overload at each time. The objective is the
+sum of omitted costs plus unavoidable faults. Repeatedly choose a row t
+of largest positive residual overload D. Charge each still available
+interval j through t at rate min(D,s_j), using scaled sizes. Increase the
+price by the minimum remaining cost divided by rate, and tentatively
+omit one newly tight interval. Remove its full size from the overloads
+it crosses. Ties can have zero price. Once feasible, scan tentative
+omissions backwards, reinstating each interval if feasible.
+
+**Lower certificate.** At each pivot every feasible omission set must
+provide at least D through the pivot among still available intervals,
+even after crediting all earlier tentative omissions. Capping each
+size at D preserves this inequality. Summing price times D gives a lower
+bound since cumulative charges never exceed any interval's omission cost.
+Round this lower bound up for integer costs. Every permanently omitted
+interval is tight, so summing its charges recovers its exact cost.
+
+**Two-sided witness bound.** Fix a pivot and consider the permanently
+omitted intervals charged there. Each failed reinstatement has a witness
+row where reinstatement would have violated capacity. Partition the
+intervals according to whether this witness is at or left of t, or right
+of t. Take the farthest witness in either nonempty group. All other
+intervals in that group also cross this row because their spans contain
+t and their own, nearer witnesses. When the farthest interval was tested,
+all earlier-than-pivot omissions were still out, as were all other
+permanently omitted intervals. Thus the other group members together
+remove strictly less than the pivot-time overload at the witness, at
+most D−1 by integrality. The farthest interval contributes at most
+m=min(D,largest available size through t). The two groups together
+charge at most 2(D−1+m), also capped by the sum of all live rates.
+Since m≤min(M,D), this is at most (4−2/M)D. Multiplying by prices and
+summing proves the bound. Unavoidable costs can only improve the ratio.
+Cover380.lean checks the integral arithmetic, not the interval geometry.
+The cover pass has at most one pivot per job. Rational price denominators
+divide a product of the successive selected rates, with polynomial bit
+length. The pass alone needs no flow solver.
+
+**Checks.** Run python3 test_eviction.py. The hybrid certified 2,582 of
+the original 2,589 cases without branching, up from 2,497. It lowered
+feasible costs in 17 cases and raised lower bounds in 85. On two traces
+repeating (0,1,2) 125 times, the original bounds [185,1889] and [235,1465]
+became [1889,1889] and [1465,1465]. The independent resident-set oracle
+confirmed both. These examples improve certification, not feasible cost.

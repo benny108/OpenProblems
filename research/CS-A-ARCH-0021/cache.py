@@ -5,6 +5,7 @@ from collections import Counter
 from fractions import Fraction
 from math import lcm
 import networkx as nx
+from eviction import cover
 
 
 def relax(jobs,free,unit):
@@ -43,7 +44,7 @@ def relax(jobs,free,unit):
     return int(bound),keep,priority
 
 
-def schedule(pages,requests,K,depth=0,*,single=False):
+def schedule(pages,requests,K,depth=0,*,single=False,hybrid=False):
     """Return (paid, lower_bound, trace, nodes). depth=None exhausts exceptions."""
     if type(K)!=int or K<=0 or (depth is not None and (type(depth)!=int or depth<0)):
         raise ValueError
@@ -89,6 +90,14 @@ def schedule(pages,requests,K,depth=0,*,single=False):
             if value>best:
                 best=value
                 plan=[todo[j] for j in chosen]
+            if best==upper:
+                return best,upper,plan
+        if hybrid:
+            kept,lb,_,_=cover(todo,rem)
+            upper=min(upper,sum(j[3] for j in todo)-lb)
+            value=sum(j[3] for j in kept)
+            if value>best:
+                best,plan=value,kept
             if best==upper:
                 return best,upper,plan
         if d==0:
