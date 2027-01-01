@@ -87,3 +87,13 @@ Resident.lean includes the statement submitted in [PR #3368](https://github.com/
 * boundaryAnswer constructs one resident frame attaining both compulsory bounds. It uses only live activations. For a score tie, minimizing HBM bits prevents redundant transfers from creating a false memory bottleneck. The proof also instantiates the dense 8 and 16 example above with SRAM rate 10,000 and rejects even an infinite-valued threshold depending only on the proposed parameters.
 
 The remaining proof obligation is the uniform communication and timing comparison for all schedulable capacities, including nonresident traces.
+
+## Lower bounds directly from the trace
+
+TraceBounds.lean supersedes Resident.lean and includes the proposed statement plus all dependencies for standalone checking with Mathlib. For every legal trace, bitsLower proves bits ≥ law(w)/14 and timeLower proves score ≥ predicted/38. These are uniform analytical inequalities. Neither constant describes measured performance.
+
+The proof works on groups. A box tracks all activation addresses, output coordinates and weight groups seen in a segment. At the original width w it tracks packed and expanded groups together, so a newly seen group requires a packed load. At an increased price p it tracks expanded groups alone and counts new decodes. Each new grouped activation coordinate is witnessed by a live input position. Projecting that position back by integer division gives its group. This permits different sparse masks in different columns.
+
+The segment builder extends a box until its size crosses twice the capacity. A single frame adds at most one capacity. At a crossing it charges the finished box against accumulated transfers, resets to the resident frame, and carries no old work into the next segment. The reset costs at most half the finished box, giving the factor two in divideTrace. The small-box inequalities follow from the three-projection and two-projection bounds. Choosing the larger of w and the ceiling of min(A,H/D) charges decoding only when its bit-equivalent rate exceeds w. Rounding costs at most a factor two in that case.
+
+The two remaining clauses of Tight require explicit upper-bound schedules for arbitrary feasible capacities.

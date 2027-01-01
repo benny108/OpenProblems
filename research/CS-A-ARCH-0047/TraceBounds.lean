@@ -1,0 +1,986 @@
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
+import Mathlib.Analysis.Real.Sqrt
+
+/- CS-A-ARCH-0047, OP-AS3633. Classical quantized GEMM with explicit
+   packed and expanded storage. Bin Huang (@benny108), assisted by Codex. -/
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+noncomputable section
+
+abbrev Pair := ℕ × ℕ
+abbrev Job := ℕ × ℕ × ℕ
+
+structure Layer where
+  B : ℕ
+  groups : ℕ
+  N : ℕ
+  A : ℕ
+  w : ℕ
+  M : ℕ
+  sparse : Bool
+  pos : 0 < B ∧ 0 < groups ∧ 0 < N ∧ 0 < w ∧ w < A ∧ 0 < M
+
+def span (s : Layer) : ℕ := if s.sparse then 4 else 1
+def live (s : Layer) : ℕ := if s.sparse then 2 else 1
+def K (s : Layer) := s.groups * span s
+def packed (s : Layer) := live s * s.w + if s.sparse then 3 else 0
+def expanded (s : Layer) := live s * s.A + if s.sparse then 4 else 0
+def values (s : Layer) := s.groups * s.N * live s
+def macs (s : Layer) := s.B * values s
+
+structure Mask (s : Layer) where
+  atGroup : Pair → Finset ℕ
+  valid : ∀ g n, g < s.groups → n < s.N →
+    atGroup (g,n) ⊆ range (span s) ∧ (atGroup (g,n)).card = live s
+
+-- x is indexed by row and absolute reduction coordinate, weights by group
+-- and column, y by row and column. No prescribed tile geometry.
+structure Frame where
+  x : Finset Pair
+  p : Finset Pair
+  d : Finset Pair
+  y : Finset Pair
+  work : Finset Job
+  deriving DecidableEq
+
+def empty : Frame := ⟨∅,∅,∅,∅,∅⟩
+def jobs (s : Layer) := range s.B ×ˢ range s.groups ×ˢ range s.N
+def footprint (s : Layer) (f : Frame) :=
+  s.A*(f.x.card + f.y.card) + packed s*f.p.card + expanded s*f.d.card
+
+def ready {s : Layer} (mask : Mask s) (prev f : Frame) : Prop :=
+  footprint s f ≤ s.M ∧
+  f.x ⊆ range s.B ×ˢ range (K s) ∧
+  f.y ⊆ range s.B ×ˢ range s.N ∧
+  f.p ⊆ range s.groups ×ˢ range s.N ∧
+  f.d ⊆ range s.groups ×ˢ range s.N ∧
+  (f.d \ prev.d) ⊆ f.p ∧
+  ∀ t ∈ f.work, (t.2.1,t.2.2) ∈ f.d ∧ (t.1,t.2.2) ∈ f.y ∧
+    ∀ a ∈ mask.atGroup (t.2.1,t.2.2), (t.1,t.2.1*span s+a) ∈ f.x
+
+-- Pairs of consecutive frames include the cold start.
+def edges (l : List Frame) := (empty :: l).zip l
+
+def schedule {s : Layer} (mask : Mask s) (l : List Frame) :=
+  (∀ e ∈ edges l, ready mask e.1 e.2) ∧
+  l.toFinset.biUnion Frame.work = jobs s ∧
+  (l.map (fun f => f.work.card)).sum = (jobs s).card
+
+def runs (get : Frame → Finset Pair) (l : List Frame) :=
+  ((edges l).map (fun e => (get e.2 \ get e.1).card)).sum
+
+-- Charge one final write per output and a store and reload per interruption.
+def bits (s : Layer) (l : List Frame) :=
+  s.A*(runs Frame.x l + (2*runs Frame.y l - s.B*s.N)) + packed s*runs Frame.p l
+def decodes (s : Layer) (l : List Frame) := live s*runs Frame.d l
+def port (s : Layer) (l : List Frame) :=
+  bits s l + s.A*(5*macs s + 4*decodes s l)
+
+structure Rates where
+  H : ℝ
+  R : ℝ
+  F : ℝ
+  D : ℝ
+  pos : 0 < H ∧ 0 < R ∧ 0 < F ∧ 0 < D
+
+def score (s : Layer) (r : Rates) (l : List Frame) :=
+  max (bits s l / r.H) (max (port s l / r.R)
+    (max (macs s / r.F) (decodes s l / r.D)))
+
+def room (s : Layer) :=
+  max (packed s + expanded s) (expanded s + s.A*(live s+1)) ≤ s.M
+
+def cold (s : Layer) :=
+  s.A*s.B*(K s + s.N) + packed s*s.groups*s.N
+
+def law (s : Layer) (p : ℝ) : ℝ :=
+  cold s + (s.A : ℝ)*macs s * max (s.A / (s.M : ℝ)) (Real.sqrt (p/s.M))
+
+def predicted (s : Layer) (r : Rates) :=
+  let p := max (s.w : ℝ) (min (s.A : ℝ) (r.H/r.D))
+  max (law s p / r.H) (max ((s.A : ℝ)*macs s / r.R)
+    (max (macs s / r.F) (values s / r.D)))
+
+def Tight : Prop :=
+  ∃ C : ℝ, 1 ≤ C ∧ ∀ (s : Layer) (mask : Mask s),
+    (room s ↔ ∃ l, schedule mask l) ∧
+    (room s →
+      (∀ l, schedule mask l → law s s.w ≤ C*bits s l) ∧
+      (∃ l, schedule mask l ∧ (bits s l : ℝ) ≤ C*law s s.w) ∧
+      ∀ r : Rates, (∀ l, schedule mask l → predicted s r ≤ C*score s r l) ∧
+        ∃ l, schedule mask l ∧ score s r l ≤ C*predicted s r)
+
+-- Break score ties by minimum traffic so redundant transfers cannot
+-- manufacture a memory bottleneck. Include ties between resources.
+def memory {s : Layer} (mask : Mask s) (r : Rates) :=
+  ∃ l, schedule mask l ∧ score s r l = bits s l / r.H ∧
+    ∀ l', schedule mask l' → score s r l ≤ score s r l' ∧
+      (score s r l = score s r l' → bits s l ≤ bits s l')
+
+def universal (threshold : ℕ → ℕ → ℕ → ℝ → WithTop ℕ) :=
+  ∀ (s : Layer) (mask : Mask s) (r : Rates), room s →
+    (memory mask r ↔ (s.B : WithTop ℕ) ≤ threshold s.w s.A s.M (r.F/r.H))
+
+-- Count each reduction coordinate once across all columns of a group.
+def used {s : Layer} (mask : Mask s) :=
+  ∑ g ∈ range s.groups, ((range s.N).biUnion (fun n => mask.atGroup (g,n))).card
+
+def necessary {s : Layer} (mask : Mask s) :=
+  s.A*s.B*(used mask + s.N) + packed s*s.groups*s.N
+
+-- Exact boundary when the working set fits, including 2:4 masks.
+def resident (s : Layer) :=
+  cold s + expanded s*s.groups*s.N ≤ s.M
+
+def Boundary : Prop :=
+  (¬ ∃ threshold, universal threshold) ∧
+  ∀ (s : Layer) (mask : Mask s) (r : Rates), resident s →
+    (memory mask r ↔
+      max (((necessary mask : ℝ) + s.A*(5*(macs s : ℝ)+4*values s))/r.R)
+        (max (macs s / r.F) (values s / r.D)) ≤ necessary mask / r.H)
+
+def OpenProblem : Prop := Tight ∧ Boundary
+end
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Traffic
+open Finset
+abbrev Op := ℕ × ℕ × ℕ
+def x (t : Op) := (t.1,t.2.1)
+def w (t : Op) := (t.2.1,t.2.2)
+def y (t : Op) := (t.1,t.2.2)
+
+theorem projection (s : Finset Op) :
+    s.card^2 ≤ (s.image y).card * ((s.image x).card * (s.image w).card) := by
+  let Y := s.image y
+  let F := fun a => s.filter (fun t => y t = a)
+  let P := fun a => F a ×ˢ F a
+  have sf : s.card = ∑ a ∈ Y, (F a).card :=
+    card_eq_sum_card_fiberwise (f := y) (fun _ h => mem_image_of_mem _ h)
+  have cs := sum_mul_sq_le_sq_mul_sq Y (fun _ => (1:ℕ)) (fun a => (F a).card)
+  simp only [one_mul,one_pow,sum_const,nsmul_eq_mul,Nat.cast_id,mul_one] at cs
+  rw [sf]
+  apply cs.trans
+  apply Nat.mul_le_mul_left
+  have pairs : (Y.biUnion P).card = ∑ a ∈ Y, (F a).card^2 := by
+    rw [card_biUnion]
+    · simp only [P,card_product,sq]
+    · intro a _ b _ ne
+      apply disjoint_left.mpr
+      intro z ha hb
+      exact ne ((mem_filter.mp (mem_product.mp ha).1).2.symm.trans
+        (mem_filter.mp (mem_product.mp hb).1).2)
+  rw [← pairs,← card_product]
+  apply card_le_card_of_injOn (fun z : Op × Op => (x z.1,w z.2))
+  · intro z hz
+    obtain ⟨a,_,h⟩ := mem_biUnion.mp hz
+    exact mem_product.mpr ⟨mem_image_of_mem _ (mem_filter.mp (mem_product.mp h).1).1,
+      mem_image_of_mem _ (mem_filter.mp (mem_product.mp h).2).1⟩
+  · intro u hu v hv eq
+    have same (z : Op × Op) (hz : z ∈ Y.biUnion P) : y z.1 = y z.2 := by
+      obtain ⟨a,_,h⟩ := mem_biUnion.mp hz
+      exact (mem_filter.mp (mem_product.mp h).1).2.trans
+        (mem_filter.mp (mem_product.mp h).2).2.symm
+    have a := same u hu
+    have b := same v hv
+    simp only [x,w,y,Prod.mk.injEq] at a b eq
+    exact Prod.ext (Prod.ext eq.1.1 (Prod.ext eq.1.2 (a.2.trans (eq.2.2.trans b.2.symm))))
+      (Prod.ext (a.1.symm.trans (eq.1.1.trans b.1)) (Prod.ext eq.2.1 eq.2.2))
+
+def phase (A W H : ℕ) (s : Finset Op) :=
+  A*(s.image x).card ≤ 3*H ∧ W*(s.image w).card ≤ 3*H ∧ A*(s.image y).card ≤ 3*H
+
+theorem localBound {A W H : ℕ} {s : Finset Op} (h : phase A W H s) :
+    A^2*W*s.card^2 ≤ (3*H)^3 := by
+  apply le_trans (Nat.mul_le_mul_left _ (projection s))
+  calc
+    _ = (A*(s.image y).card)*((A*(s.image x).card)*(W*(s.image w).card)) := by ring
+    _ ≤ (3*H)*((3*H)*(3*H)) := Nat.mul_le_mul h.2.2 (Nat.mul_le_mul h.1 h.2.1)
+    _ = _ := by ring
+
+theorem globalBound {A W H M Q : ℕ} {jobs : Finset Op}
+    (parts : Finset ℕ) (ops : ℕ → Finset Op)
+    (cover : jobs ⊆ parts.biUnion ops)
+    (sizes : ∀ i ∈ parts, phase A W H (ops i))
+    (budget : parts.card*H ≤ 2*Q) (cap : H ≤ M) :
+    A^2*W*jobs.card^2 ≤ 108*M*Q^2 := by
+  have num := (card_le_card cover).trans card_biUnion_le
+  have cs := sum_mul_sq_le_sq_mul_sq parts (fun _ => (1:ℕ)) (fun i => (ops i).card)
+  simp only [one_mul,one_pow,sum_const,nsmul_eq_mul,Nat.cast_id,mul_one] at cs
+  apply le_trans (Nat.mul_le_mul_left _ ((Nat.pow_le_pow_left num 2).trans cs))
+  rw [mul_left_comm,Finset.mul_sum]
+  have u := sum_le_card_nsmul parts (fun i => A^2*W*(ops i).card^2) ((3*H)^3)
+    (fun i hi => localBound (sizes i hi))
+  simp only [nsmul_eq_mul,Nat.cast_id] at u
+  apply le_trans (Nat.mul_le_mul_left _ u)
+  calc
+    _ = 27*H*(parts.card*H)^2 := by ring
+    _ ≤ 27*M*(2*Q)^2 := Nat.mul_le_mul (Nat.mul_le_mul_left _ cap) (Nat.pow_le_pow_left budget 2)
+    _ = _ := by ring
+
+theorem pairBound {A W H : ℕ} {s : Finset Op} (h : phase A W H s) :
+    A^2*s.card ≤ 9*H^2 := by
+  have inj : s.card ≤ ((s.image x) ×ˢ (s.image y)).card := by
+    apply card_le_card_of_injOn (fun t => (x t,y t))
+    · intro t ht
+      exact mem_product.mpr ⟨mem_image_of_mem _ ht,mem_image_of_mem _ ht⟩
+    · intro a _ b _ e
+      simp only [x,y,Prod.mk.injEq] at e
+      exact Prod.ext e.1.1 (Prod.ext e.1.2 e.2.2)
+  rw [card_product] at inj
+  apply le_trans (Nat.mul_le_mul_left _ inj)
+  calc
+    _ = A*(s.image x).card*(A*(s.image y).card) := by ring
+    _ ≤ 3*H*(3*H) := Nat.mul_le_mul h.1 h.2.2
+    _ = _ := by ring
+
+theorem activationBound {A W H M Q : ℕ} {jobs : Finset Op}
+    (parts : Finset ℕ) (ops : ℕ → Finset Op)
+    (cover : jobs ⊆ parts.biUnion ops)
+    (sizes : ∀ i ∈ parts, phase A W H (ops i))
+    (budget : parts.card*H ≤ 2*Q) (cap : H ≤ M) :
+    A^2*jobs.card ≤ 18*M*Q := by
+  apply le_trans (Nat.mul_le_mul_left _ ((card_le_card cover).trans card_biUnion_le))
+  rw [mul_sum]
+  have u := sum_le_card_nsmul parts (fun i => A^2*(ops i).card) (9*H^2)
+    (fun i hi => pairBound (sizes i hi))
+  simp only [nsmul_eq_mul,Nat.cast_id] at u
+  apply u.trans
+  calc
+    _ = 9*H*(parts.card*H) := by ring
+    _ ≤ 9*M*(2*Q) := Nat.mul_le_mul (Nat.mul_le_mul_left _ cap) budget
+    _ = _ := by ring
+end Traffic
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+
+theorem everResident (get : Frame → Finset Pair) (l : List Frame) (prev : Frame) :
+    (l.toFinset.biUnion get \ get prev).card ≤
+    (((prev :: l).zip l).map (fun e => (get e.2 \ get e.1).card)).sum := by
+  induction l generalizing prev with
+  | nil => simp
+  | cons a l ih =>
+    simp only [List.toFinset_cons,biUnion_insert,List.zip_cons_cons,List.map_cons,List.sum_cons]
+    have sub : (get a ∪ l.toFinset.biUnion get) \ get prev ⊆
+        (get a \ get prev) ∪ (l.toFinset.biUnion get \ get a) := by
+      intro u hu
+      simp only [mem_union,mem_sdiff] at hu ⊢
+      tauto
+    exact (card_le_card sub).trans ((card_union_le _ _).trans (Nat.add_le_add_left (ih a) _))
+
+theorem coldRuns (get : Frame → Finset Pair) (h : get empty = ∅) (l : List Frame) :
+    (l.toFinset.biUnion get).card ≤ runs get l := by
+  simpa only [h,sdiff_empty,runs,edges] using everResident get l empty
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+def lanes (m : Mask s) (g : ℕ) :=
+  (range s.N).biUnion (fun n => m.atGroup (g,n))
+def coords (m : Mask s) :=
+  (range s.groups).biUnion (fun g => (lanes m g).image (fun a => g*span s+a))
+
+theorem laneLt {g a : ℕ} (hg : g ∈ range s.groups) (ha : a ∈ lanes mask g) :
+    a < span s := by
+  obtain ⟨n,hn,h⟩ := mem_biUnion.mp ha
+  exact mem_range.mp ((mask.valid g n (mem_range.mp hg) (mem_range.mp hn)).1 h)
+
+theorem coordLt {g a : ℕ} (ha : a < span s) :
+    g*span s + a < (g+1)*span s := by rw [add_mul,one_mul];omega
+
+theorem coordSub (m : Mask s) : coords m ⊆ range (K s) := by
+  intro i h
+  obtain ⟨g,hg,p⟩ := mem_biUnion.mp h
+  obtain ⟨a,ha,rfl⟩ := mem_image.mp p
+  exact mem_range.mpr ((coordLt (laneLt hg ha)).trans_le
+    (Nat.mul_le_mul_right _ (mem_range.mp hg)))
+
+theorem coordCard (m : Mask s) : (coords m).card = used m := by
+  unfold coords used
+  rw [card_biUnion]
+  · apply sum_congr rfl
+    intro i _
+    exact card_image_of_injective _ (fun _ _ h => Nat.add_left_cancel h)
+  · intro i hi j hj ne
+    apply disjoint_left.mpr
+    intro k a b
+    obtain ⟨x,hx,rfl⟩ := mem_image.mp a
+    obtain ⟨y,hy,eq⟩ := mem_image.mp b
+    rcases lt_or_gt_of_ne ne with l|l
+    · have := (coordLt (g:=i) (laneLt hi hx)).trans_le (Nat.mul_le_mul_right _ l)
+      omega
+    · have := (coordLt (g:=j) (laneLt hj hy)).trans_le (Nat.mul_le_mul_right _ l)
+      omega
+
+theorem getEdge {f : Frame} (hf : f ∈ l) (prev : Frame) :
+    ∃ u, (u,f) ∈ (prev :: l).zip l := by
+  induction l generalizing prev with
+  | nil => contradiction
+  | cons a l ih =>
+    rw [List.zip_cons_cons]
+    rcases List.mem_cons.mp hf with rfl|h
+    · exact ⟨prev,List.mem_cons_self⟩
+    obtain ⟨u,b⟩ := ih h a
+    exact ⟨u,List.mem_cons_of_mem _ b⟩
+
+theorem packedBefore {p : Pair} {prev : Frame}
+    (ok : ∀ e ∈ (prev :: l).zip l, ready mask e.1 e.2)
+    (hd : p ∈ l.toFinset.biUnion Frame.d) (no : p ∉ prev.d) :
+    p ∈ l.toFinset.biUnion Frame.p := by
+  induction l generalizing prev with
+  | nil => simp at hd
+  | cons a l ih =>
+    simp only [List.toFinset_cons,biUnion_insert,mem_union] at hd ⊢
+    rw [List.zip_cons_cons] at ok
+    by_cases h : p ∈ a.d
+    · exact Or.inl ((ok _ List.mem_cons_self).2.2.2.2.2.1 (mem_sdiff.mpr ⟨h,no⟩))
+    exact Or.inr (ih (fun e he => ok e (List.mem_cons_of_mem _ he)) (hd.resolve_left h) h)
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+theorem operands (h : schedule mask l) {i g n : ℕ}
+    (hi : i ∈ range s.B) (hg : g ∈ range s.groups) (hn : n ∈ range s.N) :
+    (g,n) ∈ l.toFinset.biUnion Frame.d ∧ (i,n) ∈ l.toFinset.biUnion Frame.y ∧
+    ∀ a ∈ mask.atGroup (g,n), (i,g*span s+a) ∈ l.toFinset.biUnion Frame.x := by
+  have t : (i,g,n) ∈ l.toFinset.biUnion Frame.work := by
+    rw [h.2.1];exact mem_product.mpr ⟨hi,mem_product.mpr ⟨hg,hn⟩⟩
+  obtain ⟨f,hf,b⟩ := mem_biUnion.mp t
+  obtain ⟨prev,he⟩ := getEdge (List.mem_toFinset.mp hf) empty
+  obtain ⟨d,y,x⟩ := (h.1 _ he).2.2.2.2.2.2 _ b
+  exact ⟨mem_biUnion.mpr ⟨f,hf,d⟩,mem_biUnion.mpr ⟨f,hf,y⟩,
+    fun a ha => mem_biUnion.mpr ⟨f,hf,x a ha⟩⟩
+
+theorem coldLower (h : schedule mask l) :
+    necessary mask ≤ bits s l ∧ values s ≤ decodes s l := by
+  have wd : range s.groups ×ˢ range s.N ⊆ l.toFinset.biUnion Frame.d := by
+    rintro ⟨g,n⟩ he
+    obtain ⟨a,b⟩ := mem_product.mp he
+    exact (operands h (mem_range.mpr s.pos.1) a b).1
+  have wp : range s.groups ×ˢ range s.N ⊆ l.toFinset.biUnion Frame.p :=
+    fun _ hx => packedBefore (prev:=empty) h.1 (wd hx) (by simp [empty])
+  have wy : range s.B ×ˢ range s.N ⊆ l.toFinset.biUnion Frame.y := by
+    rintro ⟨i,n⟩ he
+    obtain ⟨a,b⟩ := mem_product.mp he
+    exact (operands h a (mem_range.mpr s.pos.2.1) b).2.1
+  have wx : range s.B ×ˢ coords mask ⊆ l.toFinset.biUnion Frame.x := by
+    rintro ⟨i,j⟩ he
+    obtain ⟨a,b⟩ := mem_product.mp he
+    obtain ⟨g,hg,c⟩ := mem_biUnion.mp b
+    obtain ⟨z,hz,eq⟩ := mem_image.mp c
+    obtain ⟨n,hn,t⟩ := mem_biUnion.mp hz
+    change g * span s + z = j at eq
+    exact eq ▸ (operands h a hg hn).2.2 z t
+  have x := (card_le_card wx).trans (coldRuns Frame.x rfl l)
+  have y := (card_le_card wy).trans (coldRuns Frame.y rfl l)
+  have p := (card_le_card wp).trans (coldRuns Frame.p rfl l)
+  have d := (card_le_card wd).trans (coldRuns Frame.d rfl l)
+  simp only [card_product,card_range,coordCard] at x y p d
+  constructor
+  · rw [necessary,bits,mul_assoc s.A,mul_assoc (packed s),mul_add s.B]
+    exact Nat.add_le_add (Nat.mul_le_mul_left _ (Nat.add_le_add x (by omega)))
+      (Nat.mul_le_mul_left _ p)
+  · rw [values,decodes,mul_comm]
+    exact Nat.mul_le_mul_left _ d
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+def whole (m : Mask s) : Frame :=
+  ⟨range s.B ×ˢ coords m, range s.groups ×ˢ range s.N,range s.groups ×ˢ range s.N,
+    range s.B ×ˢ range s.N,jobs s⟩
+
+theorem wholeOk (m : Mask s) (h : resident s) : schedule m [whole m] := by
+  have left : (whole m).x ⊆ range s.B ×ˢ range (K s) := by
+    intro p hp
+    obtain ⟨a,b⟩ := mem_product.mp hp
+    exact mem_product.mpr ⟨a,coordSub m b⟩
+  have fits : footprint s (whole m) ≤ s.M := by
+    have l := card_le_card (coordSub m)
+    rw [card_range] at l
+    simp only [footprint,whole,card_product,card_range]
+    apply le_trans _ h
+    unfold cold
+    calc
+      _ ≤ s.A*(s.B*K s+s.B*s.N)+packed s*(s.groups*s.N)+expanded s*(s.groups*s.N) := by
+        gcongr
+      _ = _ := by ring
+  refine ⟨?_,by simp [whole],by simp [whole]⟩
+  intro e he
+  simp [edges] at he
+  subst e
+  refine ⟨fits,left,Subset.rfl,Subset.rfl,Subset.rfl,sdiff_subset,?_⟩
+  rintro ⟨i,g,n⟩ hj
+  obtain ⟨hi,t⟩ := mem_product.mp hj
+  obtain ⟨hg,hn⟩ := mem_product.mp t
+  refine ⟨t,mem_product.mpr ⟨hi,hn⟩,?_⟩
+  intro a ha
+  exact mem_product.mpr ⟨hi,mem_biUnion.mpr ⟨g,hg,mem_image.mpr
+    ⟨a,mem_biUnion.mpr ⟨n,hn,ha⟩,rfl⟩⟩⟩
+
+theorem wholeCost (m : Mask s) :
+    bits s [whole m] = necessary m ∧ decodes s [whole m] = values s := by
+  simp only [bits,decodes,runs,edges,empty,whole,List.zip_cons_cons,List.zip_nil_right,
+    List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,add_zero,sdiff_empty,
+    card_product,card_range,coordCard,necessary,values]
+  rw [show 2*(s.B*s.N) - s.B*s.N = s.B*s.N by omega]
+  constructor <;> ring
+
+theorem best (r : Rates) (h : schedule mask l) :
+    score s r [whole mask] ≤ score s r l := by
+  obtain ⟨x,y⟩ := coldLower h
+  obtain ⟨a,b⟩ := wholeCost mask
+  have hb := a.le.trans x
+  have hd := b.le.trans y
+  obtain ⟨u,v,_,z⟩ := r.pos
+  unfold score port
+  gcongr
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+theorem residentRule (m : Mask s) (r : Rates) (h : resident s) :
+    memory m r ↔
+      max (((necessary m : ℝ) + s.A*(5*(macs s : ℝ)+4*values s))/r.R)
+        (max (macs s / r.F) (values s / r.D)) ≤ necessary m / r.H := by
+  have alt : memory m r ↔ score s r [whole m] = bits s [whole m] / r.H := by
+    constructor
+    · rintro ⟨t,ht,eq,p⟩
+      have a := p _ (wholeOk m h)
+      have e := le_antisymm a.1 (best r ht)
+      rw [← e,eq,le_antisymm (a.2 e) ((wholeCost m).1.le.trans (coldLower ht).1)]
+    · exact fun e => ⟨_,wholeOk m h,e,fun _ ht =>
+        ⟨best r ht,fun _ => (wholeCost m).1.le.trans (coldLower ht).1⟩⟩
+  rw [alt,score,max_eq_left_iff,port,(wholeCost m).1,(wholeCost m).2]
+  push_cast
+  rfl
+
+def dense (d : ℕ) (h : 0 < d) : Layer :=
+  ⟨3,d,d,16,4,65536,false,by omega⟩
+
+def denseMask (d : ℕ) (h : 0 < d) : Mask (dense d h) :=
+  ⟨fun _ => {0},by intros;simp [span,live,dense]⟩
+
+theorem denseUsed (d : ℕ) (h : 0 < d) : used (denseMask d h) = d := by
+  have e : (range d).biUnion (fun _ => ({0} : Finset ℕ)) = {0} := by
+    ext i
+    simp only [mem_biUnion,mem_singleton]
+    exact ⟨fun ⟨_,_,b⟩ => b,fun a => ⟨0,mem_range.mpr h,a⟩⟩
+  simp [used,denseMask,dense,e]
+
+noncomputable def testRates : Rates := ⟨1,10000,1/4,1,by norm_num⟩
+
+theorem boundaryAnswer : Boundary := by
+  refine ⟨?_,fun _ m r h => residentRule m r h⟩
+  rintro ⟨f,p⟩
+  have u (d : ℕ) (hd : 0 < d) (hr : resident (dense d hd)) :
+      (3 : WithTop ℕ) ≤ f 4 16 65536 (testRates.F/testRates.H) ↔
+      max (((((16*3*(d+d)+4*d*d : ℕ) : ℝ)) +
+        16*(5*(3*((d:ℝ)*d))+4*((d:ℝ)*d)))/10000)
+        (max ((3*((d:ℝ)*d))/(1/4)) ((d:ℝ)*d)) ≤ ((16*3*(d+d)+4*d*d : ℕ) : ℝ) := by
+    have q := (p _ (denseMask d hd) testRates (by norm_num [room,max_def,packed,expanded,live,dense])).symm.trans
+      (residentRule _ _ hr)
+    unfold necessary at q
+    rw [denseUsed] at q
+    norm_num [dense,testRates,macs,values,packed,live] at q ⊢
+    exact q
+  have a := u 8 (by decide) (by unfold resident;decide)
+  have b := u 16 (by decide) (by unfold resident;decide)
+  have e := a.symm.trans b
+  norm_num [max_def] at e
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+def inputs (m : Mask s) (t : Job) :=
+  (m.atGroup (t.2.1,t.2.2)).image (fun a => (t.1,t.2.1*span s+a))
+theorem inputSize (m : Mask s) {t : Job} (ht : t ∈ jobs s) :
+    (inputs m t).card = live s := by
+  obtain ⟨g,n⟩ := mem_product.mp (mem_product.mp ht).2
+  unfold inputs
+  rw [card_image_of_injective _ (fun _ _ h => Nat.add_left_cancel (Prod.mk.inj h).2)]
+  exact (m.valid _ _ (mem_range.mp g) (mem_range.mp n)).2
+
+theorem oneDecode {p : Pair} {prev : Frame}
+    (ok : ∀ e ∈ (prev :: l).zip l, ready mask e.1 e.2)
+    (hd : p ∈ l.toFinset.biUnion Frame.d) (no : p ∉ prev.d) :
+    packed s + expanded s ≤ s.M := by
+  induction l generalizing prev with
+  | nil => simp at hd
+  | cons a l ih =>
+    simp only [List.toFinset_cons,biUnion_insert,mem_union] at hd
+    rw [List.zip_cons_cons] at ok
+    by_cases h : p ∈ a.d
+    · have q : ready mask prev a := ok _ List.mem_cons_self
+      have b := q.2.2.2.2.2.1 (mem_sdiff.mpr ⟨h,no⟩)
+      have pd : 1 ≤ a.d.card := card_pos.mpr ⟨_,h⟩
+      have pp : 1 ≤ a.p.card := card_pos.mpr ⟨_,b⟩
+      apply le_trans _ q.1
+      unfold footprint
+      have z := Nat.mul_le_mul_left (expanded s) pd
+      have y := Nat.mul_le_mul_left (packed s) pp
+      simp only [mul_one] at z y
+      omega
+    exact ih (fun e he => ok e (List.mem_cons_of_mem _ he)) (hd.resolve_left h) h
+
+theorem roomNeeded (h : schedule mask l) : room s := by
+  have hj : (0,0,0) ∈ jobs s := mem_product.mpr ⟨mem_range.mpr s.pos.1,
+    mem_product.mpr ⟨mem_range.mpr s.pos.2.1,mem_range.mpr s.pos.2.2.1⟩⟩
+  have ht := hj
+  rw [← h.2.1] at ht
+  obtain ⟨a,ha,t⟩ := mem_biUnion.mp ht
+  obtain ⟨prev,he⟩ := getEdge (List.mem_toFinset.mp ha) empty
+  have q : ready mask prev a := h.1 _ he
+  obtain ⟨d,y,x⟩ := q.2.2.2.2.2.2 _ t
+  have sub : inputs mask (0,0,0) ⊆ a.x := by
+    intro u hu
+    obtain ⟨v,hv,rfl⟩ := mem_image.mp hu
+    exact x _ hv
+  have wx := card_le_card sub
+  rw [inputSize mask hj] at wx
+  have wy : 1 ≤ a.y.card := card_pos.mpr ⟨_,y⟩
+  have wd : 1 ≤ a.d.card := card_pos.mpr ⟨_,d⟩
+  refine max_le (oneDecode (prev:=empty) h.1 (mem_biUnion.mpr ⟨a,ha,d⟩) (by simp [empty])) ?_
+  apply le_trans _ q.1
+  unfold footprint
+  have z := Nat.mul_le_mul_left (expanded s) wd
+  rw [mul_one] at z
+  have := Nat.mul_le_mul_left s.A (Nat.add_le_add wx wy)
+  omega
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+def loadOne (t : Job) : Frame :=
+  ⟨∅,{(t.2.1,t.2.2)},{(t.2.1,t.2.2)},∅,∅⟩
+def computeOne (m : Mask s) (t : Job) : Frame :=
+  ⟨inputs m t,∅,{(t.2.1,t.2.2)},{(t.1,t.2.2)},{t}⟩
+def direct (m : Mask s) (v : List Job) :=
+  v.flatMap (fun t => [loadOne t,computeOne m t])
+
+theorem directTrace (m : Mask s) (h : room s) (v : List Job)
+    (hv : ∀ t ∈ v, t ∈ jobs s) (prev : Frame) :
+    (∀ e ∈ (prev :: direct m v).zip (direct m v), ready m e.1 e.2) ∧
+    (direct m v).toFinset.biUnion Frame.work = v.toFinset ∧
+    ((direct m v).map (fun f => f.work.card)).sum = v.length := by
+  induction v generalizing prev with
+  | nil => simp [direct]
+  | cons t v ih =>
+    obtain ⟨p,q,r⟩ := ih (fun u hu => hv u (List.mem_cons_of_mem _ hu)) (computeOne m t)
+    have ht := hv t List.mem_cons_self
+    obtain ⟨i,gn⟩ := mem_product.mp ht
+    obtain ⟨g,n⟩ := mem_product.mp gn
+    have a : ready m prev (loadOne t) := by
+      refine ⟨?_,empty_subset _,empty_subset _,singleton_subset_iff.mpr gn,
+        singleton_subset_iff.mpr gn,sdiff_subset,by simp [loadOne]⟩
+      simpa [loadOne,footprint] using (max_le_iff.mp h).1
+    have b : ready m (loadOne t) (computeOne m t) := by
+      refine ⟨?_,?_,singleton_subset_iff.mpr (mem_product.mpr ⟨i,n⟩),
+        empty_subset _,singleton_subset_iff.mpr gn,by simp [loadOne,computeOne],?_⟩
+      · simpa [footprint,computeOne,inputSize m ht,add_comm] using (max_le_iff.mp h).2
+      · intro u hu
+        obtain ⟨z,hz,rfl⟩ := mem_image.mp hu
+        exact mem_product.mpr ⟨i,coordSub m (mem_biUnion.mpr
+          ⟨_,g,mem_image.mpr ⟨z,mem_biUnion.mpr ⟨_,n,hz⟩,rfl⟩⟩)⟩
+      · intro j hj
+        have eq : j = t := mem_singleton.mp hj
+        subst j
+        exact ⟨mem_singleton_self _,mem_singleton_self _,fun _ hu => mem_image_of_mem _ hu⟩
+    rw [show direct m (t::v) = loadOne t :: computeOne m t :: direct m v by simp [direct]]
+    refine ⟨?_,?_,?_⟩
+    · simp only [List.zip_cons_cons,List.forall_mem_cons]
+      exact ⟨a,b,p⟩
+    · simp only [List.toFinset_cons,biUnion_insert,q]
+      simp [loadOne,computeOne]
+    · simp only [List.map_cons,List.sum_cons,r,List.length_cons]
+      simp [loadOne,computeOne,Nat.add_comm]
+
+theorem roomAnswer (s : Layer) (m : Mask s) : room s ↔ ∃ l, schedule m l := by
+  constructor
+  · intro h
+    obtain ⟨a,b,c⟩ := directTrace m h (jobs s).toList (by simp) empty
+    exact ⟨_,a,by simpa using b,by simpa using c⟩
+  · rintro ⟨l,hl⟩
+    exact roomNeeded hl
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+structure Box where
+  X : Finset Pair
+  W : Finset Pair
+  Y : Finset Pair
+
+def Box.size (b : Box) (s : Layer) (p : ℕ) :=
+  s.A*(b.X.card+b.Y.card) + p*b.W.card
+
+def Box.join (b c : Box) : Box := ⟨b.X ∪ c.X,b.W ∪ c.W,b.Y ∪ c.Y⟩
+
+def Box.holds (b : Box) (f : Frame) (p w : ℕ) :=
+  f.x ⊆ b.X ∧ f.y ⊆ b.Y ∧ f.d ⊆ b.W ∧ (p = w → f.p ⊆ b.W)
+
+def box (s : Layer) (p : ℕ) (f : Frame) : Box :=
+  ⟨f.x,if p = s.w then f.p ∪ f.d else f.d,f.y⟩
+
+def fee (s : Layer) (p : ℕ) (u v : Frame) :=
+  s.A*((v.x \ u.x).card + (v.y \ u.y).card) +
+    if p = s.w then p*(v.p \ u.p).card else p*(v.d \ u.d).card
+
+theorem boxHolds (s : Layer) (p : ℕ) (f : Frame) : (box s p f).holds f p s.w := by
+  simp only [box,Box.holds]
+  split <;> simp_all
+
+theorem boxFits {p : ℕ} {u v : Frame} (hp : p ≤ s.A) (h : ready mask u v) :
+    (box s p v).size s p ≤ s.M := by
+  have d : p ≤ expanded s := by unfold expanded live;split <;> omega
+  apply le_trans _ h.1
+  simp only [Box.size,box,footprint]
+  split
+  · next e =>
+    have a : p ≤ packed s := by unfold packed live;split <;> omega
+    rw [add_assoc]
+    apply Nat.add_le_add_left
+    exact (Nat.mul_le_mul_left p (card_union_le _ _)).trans (by
+      rw [mul_add];exact Nat.add_le_add (Nat.mul_le_mul_right _ a) (Nat.mul_le_mul_right _ d))
+  · have := Nat.mul_le_mul_right v.d.card d
+    omega
+
+theorem boxStep {p : ℕ} {u v : Frame} {b : Box} (hb : b.holds u p s.w)
+    (h : ready mask u v) :
+    (b.join (box s p v)).size s p ≤ b.size s p + fee s p u v := by
+  have inc (a c t : Finset Pair) (sub : c ⊆ a) :
+      (a ∪ t).card ≤ a.card + (t \ c).card := by
+    apply le_trans _ (card_union_le a (t \ c))
+    apply card_le_card
+    intro i hi
+    simp only [mem_union,mem_sdiff] at hi ⊢
+    by_cases k : i ∈ c
+    · exact Or.inl (sub k)
+    · tauto
+  have q := Nat.mul_le_mul_left s.A (Nat.add_le_add (inc _ _ v.x hb.1) (inc _ _ v.y hb.2.1))
+  simp only [Box.size,Box.join,box,fee]
+  split
+  · next e =>
+    have sub : b.W ∪ (v.p ∪ v.d) ⊆ b.W ∪ v.p := by
+      intro i hi
+      by_cases k : i ∈ u.d
+      · exact mem_union_left _ (hb.2.2.1 k)
+      have t : i ∈ v.d → i ∈ v.p := fun z => h.2.2.2.2.2.1 (mem_sdiff.mpr ⟨z,k⟩)
+      simp only [mem_union] at hi ⊢
+      tauto
+    have z := Nat.mul_le_mul_left p ((card_le_card sub).trans (inc _ _ v.p (hb.2.2.2 e)))
+    simp only [mul_add] at z q ⊢
+    omega
+  · have z := Nat.mul_le_mul_left p (inc _ _ v.d hb.2.2.1)
+    simp only [mul_add] at z q ⊢
+    omega
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+def serves (s : Layer) (b : Box) (t : Job) :=
+  (t.2.1,t.2.2) ∈ b.W ∧ (t.1,t.2.2) ∈ b.Y ∧
+    ∃ a < span s, (t.1,t.2.1*span s+a) ∈ b.X
+
+theorem servesFrame {u v : Frame} (p : ℕ) (h : ready mask u v)
+    (sub : v.work ⊆ jobs s) : ∀ t ∈ v.work, serves s (box s p v) t := by
+  intro t ht
+  obtain ⟨w,y,x⟩ := h.2.2.2.2.2.2 t ht
+  obtain ⟨g,n⟩ := mem_product.mp (mem_product.mp (sub ht)).2
+  obtain ⟨st,c⟩ := mask.valid _ _ (mem_range.mp g) (mem_range.mp n)
+  have l : 0 < live s := by unfold live;split <;> decide
+  obtain ⟨a,ha⟩ := card_pos.mp (c.symm ▸ l : 0 < (mask.atGroup (t.2.1,t.2.2)).card)
+  exact ⟨(boxHolds s p v).2.2.1 w,y,a,mem_range.mp (st ha),x a ha⟩
+
+def volume (s : Layer) (p : ℕ) (prev : Frame) (v : List Frame) :=
+  (((prev :: v).zip v).map (fun e => fee s p e.1 e.2)).sum
+
+theorem divideTrace {p : ℕ} (hp : p ≤ s.A) {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b)
+    (small : ∀ (B : Box) (S : Finset Job), B.size s p ≤ 3*s.M →
+      (∀ t ∈ S, serves s B t) → a*S.card ≤ b*B.size s p)
+    (prev : Frame) (L : List Frame) (B : Box) (S : Finset Job)
+    (held : B.holds prev p s.w) (cap : B.size s p ≤ 2*s.M)
+    (covered : ∀ t ∈ S, serves s B t)
+    (ok : ∀ e ∈ (prev :: L).zip L, ready mask e.1 e.2)
+    (valid : ∀ v ∈ L, v.work ⊆ jobs s) :
+    a*(S ∪ L.toFinset.biUnion Frame.work).card ≤
+      2*b*((B.size s p : ℝ) + volume s p prev L) := by
+  induction L generalizing prev B S with
+  | nil =>
+    simp only [List.toFinset_nil,biUnion_empty,union_empty,volume,List.zip_nil_right,
+      List.map_nil,List.sum_nil,Nat.cast_zero,add_zero]
+    have r := small B S (by omega) covered
+    linarith [mul_nonneg hb (Nat.cast_nonneg (α:=ℝ) (B.size s p))]
+  | cons v L ih =>
+    rw [List.zip_cons_cons] at ok
+    have h : ready mask prev v := ok _ List.mem_cons_self
+    let D := box s p v
+    have cost := boxStep held h
+    have fit : D.size s p ≤ s.M := boxFits hp h
+    have union : (B.join D).size s p ≤ 3*s.M := by
+      have u : (B.join D).size s p ≤ B.size s p + D.size s p := by
+        unfold Box.size Box.join
+        simp only
+        have l := Nat.mul_le_mul_left s.A (Nat.add_le_add (card_union_le B.X D.X) (card_union_le B.Y D.Y))
+        have k := Nat.mul_le_mul_left p (card_union_le B.W D.W)
+        simp only [mul_add] at l k ⊢
+        omega
+      omega
+    have stage : ∀ t ∈ S ∪ v.work, serves s (B.join D) t := by
+      intro t ht
+      rcases mem_union.mp ht with e|e
+      · obtain ⟨w,y,i,lt,x⟩ := covered t e
+        exact ⟨mem_union_left _ w,mem_union_left _ y,i,lt,mem_union_left _ x⟩
+      · obtain ⟨w,y,i,lt,x⟩ := servesFrame p h (valid v List.mem_cons_self) t e
+        exact ⟨mem_union_right _ w,mem_union_right _ y,i,lt,mem_union_right _ x⟩
+    have cont := fun B' S' h₁ h₂ h₃ => ih v B' S' h₁ h₂ h₃
+      (fun e he => ok e (List.mem_cons_of_mem _ he)) (fun _ hv => valid _ (List.mem_cons_of_mem _ hv))
+    have eq : volume s p prev (v::L) = fee s p prev v + volume s p v L := rfl
+    rw [List.toFinset_cons,biUnion_insert,← union_assoc,eq,Nat.cast_add]
+    have pay : ((B.join D).size s p : ℝ) ≤ B.size s p + (fee s p prev v : ℝ) := by exact_mod_cast cost
+    by_cases c : (B.join D).size s p ≤ 2*s.M
+    · have hh := boxHolds s p v
+      have u : (B.join D).holds v p s.w :=
+        ⟨subset_union_right.trans' hh.1,subset_union_right.trans' hh.2.1,
+         subset_union_right.trans' hh.2.2.1,fun e => subset_union_right.trans' (hh.2.2.2 e)⟩
+      apply (cont _ _ u c stage).trans
+      exact mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+    · have t := cont D ∅ (boxHolds s p v) (by omega) (by simp)
+      rw [empty_union] at t
+      have q : 2*(D.size s p : ℝ) ≤ (B.join D).size s p := by exact_mod_cast (show 2*D.size s p ≤ (B.join D).size s p by omega)
+      have k := small _ _ union stage
+      have z := mul_le_mul_of_nonneg_left (Nat.cast_le.mpr (card_union_le (S ∪ v.work)
+        (L.toFinset.biUnion Frame.work)) : (_ : ℝ) ≤ _) ha
+      rw [Nat.cast_add] at z
+      linarith [mul_le_mul_of_nonneg_left q hb,mul_le_mul_of_nonneg_left pay hb]
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+theorem phaseBox (B : Box) (S : Finset Job) (p : ℕ)
+    (h : ∀ t ∈ S, serves s B t) :
+    s.A*(S.image Traffic.x).card ≤ B.size s p ∧
+    s.A*(S.image Traffic.y).card ≤ B.size s p ∧
+    p*(S.image Traffic.w).card ≤ B.size s p := by
+  have x : S.image Traffic.x ⊆ B.X.image (fun a => (a.1,a.2/span s)) := by
+    intro z hz
+    obtain ⟨t,ht,rfl⟩ := mem_image.mp hz
+    obtain ⟨a,ha,xa⟩ := (h t ht).2.2
+    refine mem_image.mpr ⟨_,xa,?_⟩
+    simp only [Traffic.x,mul_comm t.2.1, Nat.mul_add_div (show 0 < span s by omega),
+      Nat.div_eq_of_lt ha,add_zero]
+  have y : S.image Traffic.y ⊆ B.Y := by
+    intro z hz
+    obtain ⟨t,ht,rfl⟩ := mem_image.mp hz
+    exact (h t ht).2.1
+  have w : S.image Traffic.w ⊆ B.W := by
+    intro z hz
+    obtain ⟨t,ht,rfl⟩ := mem_image.mp hz
+    exact (h t ht).1
+  have a := Nat.mul_le_mul_left s.A ((card_le_card x).trans card_image_le)
+  have b := Nat.mul_le_mul_left s.A (card_le_card y)
+  have c := Nat.mul_le_mul_left p (card_le_card w)
+  rw [Box.size,mul_add]
+  omega
+
+theorem phaseWork (B : Box) (S : Finset Job) (p : ℕ)
+    (h : ∀ t ∈ S, serves s B t) :
+    s.A^2*p*S.card^2 ≤ (B.size s p)^3 ∧ s.A^2*S.card ≤ (B.size s p)^2 := by
+  obtain ⟨x,y,w⟩ := phaseBox B S p h
+  constructor
+  · apply (Nat.mul_le_mul_left _ (Traffic.projection S)).trans
+    calc
+      _ = (s.A*(S.image Traffic.y).card)*((s.A*(S.image Traffic.x).card)*(p*(S.image Traffic.w).card)) := by ring
+      _ ≤ _ := by rw [show (B.size s p)^3 = B.size s p*(B.size s p*B.size s p) by ring]
+                  exact Nat.mul_le_mul y (Nat.mul_le_mul x w)
+  · have inj : S.card ≤ ((S.image Traffic.x) ×ˢ (S.image Traffic.y)).card := by
+      apply card_le_card_of_injOn (fun t => (Traffic.x t,Traffic.y t))
+      · intro t ht
+        exact mem_product.mpr ⟨mem_image_of_mem _ ht,mem_image_of_mem _ ht⟩
+      · intro a _ b _ e
+        simp only [Traffic.x,Traffic.y,Prod.mk.injEq] at e
+        exact Prod.ext e.1.1 (Prod.ext e.1.2 e.2.2)
+    rw [card_product] at inj
+    apply (Nat.mul_le_mul_left _ inj).trans
+    rw [sq,sq,mul_mul_mul_comm]
+    exact Nat.mul_le_mul x y
+
+theorem localPrice {p : ℕ} (B : Box) (S : Finset Job) (lim : B.size s p ≤ 3*s.M)
+    (h : ∀ t ∈ S, serves s B t) :
+    (s.A : ℝ)*max (s.A/(s.M : ℝ)) (Real.sqrt (p/(s.M : ℝ)))*S.card ≤ 3*B.size s p := by
+  have hm : (0:ℝ) < s.M := by exact_mod_cast s.pos.2.2.2.2.2
+  have l : (B.size s p : ℝ) ≤ 3*s.M := by exact_mod_cast lim
+  have a : (s.A : ℝ)^2*p*S.card^2 ≤ (B.size s p : ℝ)^3 := by exact_mod_cast (phaseWork B S p h).1
+  have b : (s.A : ℝ)^2*S.card ≤ (B.size s p : ℝ)^2 := by exact_mod_cast (phaseWork B S p h).2
+  rw [mul_max_of_nonneg _ _ (by positivity),max_mul_of_nonneg _ _ (by positivity)]
+  apply max_le
+  · apply (mul_le_mul_iff_left₀ hm).mp
+    rw [mul_right_comm, mul_assoc _ _ (s.M : ℝ), div_mul_cancel₀ _ hm.ne']
+    linarith [mul_le_mul_of_nonneg_left l (Nat.cast_nonneg (α:=ℝ) (B.size s p))]
+  · apply le_of_sq_le_sq _ (by positivity)
+    rw [mul_pow,mul_pow,Real.sq_sqrt (by positivity)]
+    apply (mul_le_mul_iff_left₀ hm).mp
+    rw [mul_right_comm, mul_assoc _ _ (s.M : ℝ), div_mul_cancel₀ _ hm.ne']
+    linarith [mul_le_mul_of_nonneg_left l (sq_nonneg (B.size s p : ℝ)),
+      mul_nonneg (sq_nonneg (B.size s p : ℝ)) hm.le]
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+theorem yEnough (h : schedule mask l) : s.B*s.N ≤ runs Frame.y l := by
+  have wy : range s.B ×ˢ range s.N ⊆ l.toFinset.biUnion Frame.y := by
+    rintro ⟨i,n⟩ e
+    obtain ⟨a,b⟩ := mem_product.mp e
+    exact (operands h a (mem_range.mpr s.pos.2.1) b).2.1
+  simpa only [card_product,card_range] using (card_le_card wy).trans (coldRuns Frame.y rfl l)
+
+theorem volumeBound (h : schedule mask l) (p : ℕ) :
+    volume s p empty l ≤ bits s l + (if p = s.w then 0 else p*decodes s l) := by
+  have a : s.A*(runs Frame.x l + runs Frame.y l) ≤
+       s.A*(runs Frame.x l+(2*runs Frame.y l - s.B*s.N)) :=
+    Nat.mul_le_mul_left _ (by have := yEnough h;omega)
+  have b : s.w ≤ packed s := by unfold packed live;split <;> omega
+  have d : runs Frame.d l ≤ decodes s l := by
+    unfold decodes live;split <;> omega
+  have v : volume s p empty l = s.A*(runs Frame.x l + runs Frame.y l) +
+      (if p = s.w then p*runs Frame.p l else p*runs Frame.d l) := by
+    unfold volume runs edges
+    generalize (empty :: l).zip l = es
+    induction es with
+    | nil => simp
+    | cons e es ih =>
+      simp only [List.map_cons,List.sum_cons,ih]
+      unfold fee
+      split <;> ring
+  rw [v,bits]
+  split
+  · next e =>
+    rw [e,add_zero]
+    exact Nat.add_le_add a (Nat.mul_le_mul_right _ b)
+  · exact Nat.add_le_add (a.trans (Nat.le_add_right _ _)) (Nat.mul_le_mul_left _ d)
+
+theorem usedEnough (m : Mask s) : K s ≤ 2*used m := by
+  have u : s.groups*live s ≤ used m := by
+    unfold used
+    have h := sum_le_sum (s:=range s.groups) (f:=fun _ => live s)
+      (g:=fun i => (lanes m i).card) (by
+        intro i hi
+        rw [← (m.valid i 0 (mem_range.mp hi) s.pos.2.2.1).2]
+        exact card_le_card (fun _ hx => mem_biUnion.mpr ⟨0,mem_range.mpr s.pos.2.2.1,hx⟩))
+    simpa only [sum_const,card_range,smul_eq_mul,lanes] using h
+  unfold K span
+  unfold live at u
+  split <;> simp_all <;> omega
+
+theorem coldTwice (h : schedule mask l) : cold s ≤ 2*bits s l := by
+  apply le_trans _ (Nat.mul_le_mul_left 2 (coldLower h).1)
+  unfold cold necessary
+  have := Nat.mul_le_mul_left (s.A*s.B) (usedEnough mask)
+  linarith [Nat.zero_le (s.A*s.B*s.N),Nat.zero_le (packed s*s.groups*s.N)]
+
+theorem natLaw (h : schedule mask l) {p : ℕ} (hp : p ≤ s.A) :
+    law s p ≤ 14*(bits s l : ℝ) + 12*(if p = s.w then 0 else (p:ℝ)*decodes s l) := by
+  let a := (s.A : ℝ)*max (s.A/(s.M : ℝ)) (Real.sqrt (p/(s.M : ℝ)))
+  have b := divideTrace (mask:=mask) hp (a:=a) (b:=3) (by unfold a;positivity) (by norm_num)
+    (localPrice (p:=p)) empty l (box s p empty) ∅ (boxHolds s p empty)
+    (by simp [box,Box.size,empty]) (by simp) h.1 (by
+      intro v hv j hj
+      rw [← h.2.1]
+      exact mem_biUnion.mpr ⟨v,List.mem_toFinset.mpr hv,hj⟩)
+  rw [empty_union,h.2.1] at b
+  have z : (box s p empty).size s p = 0 := by simp [box,Box.size,empty]
+  rw [z,Nat.cast_zero,zero_add] at b
+  have q : macs s ≤ 2*(jobs s).card := by
+    simp only [macs,values,jobs,card_product,card_range,live]
+    split <;> linarith [Nat.zero_le (s.B*s.groups*s.N)]
+  have d := mul_le_mul_of_nonneg_left (Nat.cast_le.mpr q : (macs s : ℝ) ≤ _) (show 0 ≤ a by unfold a;positivity)
+  have c : (cold s : ℝ) ≤ 2*bits s l := by exact_mod_cast coldTwice h
+  have v : (volume s p empty l : ℝ) ≤ bits s l +
+      (if p = s.w then 0 else (p:ℝ)*decodes s l) := by exact_mod_cast volumeBound h p
+  push_cast at d
+  unfold law
+  unfold a at d b
+  linarith
+
+end Boundless.Curated.CS_A_ARCH_0047
+namespace Boundless.Curated.CS_A_ARCH_0047
+open Finset
+variable {s : Layer} {mask : Mask s} {l : List Frame}
+
+theorem bitsLower (h : schedule mask l) : law s s.w ≤ 14*(bits s l : ℝ) := by
+  simpa using natLaw h s.pos.2.2.2.2.1.le
+
+theorem lawMono {u v : ℝ} (h : u ≤ v) : law s u ≤ law s v := by
+  unfold law
+  gcongr
+
+theorem timeLower (r : Rates) (h : schedule mask l) :
+    predicted s r ≤ 38*score s r l := by
+  obtain ⟨hH,hR,hF,hD⟩ := r.pos
+  have a : (bits s l : ℝ)/r.H ≤ score s r l := le_max_left _ _
+  have b : (port s l : ℝ)/r.R ≤ score s r l := (le_max_left _ _).trans (le_max_right _ _)
+  have c : (macs s : ℝ)/r.F ≤ score s r l :=
+    ((le_max_left _ _).trans (le_max_right _ _)).trans (le_max_right _ _)
+  have d : (decodes s l : ℝ)/r.D ≤ score s r l :=
+    ((le_max_right _ _).trans (le_max_right _ _)).trans (le_max_right _ _)
+  have st : 0 ≤ score s r l := (by positivity : (0:ℝ) ≤ (bits s l : ℝ)/r.H).trans a
+  have up : score s r l ≤ 38*score s r l := by linarith
+  refine max_le ?_ (max_le (le_trans ?_ (b.trans up)) (max_le (c.trans up)
+    (le_trans ?_ (d.trans up))))
+  · let e := min (s.A : ℝ) (r.H/r.D)
+    let p := max s.w ⌈e⌉₊
+    have hp : p ≤ s.A := max_le s.pos.2.2.2.2.1.le (Nat.ceil_le.mpr (min_le_left _ _))
+    have q : max (s.w : ℝ) e ≤ (p : ℝ) := by
+      unfold p
+      rw [Nat.cast_max]
+      exact max_le_max le_rfl (Nat.le_ceil _)
+    have v := (lawMono q).trans (natLaw h hp)
+    have emax : (if p = s.w then (0:ℝ) else (p:ℝ)*decodes s l) ≤
+        2*(score s r l*r.H) := by
+      split
+      · positivity
+      · next ne =>
+        have g : s.w < ⌈e⌉₊ := lt_of_not_ge (fun z => ne (max_eq_left z))
+        have one : (1:ℝ) ≤ s.w := by exact_mod_cast s.pos.2.2.2.1
+        have el : (s.w:ℝ) < e := by
+          by_contra! z
+          exact g.not_ge (Nat.ceil_le.mpr z)
+        have pp : (p:ℝ) ≤ 2*(r.H/r.D) := by
+          unfold p
+          rw [max_eq_right g.le]
+          linarith [Nat.ceil_lt_add_one (by linarith : 0 ≤ e),show e ≤ r.H/r.D from min_le_right _ _]
+        apply le_trans (mul_le_mul_of_nonneg_right pp (Nat.cast_nonneg _))
+        have y := mul_le_mul_of_nonneg_left d hH.le
+        rw [← mul_div_assoc,mul_comm r.H, mul_div_assoc, mul_comm r.H] at y
+        rw [mul_assoc,mul_comm (r.H/r.D)]
+        linarith
+    apply (div_le_iff₀ hH).mpr
+    linarith [(div_le_iff₀ hH).mp a]
+  · apply div_le_div_of_nonneg_right _ hR.le
+    norm_cast
+    unfold port
+    exact le_trans (Nat.mul_le_mul_left _ (by omega : macs s ≤ 5*macs s + 4*decodes s l))
+      (Nat.le_add_left _ _)
+  · exact div_le_div_of_nonneg_right (Nat.cast_le.mpr (coldLower h).2) hD.le
+
+end Boundless.Curated.CS_A_ARCH_0047
