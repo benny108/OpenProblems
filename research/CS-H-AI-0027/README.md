@@ -185,3 +185,71 @@ against its rational error certificate. For n=8 the finite union test
 rules out at most eight heads for universality with B=256, and the
 construction uses at most 32. The sample does not estimate a population
 improvement rate. The unrestricted matching lower bound remains open.
+
+## Exact shared-mass optima for 1 through 12 bits
+
+The [upstream statement](https://github.com/BoundlessResearch/OpenProblems/pull/3354)
+was merged. It asks about unrestricted parameters. The finite results
+here are sharp only with masses fixed across truth tables.
+
+Let N=2^n and k=ceil((N−1)/n). For n=1,...,12 take k heads and number
+their token coordinates consecutively from 1 in head-major order. For
+coordinate t set a=1+((t³+317t²+101t) mod 4001). Query and bit-zero
+masses are one, and bit-one mass is 1+a. Let D_j(x)=1+n+sum_i a_ji x_i.
+Use the N by (1+nk) matrix whose first column is constant one and
+remaining entries are x_i/D_j(x). Order inputs by integer value with
+the low bit first. The leading N columns have these determinant residues
+modulo the prime 65521:
+
+| bits | heads | residue |
+|---:|---:|---:|
+|1|1|2950|
+|2|2|14192|
+|3|3|55699|
+|4|4|21905|
+|5|7|54867|
+|6|11|3806|
+|7|19|35037|
+|8|32|61439|
+|9|57|17355|
+|10|103|13918|
+|11|187|64933|
+|12|342|9870|
+
+Denominators are positive and at most 13+12·4001, below the prime.
+Thus a zero rational determinant would reduce to zero as well. Run
+python3 tight.py with NumPy and SymPy for the elimination certificates.
+The primality check uses trial division. Elimination reduces each factor
+before the outer product, so all intermediate products fit signed 64-bit
+integers. These finite computations are not Lean proofs.
+
+For any target solve the leading system against 1−2f and pad unused
+columns with zero. Add the constant coefficient to every value in the
+first head, including the query. Each bit-one value also receives its
+coefficient divided by the bit-one mass. The resulting gap realizes
+the target. The matching lower bound is the fixed-feature obstruction
+above. Tight382.lean derives its integer ceiling form. Run python3
+test_tight.py for exact gap checks on all truth tables through three
+bits and three tables per dimension from four through six (285 total).
+The rank argument covers every truth table in the stated range without
+enumerating them. Dense synthesis may require much more memory than
+the Walsh construction.
+
+### Extension by suffix indicators
+
+Every certified n-bit bank above gives a bank on n+r bits with k·2^r
+heads. Allocate a copy to each suffix z. In that copy replace D_j(x)
+by P D_j(x)+dist(y,z), where y is the input suffix and P=65521.
+For r<P multiply the chosen prefix numerators by P. Within the matching
+suffix block the feature columns are unchanged. Across distinct suffixes
+they vanish modulo P. For larger r use P^s>r instead of P. After cancelling
+the power of P dividing the positive distance, off-block numerators
+still vanish modulo P. Implement each copy's local constant column using
+the numerator P^s D_1(x), not by a global constant. All these numerators
+are affine and realizable with the same masses: split the positive
+constant denominator term across the query and all positions, add the
+nonnegative bit or mismatch contributions, and divide each numerator
+contribution by its mass. The block diagonal residue matrix has invertible
+diagonal blocks, so the lifted real system is surjective. In particular
+for 13–15 bits this beats padding the earlier eight-coordinate shell
+construction. It is an upper bound, not an optimality claim there.
