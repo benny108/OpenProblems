@@ -8,7 +8,13 @@ from dictionary import parse,recover
 from pairs import gain,solve
 
 
-def forest(rows,k):
+def forest(rows,k,depth=0):
+    if type(depth)!=int or depth<0:
+        raise ValueError("invalid branch depth")
+    return _visit(tuple(rows),k,depth,{},None)
+
+
+def _visit(rows,k,depth,fixed,parent_bound):
     s=tuple(rows)
     n=len(s)
     if type(k)!=int or k<0 or any(type(a)!=int or a<0 for a in s):
@@ -66,6 +72,11 @@ def forest(rows,k):
         covering=[key for key in node if key[0]<=t<key[0]+len(key[1])]
         add([x for key in covering for x in node[key]],
             [x for key in covering for x in parent[key]],1)
+    for w,present in fixed.items():
+        if present:
+            add([],active[w],-1)
+        else:
+            add(active[w],b=0)
     rr,cc,aa,bb=[],[],[],[]
     for r,(plus,minus,b) in enumerate(constraints):
         bb.append(b)
@@ -77,6 +88,8 @@ def forest(rows,k):
     mat=coo_matrix((aa,(rr,cc)),shape=(len(bb),len(obj))).tocsr()
     out=linprog([-a for a in obj],A_ub=mat,b_ub=bb,bounds=(0,1))
     if not out.success:
+        if parent_bound is not None:
+            return best,parent_bound
         raise ArithmeticError(out.message)
     # Any nonnegative dual vector yields a safe exact upper bound.
     residual=list(obj)
@@ -112,4 +125,20 @@ def forest(rows,k):
             best=plan
         if gain(s,best)==upper:
             break
+    if parent_bound is not None:
+        upper=min(upper,parent_bound)
+    if depth and gain(s,best)<upper:
+        mass={w:sum(out.x[a] for a in ids) for w,ids in active.items() if w not in fixed}
+        fractional=[w for w,t in mass.items() if 1e-8<t<1-1e-8]
+        if fractional:
+            w=min(fractional,key=lambda v:abs(mass[v]-.5))
+            bounds=[]
+            for bit in (False,True):
+                plan,bound=_visit(s,k,depth-1,{**fixed,w:bit},upper)
+                bounds.append(bound)
+                if gain(s,plan)>gain(s,best):
+                    best=plan
+                if gain(s,best)>=upper:
+                    return best,upper
+            upper=min(upper,max(bounds))
     return best,upper

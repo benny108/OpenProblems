@@ -309,3 +309,44 @@ For all 4,608 additional binary cases of lengths 9 and 10 with budgets
 2–4, the constructed gain and upper bound also matched the exhaustive
 oracle. These finite checks do not establish an unrestricted approximation
 guarantee or integrality of the relaxation.
+
+## Branch on words alone
+
+Call forest_lp.forest(s,k,depth=2). At a node choose the unfixed word whose
+total activation is closest to one half among fractional totals. Require its
+sum of split activations to be zero in one child and one in the other.
+Every normalized discrete witness belongs to one child. Take the larger
+upper bound and retain the best legal plan globally, even when it violates
+a local branch decision. Thus child bounds are conditional, and only the
+root bound applies to all plans. A failed child solve keeps the inherited
+bound. The branch depth d limits the number of LPs to 2^(d+1)−1.
+
+Why ignore fractional splits and placements? Assume an exact feasible LP
+point with all word totals integral. Let R be the number of active words.
+Each active word has a positive split with both children available by
+closure. Increasing length therefore suffices to build the dictionary in
+R steps. Any buildable split giving the same expansion suffices. Unused
+rules can be pruned after tiling.
+
+For each word interval I let r_I be node mass minus consumption by parents.
+These nonnegative roots have total mass at most one at each position.
+Their weighted sum with weights length(I)−1 equals total internal node
+mass N. Indeed, subtracting the child weights from a split's weight leaves
+one, with singleton children contributing zero. Let D(t) be maximum savings
+by tiling prefix [0,t) with active words and singleton letters. Prices
+D(t+1)−D(t) are nonnegative and sum over each active interval to at least
+its weight by appending that word. Thus N ≤ D(n) by summing prices against
+root masses. Tile372.lean checks this last weighted inequality under the
+capacity and price hypotheses. The decoder can achieve at least
+min(n−1,D(n)+k−R) for nonempty inputs, covering the capped LP objective.
+This proves sufficiency of integral word totals for exact LP points. The
+floating implementation stops on a checked bound or returns a possible
+gap. Numerical integrality alone never certifies the answer.
+
+Run python3 test_branch.py. On 11001010001011 with k=3, the original
+plan saved 7 versus optimum 8. On 01100001111010 with k=4 it saved the
+optimal 7 but the upper bound was 8. Depth two closed both gaps. Across
+129 distinct length-14 input/budget pairs (two regressions plus seeded
+sampling after deduplication), unresolved gaps fell from three to zero.
+All three were checked against the exhaustive oracle. This is not a
+worst-case bound on required branch depth.
