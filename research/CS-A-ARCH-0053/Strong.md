@@ -474,3 +474,17 @@ for n comparisons. Consuming the final unary delimiter disables all
 further hits without changing the output length. The comparison tape
 and bridge suffix still need machine constructors before this can
 be composed end to end with the rank scanner.
+
+### Constructing the comparison tape
+
+Starting with the vertex index and the flagged query deck, the machine
+generates membership bits for all canonical queries. During the reverse
+pass it restores every flag but emits a framed membership bit only for
+accepted queries. Reversing the traversal and prepending each record
+keeps their original order. The input deck survives unchanged and the
+scratch stack ends empty (`compareBody_run`, bounded by compareCost).
+The number of positive bits equals the degree (`comparisons_count`),
+so every clone index is valid. On that tape `cloneSelect_run` produces
+the reversed original-edge portion of the incidence vector. Routing
+the index and deck between these two stack layouts and constructing
+the bridge portion remain to be proved.
