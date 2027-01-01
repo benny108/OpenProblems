@@ -125,3 +125,63 @@ masses, not a floating-point softmax accuracy result.
 Run python3 test_precision.py. On the same 282 tables, every dyadic
 denominator divided L², every classification was correct and the largest
 observed absolute gap error was 1/16.
+
+## Choosing the attention masses after seeing the truth table
+
+Fix a bank of B positive attention mass tables before the target is
+known. A classifier may choose up to k of them per target, with arbitrary
+real scalar values chosen after seeing the target. This permits all
+translations of the shell construction in a single bank of B=N=2^n
+tables. Repeated use of one table can be folded by adding scalar values.
+Pad a selection to k distinct tables by zero values when k≤B.
+
+For any such universal bank, put d=min(N,1+nk). Then
+
+    2^N ≤ binom(B,k) · sum_{j=0}^d binom(N,j).
+
+Indeed each selection gives the fixed feature family above. Shattering
+any subset requires its feature rows to be independent by the same signed
+dependence argument, even with ties classified as zero. Apply the
+Sauer–Shelah bound and union over all selections. Bank378.lean verifies
+the shattering and union steps for arbitrary finite feature families
+using Mathlib and Fixed377.lean. Compile Fixed377.lean to Fixed377.olean
+first. The mapping from a selection to its features is the paper
+argument above.
+
+For B≤2^(c n) with fixed positive c this forces k=Ω(N/n).
+If k≤δ N/n for a sufficiently small positive constant δ, then d≤2δN
+for large n. Taking base-two logarithms, the right side contributes
+at most cδN + 2δN log₂(e/(2δ)), strictly below N for small δ.
+Here the binomial sum is bounded by (eN/d)^d by evaluating (1+d/N)^N,
+and d log(eN/d) increases through N. Together with the shell construction
+this determines the optimal order among banks of size at most N.
+It also applies when every token and query mass comes from a fixed
+constant-size alphabet, with arbitrary real values, since the number
+of tables is exponential in n. This last observation is a lower bound
+only. No restriction on the bank size follows for general real masses.
+
+### Constructive selection and certified deletion
+
+Call bank.choose(table) for (prime, retained numerator weights, error).
+Try one translation per label r, toggling coordinate r for r>0. Translate
+the target by the same mask before interpolation and undo the mask on
+centers afterward. XOR differences are preserved. This gives m exact
+representations on distinct center cosets without changing the bank.
+
+For a head with coefficient vector v, every subset of mismatches can
+occur. At distance d its numerator is bounded between the sums of the
+d smallest and d largest entries of v. Divide the larger absolute
+endpoint by p−1+d and maximize over d. This is the exact largest absolute
+head contribution. Delete heads in increasing order of this quantity
+while the total deleted bound stays strictly below one. The triangle
+inequality then preserves every label. Sorting removes the most heads
+per representation under this additive certificate. This need not be
+globally minimal because discarded contributions can cancel.
+
+Run python3 test_bank.py. Across all 276 tables through three bits and
+12 additional tables at four through six bits, 36 of 288 used fewer
+heads than the unpruned shell construction. Every gap was checked
+against its rational error certificate. For n=8 the finite union test
+rules out at most eight heads for universality with B=256, and the
+construction uses at most 32. The sample does not estimate a population
+improvement rate. The unrestricted matching lower bound remains open.
