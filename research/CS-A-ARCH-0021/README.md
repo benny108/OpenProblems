@@ -1,0 +1,21 @@
+# Offline caching by scaled interval circulations
+
+Bin Huang (@benny108), ORCID 0009-0003-6759-8393. Assisted by OpenAI Codex.
+
+Partial work on [CS-A-ARCH-0021](https://boundlessresearch.github.io/OpenProblems/brief/CS-A-ARCH-0021.txt), [statement PR](https://github.com/BoundlessResearch/OpenProblems/pull/3353). See [Folwarczný and Sgall, Question 1.3](https://arxiv.org/abs/1506.07905) and the flow relaxation in [Practical Bounds on Optimal Caching with Variable Object Sizes](https://www.cs.cmu.edu/~dberger1/pdf/2018PracticalBound_SIGMETRICS.pdf). The comparison here uses our own unit-scale forced-service formulation with weighted faults. It does not reproduce the published FOO implementation.
+
+## Interface and model
+
+Use Python 3.9+ and NetworkX (tested with 3.2.1). Call schedule(pages,requests,K) in cache.py with integer (size,cost) pairs and zero-based requests. Output is feasible cost, a cost lower bound, the cache at every service and the node count. An empty cache starts the trace. Evict before loading. The requested page must fit even on a miss. Costs can be zero. Use depth=None for exact search on short traces. The default depth zero uses no branching.
+
+Charge every request initially. A hit at time b saves its cost and requires retaining its page strictly between the preceding request at a−1 and b. Reserve requested-page size at every time t, leaving capacity K−size(request[t]). Selecting the job [a,b) consumes the page size at those times. Conversely every feasible subset gives a legal schedule by keeping exactly those interiors plus the requested page. Adjacent repeats are free savings. Zero-value intervals can be discarded.
+
+## Bounds and parameterized exactness
+
+For each scale d in {1} plus the remaining sizes and original modal size, round both job sizes and residual capacities down after division by d. A feasible selection remains feasible because the sum of floors is no larger than the floor of the sum. Credit zero-rounded jobs in full for the bound. For a rounded demand z>0 make a backward arc b to a of capacity z and cost −c/z. Each forward unit time arc has the rounded residual capacity and zero cost. Clear denominators by a common multiple. Conservation across each prefix forces its forward flow to equal the total backward flow crossing that cut. Thus every feasible selection yields a circulation, and fractional retention can only increase attainable savings. Floor the relaxed savings and minimize across scales. Use full-flow jobs that fit the original capacities for a feasible plan. Keep the best plan across scales separately.
+
+Branch on a job whose size differs from the most frequent initial eligible job size. Inclusion reserves its exact capacity and exclusion removes it. Combining children takes the larger savings upper bound and larger feasible savings. With r exceptional jobs there are at most 2^(r+1)−1 nodes. When all jobs share size d the scale-d arcs have unit capacity. Integral min-cost circulation then chooses whole jobs, and the rounded capacity is exactly equivalent. This gives an exact fixed-parameter algorithm in r using a polynomial-time min-cost flow solver, including polynomial time for r=O(log input length). Clearing denominators costs polynomial bit length. The implementation uses NetworkX network simplex, for which this implementation claims no polynomial worst-case runtime. Cache379.lean checks the rounding inequality, homogeneous capacity equivalence and a sufficient cost comparison. The graph reduction and search proof are informal.
+
+## Reproduction
+
+Run python3 test_cache.py. An independent recursion enumerates resident sets after each request. The 2,589 cases include all three-page traces of length six for three capacities with one size/cost table, 400 seeded traces, one large-integer example and the empty trace. With no branching the single-scale comparison certified 2,465 optima and the multiscale version certified 2,497. The latter improved feasible cost on 36 cases and the cost lower bound on 11. The maximum positive-cost ratio of feasible cost to lower bound was 7/5. Complete search matched every oracle, with at most 39 nodes observed. The tests check the service trace and replay fault charges. These finite checks do not imply a uniform approximation below four.
