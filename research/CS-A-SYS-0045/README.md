@@ -201,3 +201,53 @@ continuation earlier, preserving all relative future arrival offsets
 because no sleeper or unarrived job remains. Otherwise the remaining
 mandatory work after a unit wait lower-bounds its completion time. Prune
 when even this lower bound cannot improve the incumbent.
+
+## Sharp parameter-uniform slowdown with unrestricted evictions
+
+Under the serial atomic model the smallest uniform expected makespan
+factor for N sessions is N when the capacity and restore setup price
+may vary across instances. This includes randomized online policies
+against an oblivious choice of input. The price is known to the policy.
+Earlier fixed-parameter bounds still apply. This statement concerns
+expected completion time divided by offline completion time, not the
+expectation of its reciprocal. Serial admission gives the upper bound
+and also minimizes work. For N=1 it is exact. Assume N≥2 below.
+
+Set B=M=N+1, c1=1, c0=C. Release all sessions at zero. Each first turn
+appends one token, then sleeps D ticks. Every second turn is final.
+In the baseline all second increments are one. In each of K=N(N-1)/2
+alternative worlds just the two members of one pair append B-1 instead.
+Reveal these increments only at wakeup. Foreknowledge of the family,
+the common delay and the number of turns does not identify the pair.
+
+Offline can finish the baseline in U=D+2N ticks by serving first turns
+then second turns in the same order, waiting if needed. At most N+1
+tokens coexist. Serial service costs at most V=N(D+B) in any pair world.
+
+Fix a random tape. Write X for the baseline makespan and Y_i for the
+makespan in world i. If X<L=ND, two first turns must overlap in the
+following sense. The later turn starts strictly before the earlier
+session wakes. Otherwise consecutive first starts differ by at least
+D+1 and the last wake alone takes at least N(D+1). Select that pair i.
+Up to the later dispatch both histories agree, including any observations
+of other sessions. If either prefix is evicted, eventual completion pays
+at least C. Otherwise both one-token prefixes coexist. Neither can finish
+first without eviction since a full B-token prefix plus the other token
+exceeds B. The atomic dispatch remains committed even if a wake occurs
+during service. Thus Y_i ≥ C. Noncompletion has infinite cost.
+
+Consequently C X + L sum_i Y_i ≥ C L on every tape. Taking expectations
+over the same random tape distribution, the worst expected ratio across
+these fixed worlds is at least C L / (C U + L K V). The selected pair
+need not be the same on every tape. Averaging precedes the choice of a
+single hard input. For any 0<r<N take D>2rN/(N-r), then choose
+C>r L K V/(L-rU). The bound exceeds r. In particular N=3, B=4, D=15
+and C=6000 give at least 6000/2971, strictly above two. This construction
+does not show that the factor approaches N at fixed small C.
+
+PairTrap.lean checks separation, capacity incompatibility, the weighted
+inequality, finite rational averaging, the lower-bound test and parameter
+choice. Coupling by histories and extension to general random tapes by
+linearity of expectation are mathematical arguments above. Run
+python3 check_pair.py to verify the offline schedules, 3,654 possible
+fast first-start patterns up to relabeling, and 38 parameter choices.
