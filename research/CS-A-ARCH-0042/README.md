@@ -107,3 +107,10 @@ action has a successor, and enabling that action preserves all its outcomes.
 The timer equivalence then recovers countdown safety. The other conjuncts
 give the mandatory burst and slot bounds. The theorem assumes complete
 operational input relations. It does not certify a particular RTL design.
+
+Run python3 check_joint.py for 16,384 comparisons over 4,096 two-state
+models and four resource pairs. The reference enumerates complete static
+codes and decoder tables before solving the explicit countdown game.
+This reverses the policy-first search in joint.py. It covers one context,
+two identities, two destinations, and positive tag and depth budgets 1 or 2.
+The comparison includes infeasible instances.
