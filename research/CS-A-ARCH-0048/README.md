@@ -70,3 +70,40 @@ For five payload bits, seven bins [1,128] and p=1, the frontier is
 
 These values describe the mathematical input law and the specified prefix
 family. The computation enumerates grid gaps and is intended for small widths.
+
+## Decoder boundary cost
+
+Consider a combinational DAG of unit-area, unit-delay Boolean gates with at
+most two inputs, free constants, wires and fanout. The interface forwards
+the raw payload and reports the regime mask. For a fixed field boundary
+this mask is constant. For unary leading ones with the all-ones word
+allowed, mask bit i is the AND of bits 1 through i, for 1 ≤ i ≤ r.
+Here r=N−1 excludes the sign. No lane index or auxiliary metadata is
+provided. This measures boundary extraction only.
+
+The last output depends on all r bits, witnessed by flipping each bit
+of the all-ones word. Trace the cone backward in reverse topological order.
+Replacing a live gate by its inputs adds at most one live wire. In one
+backward layer expand only original live gates of greatest remaining
+depth, at most the size of the frontier. The new frontier at most doubles.
+Cone.lean verifies these two counting arguments on finite sets. The
+translation from a circuit and the sensitivity argument are on paper.
+The resulting minima are r−1 gates and ceil(log2 r) layers separately.
+A serial AND chain attains the first. Parallel prefix doubling attains
+the second with k r − 2^k + 1 gates for k=ceil(log2 r).
+
+For r≥4 no single circuit attains both minima. At r−1 gates all gates
+must belong to the last output cone. The cone has at least 2r−1 vertices
+including the r inputs and at most 2r−2 edges. Connectivity forces a tree.
+Each nontrivial prefix must be a different gate, and its subtree contains
+the first i leaves by sensitivity. These subtrees share leaf 1 and hence
+are nested. Their r−1 gates force a path of length r−1. Thus the depth
+minimum requires extra area. In this interface static extraction strictly
+beats unary extraction in both costs for every r≥2. No conclusion about
+an entire floating-point codec, arithmetic datapath or silicon timing follows.
+
+Run python3 regime.py. The checker proves by interval composition that each
+output covers exactly its required input prefix and measures its logic depth.
+It checked both constructions at all 1,021 widths from 4 to 1024. At N=16
+the (gate count, depth) pairs are (14,14) and (45,4). At N=1024 they are
+(1022,1022) and (9207,10).
