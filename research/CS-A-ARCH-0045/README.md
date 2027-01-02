@@ -132,3 +132,21 @@ The two-copy construction passes directed cycle elimination on all 3,144
 signed two-edge turns. The eight-edge ring around one missing site uses
 two copies under greedy hub selection. Native channels count only if
 available to the ordered bridge paths without additional dependencies.
+
+## Exact budget decision
+
+Search.lean includes the greedy lemmas and an executable search. Each
+step consumes one available resource copy. Search fuel equal to the
+total number of copies suffices because every witness uses a submultiset
+of the budget. Escape.hardware proves both directions between acceptance
+and a numbered slot assignment. Different demands may share a slot.
+Every selected route is a subsequence of slots with strictly increasing
+numbers. Escape.minimum proves a least feasible threshold for monotone
+budgets when any feasible level exists, and Escape.missing rules out an
+empty route menu at every budget. These results are about the static
+order model. Generating the legal route menus is external.
+
+Run python3 compare.py with Lean and Mathlib available. It compares
+11,178 decisions for three resources with total budget at most four
+against both the memoized Python solver and independent enumeration
+of copy assignments followed by directed cycle elimination.
