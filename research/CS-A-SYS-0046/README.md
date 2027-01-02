@@ -61,3 +61,48 @@ remains valid under the same future delays. Tail.deadline converts the capped
 counts into rank feasibility. Sorted order, batch enumeration and Python
 implementation are outside these Lean lemmas. Run python3 check_tail.py for
 90 small comparisons including replay from complete timestamps.
+
+## Online joint placement and batching
+
+dispatch.plan accepts a finite family of dynamic cost traces. Arrival
+times and per-tenant token counts are common and known. At dispatch, only
+the current head costs of ready tenants are revealed, including the
+counterfactual sparse cost of a local hit. No future costs or scenario ID
+are shown. Select a team and the cold members to copy. The returned policy
+is a tree indexed solely by successive observations. It minimizes the
+worst ratio of elapsed time to clairvoyant elapsed time for each trace.
+Since token counts agree this maximizes the minimum fraction of offline
+throughput. It need not match clairvoyant throughput on each trace.
+
+For each trace first solve the singleton problem with terminal cost equal
+to elapsed time. Reject inputs with any infeasible offline trace. In the
+joint problem track remaining scenario IDs consistent with observations,
+token positions, resident mask, clock, last timestamps and counts of TTFT
+and TBT deadlines exceeded. For each metric discard paths with more than
+N-ceil(qN) misses. At completion divide elapsed time by each surviving
+trace's offline optimum and take the maximum. At dispatch take the maximum
+over observation groups of the minimum continuation cost over team/copy
+actions. An infinite value indicates no common SLO-feasible strategy.
+
+Every child emits at least one token. A chosen path retains nested nonempty
+scenario sets, so the adversary's entire observation sequence is realized
+by one initial trace. Conversely every trace follows one such path.
+Backward induction therefore optimizes against fixed traces. Game.lean
+proves attainment and a lower bound against every legal deterministic
+policy for the finite-branching Bellman model. Encode an observed group
+as a state, a team/copy pair as an action, and next groups as successors.
+Use a dummy initial action before the first observation and pad terminals
+by self loops to horizon 1 plus total tokens. In the rational model replace
+failure by a penalty above all finite ratios, e.g. 1 plus arrival span
+plus total tokens times (maximum base cost plus batch limit times maximum
+single transfer cost), since every denominator is at least one tick.
+The trace-to-game translation is mathematical, not verified Python.
+
+For one tenant, two tokens, unit base, copy cost 4, and traces (2,0) and
+(2,6), offline elapsed times are 4 and 6. Renting first then acting
+optimally yields 4 and 8. Buying first gives 6 and 6. No deterministic
+first action beats worst slowdown 4/3. With TTFT limit 5 and TBT limit 3,
+renting first violates the second trace's gap bound even with a later
+copy. The attainable optimum rises to 3/2. Run python3 check_dispatch.py
+for both values and 72 policy replays with offline makespan comparisons.
+The algorithm can take exponential time and assumes reserved local slots.

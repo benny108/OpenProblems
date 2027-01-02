@@ -3,8 +3,9 @@ from itertools import combinations, product
 from fractions import Fraction
 
 
-def pareto(arrivals, remote, buy, base, batch, prune=True, *, q=1):
+def pareto(arrivals, remote, buy, base, batch, prune=True, *, q=1, elapsed=False):
     """Nearest-rank TTFT and TBT at q, CXL duty fraction (all minimized) to a schedule.
+    Set elapsed=True to append makespan as a fourth minimized metric.
     remote[i][t] is the serialized cost of a coalesced sparse line request.
     base[s-1] is the shared nontransfer time for s simultaneous decodes.
     """
@@ -47,7 +48,9 @@ def pareto(arrivals, remote, buy, base, batch, prune=True, *, q=1):
         for (pos,mask,now,last), labels in layer.items():
             if pos == end:
                 for label, trace in labels.items():
-                    insert(result,(label[a-1],label[a+b-1],Fraction(label[-1],now-min(arrivals))),trace)
+                    duration = now-min(arrivals)
+                    key = (label[a-1],label[a+b-1],Fraction(label[-1],duration))
+                    insert(result,key+(duration,) if elapsed else key,trace)
                 continue
             active = [i for i in range(n) if pos[i]<end[i]]
             now = max(now,min(arrivals[i] for i in active))
