@@ -500,3 +500,56 @@ The original target permits arbitrarily small margins and asks for
 Scale663.lean imports Robust662.lean. The encoding and Warren counting
 are paper arguments. Run python3 scale.py for 8,192 exact denominator
 checks on two-bit inputs with mass ratios up to 10^60.
+
+## Parity forces cancellation even with exceptional heads
+
+Bin Huang (@benny108), ORCID 0009-0003-6759-8393. OpenAI Codex assisted.
+
+Work in the exact joint-embedding Head model of the curated statement.
+Let χ be +1 on even inputs and −1 on odd inputs. Write h_i=a_i/d_i for
+each gap, where both functions are affine on bits and d_i is positive.
+Pick any set S of m<n exceptional heads. For every other head choose at
+most n−m−1 nonzero real roots b and a uniform bound E_i on the absolute
+residual product of (1−d_i/b) over these roots. Then some input satisfies
+
+    χ(x) sum_i h_i(x) ≤ sum_{i outside S} E_i |h_i(x)|.
+
+Parity671.lean proves this statement as Margin.parity using the imported
+Head and gap, with no hypothesis that masses are shared across tables.
+The conclusion is existential in x for each fixed S and choice of roots.
+
+**Proof.** Weight the cube by the positive product W of exceptional
+denominators. For i in S the polynomial W h_i has degree at most m and
+its parity moment vanishes. For i outside S, inserting each successive
+residual factor into W h_i changes the expression by a polynomial of
+degree at most m plus the number of factors inserted so far, counting
+the new one. This is strictly below n. The parity moment is therefore
+unchanged. Sum over heads, take absolute values on the residual side
+and use positivity of W. The Lean proof implements orthogonality by
+flipping an unused bit.
+
+**Consequences derived on paper.** Suppose each nonexceptional denominator
+has its own positive interval [l,u] with u/l ≤ R and R>1. Repeating
+the midpoint root t=n−m−1 times gives E_i ≤ ((R−1)/(R+1))^t.
+If all scalar values outside S are at most V in magnitude and every
+input has signed margin at least γ>0, convex averaging gives
+
+    γ ≤ (k−m) V ((R−1)/(R+1))^t.
+
+One can sharpen this by choosing the t roots of the Chebyshev polynomial
+T_t((u+l−2z)/(u−l)) for a nondegenerate interval. Normalize at z=0.
+The polynomial now has the required product form. Since T_t(cos θ)
+equals cos(tθ) and T_t((s+1/s)/2)=(s^t+s^(−t))/2, one may use
+E_i ≤ 2 ((√R−1)/(√R+1))^t. For a constant denominator and t>0 use
+that constant as a root. For t=0 use the empty product.
+
+Thus even allowing m arbitrary heads, the remaining heads must pay
+for a positive uniform parity margin. For instance with m=0, masses
+in [1,2] and k≤2^n, unit margin requires V≥(3+2√2)^(n−1)/2^(n+1).
+This is a magnitude bound, not a machine precision lower bound.
+Without contrast or margin controls this does not establish Lower.
+
+Related work includes the [single-layer head hierarchy](https://arxiv.org/abs/2609.04046)
+and [parity lower bounds with post-processing](https://arxiv.org/abs/2605.12171).
+The result here concerns the signed gap and the per-head residual bounds
+for the curated model. No priority claim is made.
