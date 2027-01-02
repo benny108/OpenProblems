@@ -63,3 +63,55 @@ max(q,a+d)+r<q+d, expire at a. Otherwise wait until at least max(a,q).
 Expiry.lean verifies the image quantile and minimizer. No finite mean is
 needed. check.py uses survival L/(L+z+1) correlated with prefix L.
 General multi-session tail optimization remains open in this note.
+
+## Multiple sessions and a resync budget
+
+schedule.py computes an exact deadline decision for a uniformly sampled
+session in a finite workload. Measure delay from its own arrival and risk
+as the probability it ever needs resynchronization. Assume known arrivals,
+integer service ticks, a known joint law and a common final bound M. Ready
+requests reveal their next increment. Sleepers reveal no wake date. Active
+prefixes remain leased until a dispatch evicts them. Deferring a gratuitous
+eviction until space is needed loses no service opportunity. Dispatch is
+nonpreemptive. Each decision can wait one tick or choose a ready session
+and a subset of parked prefixes to evict. Require the remaining resident
+set to pass the longest-prefix drain test after every possible outcome.
+This is an explicit safety restriction on the policy class.
+
+For deadline D stop decisions at the last arrival plus D. Finish any
+in-flight service, drain residents without further spills and complete
+others serially. Every earlier spill then leads to a resync. Later
+completions cannot improve deadline success. All delays beyond this
+horizon may be pooled without changing a decision. With bounded positive
+integer appends the possible truncated paths are finite even with
+unbounded delays. Use their joint masses, preserving correlations.
+The delays helper gives one heavy-tailed marginal, not an independence
+assumption. The planner expects exact rational probabilities.
+
+At each history partition possible worlds by visible requests. Take the
+union over actions within each observed group, then sum the selected
+unconditional (risk,success) pairs across disjoint groups. By induction on
+remaining ticks every selectable policy has a corresponding pair and
+each stored pair has a witness. Coordinatewise dominated pairs can be
+discarded since both coordinates add. The observation tree specifies
+admission and lease expiry dynamically. Search integer deadlines for the
+first whose best success reaches the requested quantile, rebuilding the
+censored law at each deadline. A zero-spill serial policy finishes almost
+surely for finite pauses, so targets strictly below one are eventually met.
+The implementation is exponential and intended for small exact instances.
+
+For randomization sample a complete policy tree before dispatch. Every
+randomized behavior in this finite tree induces a distribution on pure
+trees by fixing its random tape. Compare each feasible point and each
+segment crossing the risk budget. For endpoints i,j with risks below and
+above e, the weight on j is (e-r_i)/(r_j-r_i). Mixture.upper proves that
+a bound on these tests bounds every feasible finite rational mixture via
+a supporting line of nonnegative slope. The same line bounds real mixtures
+by summation. The Python tree expansion is external to Lean.
+
+Run python3 check_schedule.py. With B=M=2, unit delta price, zero setup,
+two simultaneous sessions, the first appending one token twice around
+a scale-one heavy-tailed delay and the second appending two once, D=5
+gives (0,5/6) and (1/4,7/8). Equal mixing gives risk 1/8 and success
+41/48. The checks compare pruning to unpruned traversal and replay the
+resulting policies, including a separate three-session correlated example.
