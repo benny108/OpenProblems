@@ -117,3 +117,12 @@ otherwise. The proof also applies to nonnegative weights more generally.
 Run python3 guard.py for 110 threshold cases, 3,125 small policy comparisons
 and the underflow example. This does not supply empirical transition laws
 or certify the error of an actual AMX kernel.
+
+## Combined formalization
+
+Full.lean adds the divisor-tile feasibility predicate, explicit traffic
+and time functions, and a joint optimum over tiles and overlap amounts.
+Panel.window compares reoptimized fused and separate envelopes. Bell.attain
+constructs the value function by induction over remaining observation rank.
+All model-specific assumptions above still apply. In particular, observation
+laws and conservative error intervals are inputs to the policy.
