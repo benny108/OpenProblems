@@ -553,3 +553,71 @@ Related work includes the [single-layer head hierarchy](https://arxiv.org/abs/26
 and [parity lower bounds with post-processing](https://arxiv.org/abs/2605.12171).
 The result here concerns the signed gap and the per-head residual bounds
 for the curated model. No priority claim is made.
+
+## Sharp parity margin per head under denominator contrast
+
+Bin Huang (@benny108), ORCID 0009-0003-6759-8393. OpenAI Codex assisted.
+This is a bounded-value refinement for the [joint attention model](https://arxiv.org/abs/2609.04046).
+Let n≥2, m=n−1 and R>1. Each scalar value, including the query value,
+is in [−1,1]. Each head's maximum denominator over the cube divided by
+its minimum is at most R. For k≥1 define the signed margin per head as
+the minimum over x of χ(x) times the sum of the gaps divided by k.
+Put a=m/(R−1). The supremum of this margin over all k and admissible
+parameters is
+
+    P(n,R) = 2^(−m) m! / product_{j=1}^m (a+j).
+
+The upper bound holds for every k. The supremum can be approached with
+exactly 2^m heads. Strictly positive masses prevent equality. This result
+does not assert optimality at smaller fixed k.
+
+**Single-head bound.** Flip individual coordinates to put smaller masses
+at zero. This preserves absolute parity correlation. Divide all masses
+by the minimum denominator. Write q for query mass and b_i, b_i+w_i
+for the two token masses. Then q+sum b_i=1, w_i≥0, sum w_i≤R−1 and
+D(x)=1+sum w_i x_i. Use unnormalized signed sums. Let F=sum χ(x)/D(x).
+Let A_i and B_i be the analogous sums restricted to bit i equal to zero
+and one respectively, both signed by parity on the remaining bits.
+Thus F=A_i−B_i. Integrating 1/D as the integral of exp(−tD) over t≥0 gives
+
+    A_i = integral exp(−t) product_{j≠i} (1−exp(−t w_j)) dt.
+
+B_i inserts the additional factor exp(−t w_i), so 0≤F≤A_i and B_i≥0.
+In the signed sum of the gap, the query and zero-bit values have
+coefficients qF and b_i A_i. The one-bit values have coefficients
+−(b_i+w_i) B_i. They sum to zero because all values equal to one
+give constant output. The absolute sum against bounded values is thus
+at most twice the positive mass qF+sum b_i A_i, at most 2 max A_i.
+
+For each t>0, log(1−exp(−tw)) is increasing and concave on w>0
+(its derivative t/(exp(tw)−1) decreases). A zero factor is immediate.
+Equalizing the m increments with total R−1 bounds A_i by
+
+    integral exp(−t)(1−exp(−t/a))^m dt
+    = a integral_0^1 u^(a−1)(1−u)^m du = m! / product_{j=1}^m (a+j).
+
+The last equality follows by repeated integration by parts. If max A_i
+is positive, its corresponding B_i is strictly positive by the integral,
+so F<max A_i and q>0 makes the bound strict. Otherwise the correlation
+is zero. Summing over heads and dividing by k times 2^n proves the claim
+since the minimum signed score cannot exceed its uniform average.
+
+**Construction.** Split the input into bit b and word z of length m.
+For each m-bit center y use query mass ε/n and query value zero.
+Give the first token constant mass 1−ε and value (−1)^b χ(y).
+All remaining tokens have zero value, mass ε/n on a match with y and
+ε/n+1/a on a mismatch. Here 0<ε<1. The denominator is exactly
+1+distance(z,y)/a. Multiplying by input parity and averaging over y
+turns the score into (1−ε) times the normalized alternating sum of
+this reciprocal on m bits, namely (1−ε)P(n,R) for every input.
+
+At R=2, P=1/(2^m binom(2m,m)). For unnormalized total margin γ with
+values bounded by V this forces kV > γ 2^m binom(2m,m) when γ>0.
+The unrestricted Lower permits arbitrary scales and no positive uniform
+margin, so this does not settle that conjecture.
+
+Peak672.lean verifies the algebraic envelope, aggregation and orbit
+identity under their stated hypotheses. The integrals, extremization,
+and realization by attention masses above are paper proofs. Run python3
+peak.py for 756 exact input checks of the construction and 119 independent
+rational mass tables with all scalar values optimized by coefficient signs.
