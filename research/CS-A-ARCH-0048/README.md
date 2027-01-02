@@ -168,3 +168,35 @@ precision from exponent zero to exponent two. The represented set changes.
 Under a decreasing Pareto weight that move increases the mean error on
 the three binades under the shared-endpoint convention. The lossless
 codec itself does not reserve a fourth exponent's endpoint.
+
+## Matching the full code space to the error calculation
+
+fullcube.py uses every nonsign payload, including the last word. Thus
+sum 2^f equals 2^bits. There is no extra level at Z=2^n. Let A be the
+last stored level and M=(A+Z)/2. Remove the virtual final gap from the
+sum of complete-bin risks and saturate from A instead. The net correction
+is (2S(M)−S(Z))/(p+1). The first gap of the last bin only exists when
+its width is positive. The peak is taken on [1,A].
+
+For fixed last width, sort just the preceding bins in decreasing width
+by the exchange argument. The last bin controls both A and the correction
+and must not be sorted away. For each cost and minimum prefix width retain
+the least risk. The residual budget must be a power of two, which uniquely
+determines the last width. Filter the resulting triples by larger A,
+smaller in-range peak and smaller unconditional mean. Cube.lean verifies
+the correction algebra and the exact comparison threshold for exchanging
+the first and last widths. The algorithm itself is checked independently
+by direct integration on 681 allocations across 75 parameter triples.
+
+For N=5 including sign, the two Codec.lean constructions give the following
+values for Pareto exponent p=1. Gate counts refer to exact conversion,
+while risks refer to nearest rounding onto that same set of values.
+
+| Widths | Decoder gates | Encoder gates | Maximum level | In-range peak | Mean |
+|---|---:|---:|---:|---:|---:|
+| 3,2,2 | 3 | 2 | 7 | 1/9 | 0.09993546 |
+| 2,2,3 | 2 | 1 | 7.5 | 1/9 | 0.10427836 |
+
+The less expensive codec extends the range and increases the mean error.
+Both constructions have one gate layer in each direction. Neither result
+predicts gate count for a circuit that also rounds arbitrary inputs.
