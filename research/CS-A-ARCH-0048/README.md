@@ -221,3 +221,19 @@ All 75 small frontiers matched fullcube.py exactly as sets of rational
 triples. The Lean code does not use the exchange-based pruning of the
 Python implementation. The probability integral interpretation remains
 a separate mathematical derivation.
+
+## Combined target and finite synthesis
+
+Full.lean combines the gap bound, threshold search, static inclusion,
+Boolean synthesis, support bounds and conversion results. For static
+exponent count e and fraction width f the uniform list is an actual
+candidate with exactly 2^(e+f) labels. Synth.lean independently gives
+the exact finite area-depth recurrence. Each wire stores its truth
+column on valid inputs and its depth. Start with input and constant
+columns at depth zero. One step either retains the state or adjoins
+a column from two available wires and a binary Boolean function.
+The recurrence is complete by removing the final gate of a topological
+ordering. Sharing is allowed. A target is feasible precisely when all
+output columns occur within the deadline in a single reachable state.
+This exponential search gives a mathematical test and does not imply
+practical synthesis at large widths.
