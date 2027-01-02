@@ -56,3 +56,30 @@ It does not assert an optimum over arbitrary concave clock surfaces.
 Run python3 tiles.py for 11,664 exhaustive overlap checks including the
 dual bound, 60 comparisons with direct tile optimization, and 12 deliberately
 infeasible overflow cases. These are mathematical tests on synthetic inputs.
+
+## Continuous utilization
+
+Fluid.lean considers a fluid pipeline with exact divisible normalized
+work m,v. A schedule of C positive cycles has mean utilization (m/C,v/C).
+Weights in Mix are fractions of cycles, not fractions of elapsed time.
+Frequency is positive and concave on a convex feasible set. Its reciprocal
+is convex, so averaging utilization preserves work and cannot increase
+elapsed time. Fluid.deadline proves equivalence at every deadline, including
+a fixed bandwidth floor. This is a different feasible set from the discrete
+three-mode model. No startup, switching costs or ordering constraints enter.
+
+For a linear power cap and clock min_i(a_i−b_i x−c_i y), put t=1/C.
+Maximize the minimum of t(a_i−t(b_i m+c_i v)) on the feasible ray.
+All active-piece changes are line intersections. Check these, the right
+endpoint and each concave piece's stationary point. Zero cannot win for
+positive work and clock. fluid.py uses exact rational arithmetic. For
+nonnegative slopes b_i,c_i a global certificate uses an active quadratic
+with nonnegative derivative for the left half and one with nonpositive
+derivative for the right, unless already at the upper endpoint. Fluid.peak
+checks this two-piece bound. Every additional piece only lowers the minimum.
+
+Run python3 fluid.py for 1,536 independently checked tangent certificates.
+The menu adapter searches fused simultaneous utilization and serialized
+separate phases, then imposes the L1 traffic floor. The resulting rows
+feed the L2 window comparison. Sample numbers are synthetic normalized
+costs, not processor measurements.
