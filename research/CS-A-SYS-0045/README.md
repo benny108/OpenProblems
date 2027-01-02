@@ -115,3 +115,43 @@ a scale-one heavy-tailed delay and the second appending two once, D=5
 gives (0,5/6) and (1/4,7/8). Equal mixing gives risk 1/8 and success
 41/48. The checks compare pruning to unpruned traversal and replay the
 resulting policies, including a separate three-session correlated example.
+
+## Eviction-capable comparison
+
+For each restore, require a positive append before another eviction.
+Restored lengths are then a subset of 1 through L-1. Summing the affine
+charges gives a work factor at most (M+1)/2 + (M-1)c0/(M c1) relative
+to mandatory work for c1 positive. Equality in the charge occurs at L=M
+with every intermediate prefix restored. This is a worst-case accounting
+bound, not a lower bound on all algorithms. A non-idling engine that can
+evict to execute any ready request spends idle time only before the last
+finisher arrives or during that session's pauses. These intervals total
+at most the offline makespan. Thus its slowdown is at most one plus the
+charge factor. Serial service gives the separate N bound.
+
+throughput.solve computes the sharp deterministic minimax slowdown for
+a specified finite set of hidden traces with common known arrivals.
+Current ready increments, completion flags and past history are visible.
+The clock begins at zero. Use unit waits or run any ready turn, dropping
+any subset of other resident sessions that leaves the turn feasible.
+Since eviction costs nothing until resumption, it can be deferred until
+a dispatch. No resident drain invariant is imposed here.
+
+First optimize each singleton trace for elapsed time. Serial service
+finishes by the sum of standalone finish times including arrival offsets.
+Each standalone time lower-bounds offline elapsed time. Hence N times
+the trace optimum is a valid cutoff in the online tree even when spills
+are forbidden. Replace overrun by failure. Group surviving worlds by
+current observation and minimize over a common action in each group.
+Maximize over observations. Consistent groups shrink along each path,
+so every terminal adversarial path has an actual trace witness. Actions
+advance at least one tick. Binary expansion of choices and observations
+gives Policy.exactValue in Full.lean, with failure represented by a
+dominating finite penalty. This proves attainment and optimality for
+the supplied tree. Its Python construction is not verified by Lean.
+
+Run python3 check_flow.py. In a two-world example with B=3, two first
+tokens followed by equal pauses of seven ticks and either both final
+increments one or both two, eviction-capable online service attains both
+offline times (10 and 14). Forbidding spills online raises worst slowdown
+to 17/10. The solver is exponential and intended for small exact examples.
