@@ -1091,3 +1091,147 @@ theorem triplesTwenty (hx : Feasible T x) (hn : 20 ≤ n)
   rw [rec3 (m+3),rec3 (m+2),rec3 (m+1),rec3 m,rec2 (m+2),rec2 (m+1),rec2 m]
   omega
 end Storage
+-- Bin Huang (@benny108), ORCID 0009-0003-6759-8393. OpenAI Codex assisted.
+namespace Storage
+open Finset
+def CopyBound (n r k : ℕ) : Prop :=
+  ∀ x : Fin n → ℝ, (∀ i, 0 ≤ x i) →
+  above r x (1/((k:ℝ)+1)) + (n-k).choose r ≤ n.choose r
+
+theorem stepCopy {n r k : ℕ} (kn : k ≤ n) (size : (r+1)*(k+1) ≤ n+1)
+    (p : CopyBound n r k) (q : CopyBound n (r+1) k) : CopyBound (n+1) (r+1) k := by
+  classical
+  intro x hx
+  obtain ⟨a,_,mn⟩ := exists_min_image univ x univ_nonempty
+  let e := a.succAboveEmb
+  let y := fun i => x (e i) - x a
+  have hy : ∀ i, 0 ≤ y i := fun i => sub_nonneg.mpr (mn _ (mem_univ _))
+  let F := fun {m : ℕ} (z : Fin m → ℝ) (d : ℕ) =>
+    univ.filter fun s : Finset (Fin m) => s.card = d ∧
+      1/((k:ℝ)+1)*(∑ i,z i) < ∑ i ∈ s,z i
+  have total : (∑ i,y i) = (∑ i,x i) - ((n:ℝ)+1)*x a := by
+    rw [Fin.sum_univ_succAbove x a]
+    simp [y,e,sum_sub_distrib]
+    ring
+  have sub : F x (r+1) ⊆ (F y r).image (fun t => insert a (t.map e)) ∪
+      (F y (r+1)).image (fun t => t.map e) := by
+    intro s hs
+    obtain ⟨c,w⟩ := (mem_filter.mp hs).2
+    let t := univ.filter fun i => e i ∈ s
+    have eq : t.map e = s.erase a := by
+      ext i
+      refine Fin.succAboveCases a ?_ (fun j => ?_) i
+      · simp [t,e,Finset.mem_map,Fin.succAbove_ne]
+      · change e j ∈ t.map e ↔ e j ∈ s.erase a
+        rw [mem_map',mem_erase]
+        simp [t,e,Fin.succAbove_ne]
+    have sum : (∑ i ∈ t,y i) = (∑ i ∈ s.erase a,x i) - t.card*x a := by
+      rw [← eq,sum_map]
+      simp [y,sum_sub_distrib]
+    have sz : ((r:ℝ)+1)*((k:ℝ)+1) ≤ (n:ℝ)+1 := by exact_mod_cast size
+    have pos : 0 < (k:ℝ)+1 := by positivity
+    rw [one_div,inv_mul_lt_iff₀ pos] at w
+    by_cases ha : a ∈ s
+    · have ct : t.card = r := by
+        have g := congrArg Finset.card eq
+        rw [card_map,card_erase_of_mem ha,c] at g
+        omega
+      apply mem_union_left
+      refine mem_image.mpr ⟨t,mem_filter.mpr ⟨mem_univ _,ct,?_⟩,by rw [eq,insert_erase ha]⟩
+      rw [one_div,inv_mul_lt_iff₀ pos,total,sum,ct]
+      rw [← sum_erase_add s x ha] at w
+      linarith [mul_le_mul_of_nonneg_right sz (hx a)]
+    · have ct : t.card = r+1 := by simpa [eq,erase_eq_of_notMem ha,c] using (card_map (f:=e) (s:=t)).symm
+      apply mem_union_right
+      refine mem_image.mpr ⟨t,mem_filter.mpr ⟨mem_univ _,ct,?_⟩,by rw [eq,erase_eq_of_notMem ha]⟩
+      rw [one_div,inv_mul_lt_iff₀ pos,total,sum,ct,erase_eq_of_notMem ha,Nat.cast_add,Nat.cast_one]
+      linarith [mul_le_mul_of_nonneg_right sz (hx a)]
+  have b := (card_le_card sub).trans ((card_union_le _ _).trans (Nat.add_le_add card_image_le card_image_le))
+  change above (r+1) x _ ≤ above r y (1/((k:ℝ)+1)) + above (r+1) y (1/((k:ℝ)+1)) at b
+  rw [show n+1-k=n-k+1 by omega,Nat.choose_succ_succ,Nat.choose_succ_succ]
+  simp only [Nat.succ_eq_add_one]
+  have u := p y hy
+  have v := q y hy
+  omega
+
+theorem liftCopy {b R k : ℕ} (kb : k ≤ b) (size : R*(k+1) ≤ b+1)
+    (base : ∀ r ≤ R, CopyBound b r k) :
+    ∀ n ≥ b, ∀ r ≤ R, CopyBound n r k := by
+  intro n hn
+  induction n, hn using Nat.le_induction with
+  | base => exact base
+  | succ n hn ih =>
+    intro r hr
+    cases r with
+    | zero =>
+      intro x hx
+      have h : above 0 x (1/((k:ℝ)+1)) = 0 := by
+        apply card_eq_zero.mpr
+        ext s
+        simp only [mem_filter,mem_univ,true_and,notMem_empty,iff_false,not_and]
+        intro e
+        rw [card_eq_zero.mp e,sum_empty]
+        exact not_lt.mpr (mul_nonneg (by positivity) (sum_nonneg fun i _ => hx i))
+      rw [h]; simp
+    | succ r =>
+      exact stepCopy (by omega) ((Nat.mul_le_mul_right _ hr).trans (size.trans (by omega)))
+        (ih _ (by omega)) (ih _ hr)
+
+open Boundless.Problems.Curated.SymmetricStorageAllocation
+theorem realizeCopies {n r k : ℕ} {T : ℝ} {x : Fin n → ℝ}
+    (bound : CopyBound n r k) (kn : k ≤ n)
+    (lo : (k:ℝ) ≤ T) (hi : T < k+1) (hx : Feasible T x) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  classical
+  obtain ⟨H,_,ch,_⟩ := topSets x (le_refl k) kn
+  let y := fun i => if i ∈ H then (1:ℝ) else 0
+  refine ⟨y,⟨fun i => by unfold y;split <;> norm_num,by simpa [y,ch] using lo⟩,
+    ⟨1,fun i => by unfold y;split <;> simp⟩,div_le_div_of_nonneg_right (Nat.cast_le.mpr ?_) (Nat.cast_nonneg _)⟩
+  have left : hits r x 1 ≤ above r x (1/((k:ℝ)+1)) := by
+    apply card_le_card
+    intro s hs
+    obtain ⟨u,c,w⟩ := mem_filter.mp hs
+    refine mem_filter.mpr ⟨u,c,lt_of_lt_of_le ?_ w⟩
+    rw [one_div,inv_mul_lt_iff₀ (by positivity : 0 < (k:ℝ)+1),mul_one]
+    exact hx.2.trans_lt hi
+  have cover : powersetCard r (univ : Finset (Fin n)) ⊆
+      (univ.filter fun s : Finset (Fin n) => s.card = r ∧ 1 ≤ ∑ i ∈ s,y i) ∪
+      powersetCard r Hᶜ := by
+    intro s hs
+    have c := (mem_powersetCard.mp hs).2
+    by_cases sub : s ⊆ Hᶜ
+    · exact mem_union_right _ (mem_powersetCard.mpr ⟨sub,c⟩)
+    obtain ⟨i,h,g⟩ := not_subset.mp sub
+    have hi' : i ∈ H := by simpa using g
+    refine mem_union_left _ (mem_filter.mpr ⟨mem_univ _,c,?_⟩)
+    have b := sum_le_sum_of_subset_of_nonneg (singleton_subset_iff.mpr h)
+      (f:=y) (fun j _ _ => by unfold y;split <;> norm_num)
+    simpa [y,hi'] using b
+  have right := (card_le_card cover).trans (card_union_le _ _)
+  rw [card_powersetCard,card_univ,Fintype.card_fin,card_powersetCard,card_compl,Fintype.card_fin,ch] at right
+  exact left.trans (Nat.le_of_add_le_add_right ((bound x hx.1).trans right))
+
+theorem fromCertificates {b R k n r : ℕ} {T : ℝ} {x : Fin n → ℝ}
+    (kb : k ≤ b) (size : R*(k+1) ≤ b+1)
+    (cert : ∀ j, 1 ≤ j → j ≤ R → ∀ z : Fin b → ℝ, (∀ i, 0 ≤ z i) →
+      above j z (1/((k:ℝ)+1)) < b.choose j - (b-k).choose j + 1)
+    (bn : b ≤ n) (hr : r ≤ R) (lo : (k:ℝ) ≤ T) (hi : T < k+1)
+    (hx : Feasible T x) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  refine realizeCopies (liftCopy kb size ?_ n bn r hr) (kb.trans bn) lo hi hx
+  intro j hj z hz
+  by_cases pos : 1 ≤ j
+  · have u := cert j pos hj z hz
+    have v := Nat.choose_le_choose j (Nat.sub_le b k)
+    omega
+  have e : j = 0 := by omega
+  subst j
+  have h : above 0 z (1/((k:ℝ)+1)) = 0 := by
+    apply card_eq_zero.mpr
+    ext s
+    simp only [mem_filter,mem_univ,true_and,notMem_empty,iff_false,not_and]
+    intro e
+    rw [card_eq_zero.mp e,sum_empty]
+    exact not_lt.mpr (mul_nonneg (by positivity) (sum_nonneg fun i _ => hz i))
+  rw [h]; simp
+end Storage

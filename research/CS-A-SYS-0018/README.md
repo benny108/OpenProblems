@@ -8,6 +8,47 @@ we obtain a computer-assisted result for every real budget and every
 1 ≤ r ≤ n ≤ 14. The unrestricted conjecture remains open here.
 The Lean lemmas and the standalone certificate checker have distinct roles below.
 
+## Lifting finite bounds to arbitrary dimensions
+
+For each row below, every n at least b and every read count from 1
+through R admit an optimal placement of k whole copies whenever
+k ≤ T < k+1. The thresholds b are sufficient. The rows make no
+claim that these are the smallest possible thresholds.
+
+| k | R | b |
+|---:|---:|---:|
+|2|3|10|
+|3|3|13|
+|4|3|17|
+|5|3|20|
+|6|3|24|
+|7|3|27|
+|8|3|31|
+|2|4|13|
+|3|4|17|
+
+Storage.fromCertificates proves the implication in Lean. At b nodes
+the required certificates bound the number of j-sets with mass strictly
+above total/(k+1) by C(b,j)−C(b−k,j), for 1 ≤ j ≤ R. Run python3
+bases.py without optimization to verify all 29 base inequalities using
+13,681 branch nodes and 2,960 integer cuts. The Python checks supply
+the hypotheses and are not part of the Lean kernel proof.
+
+To pass from n to n+1, subtract the minimum entry from all entries and
+delete one minimizing node. If a set originally beat total/(k+1), it
+still beats the new threshold because j(k+1) ≤ n+1. Separate sets by
+whether they included the deleted node and apply the two induction
+bounds for j and j−1. Pascal's identity gives the next bound. A successful
+read beats the strict threshold since total ≤ T < k+1. The k-copy
+placement attains the resulting upper bound.
+
+Separately, python3 triples.py checks the entire symmetric envelope
+for r=3 and n=15 through 35, covering all real budgets, including the
+ranges where whole copies need not be optimal. This adds 203 threshold
+checks with 104,623 branch nodes and 22,332 cuts. Together with the
+earlier certificates this covers all triple reads through 35 nodes.
+The general fixed-size conjecture remains open.
+
 ## A sharper whole-copy criterion
 
 Let k ≥ 1, r ≥ 2, k ≤ T, and choose an integer k ≤ L ≤ n with
