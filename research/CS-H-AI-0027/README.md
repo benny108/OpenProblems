@@ -403,3 +403,45 @@ Shell.dyadic supplies a matching bank via syndrome centers and interpolation.
 Both results were checked in Lean with only propext, Classical.choice and
 Quot.sound. The unrestricted Lower permits new denominators for each truth
 table, so its proof remains open. Bin Huang, assisted by OpenAI Codex.
+
+## Adaptive continuous masses with a relative margin
+
+Write N=2^n and the score as a sum of k terms a_i(x)=u_i(x)/d_i(x).
+Each numerator is linear in the n+1 features (1,x). Fix 0<r<1.
+Suppose every truth table has a representation satisfying
+
+    |sum_i a_i(x)| > r sum_i |a_i(x)|
+
+at every input. Allow both masses and values to change with the table.
+Suppose also each denominator has max/min at most R on the cube.
+For fixed r,R this already implies k = Ω(N/n), even when masses vary
+continuously and individual token masses have no common positive floor.
+
+To see this, divide each head's numerator and denominator by its minimum
+denominator. The latter becomes 1 plus a sum of n nonnegative increments,
+one per bit differing from the minimizing word. The increments sum to
+at most R−1 since each bit can independently maximize its contribution.
+Round each increment down to a multiple of r/n (n positive). The resulting
+function b satisfies 1 ≤ b ≤ d and d−b ≤ r ≤ rb. The minimizing word
+and the integer increments specify a dictionary of size at most
+
+    B = 2^n binom(n + floor(n(R−1)/r), n).
+
+This follows by counting weak compositions with a slack coordinate.
+In particular log2 B ≤ 2n + n(R−1)/r. No discretization of numerators
+is necessary. The per-head perturbation is at most r|a_i|, so signs
+survive simultaneous rounding, including for the all-negative class.
+
+Robust662.lean proves this sign transfer and the resulting counting bound
+for any relative dictionary cover, using Bank378.lean and Fixed377.lean.
+Compile these dependencies in reverse order to .olean files. The cube
+cover above and the following asymptotic deduction are paper arguments.
+
+    2^N ≤ B^k sum_{j=0}^{k(n+1)} binom(N,j).
+
+If k ≤ c N/n with c<1/4, the log2 of the right side divided by N is
+at most c(2+(R−1)/r) + 2c log2(e/(2c)). This is below one for a small
+enough positive c. Thus any universal sequence with k=o(N/n) must lose
+uniform relative margin or allow unbounded denominator contrast. A strict
+classification gap alone gives neither uniform control. The unrestricted
+Lower conjunct in the curated question remains unresolved.
