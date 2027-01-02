@@ -99,3 +99,36 @@ Run python3 remap.py for 72 small directed grid cases compared against
 all admissible simple paths and placements. A separate two-demand example
 has congestion ratio 99/50. Replacing 100 and 99 by m and m−1 makes
 the ratio approach two. Thus the guarantee for two demands is sharp.
+
+## Sharing channels without rerouting
+
+Hub.lean proves acyclicity for a family of routes labeled by a hub.
+On each route the integer distance to that hub decreases in unit steps
+and then increases in unit steps, allowing either segment to be empty.
+Rank an inward edge by negative tail distance and an outward edge by
+positive head distance. Ranks strictly increase on every dependency.
+Every shortest route in an undirected surviving graph qualifies for its
+source hub. Thus a budget equal to the number of sources suffices even
+with detours that are shortest in the surviving graph. A demand group
+can instead use any common qualifying hub. This changes no link loads.
+
+On a grid, if the routes are Manhattan shortest even after deletions,
+two copies per directed edge suffice regardless of demand count. Label
+by horizontal sign (choose either for pure vertical paths), reflecting
+westbound x coordinates. In n rows the rank at tail (x,y) is (n+1)x
+plus y for north, n−1−y for south and n for east. Hub.gridTurn verifies
+strict increase for all allowed turns. The four clockwise two-edge paths
+around a unit square are individually shortest and force a cycle with
+one copy if all must be supported. This proves tightness for a prescribed
+route family, not for the choice of one path per pair. The same rank
+works for any horizontal-monotone path with no vertical reversal on
+consecutive vertical edges. Consequently the fixed-actor approximation
+also works with two VCs when each menu is restricted to Manhattan
+shortest paths: impose the Manhattan length in the widest-path search.
+
+Run python3 hub.py. On the 16 by 16 XY instance, dedicated, source and
+dimension-order assignments use peak counts 1024, 240 and 1 respectively.
+The two-copy construction passes directed cycle elimination on all 3,144
+signed two-edge turns. The eight-edge ring around one missing site uses
+two copies under greedy hub selection. Native channels count only if
+available to the ordered bridge paths without additional dependencies.
