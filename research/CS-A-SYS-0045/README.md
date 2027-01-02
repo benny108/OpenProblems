@@ -155,3 +155,49 @@ tokens followed by equal pauses of seven ticks and either both final
 increments one or both two, eviction-capable online service attains both
 offline times (10 and 14). Forbidding spills online raises worst slowdown
 to 17/10. The solver is exponential and intended for small exact examples.
+
+## From finite trace sets to unknown, arbitrarily long pauses
+
+Fix N, integer costs with positive delta price, capacity, common known
+arrival dates and final bound. Let R(F) be the exact deterministic
+minimax slowdown from throughput.solve for a nonempty finite trace set F.
+For all finite traces with these parameters, the optimal worst-case
+slowdown equals sup_F R(F), and one policy attains this value. In particular a candidate
+factor fails precisely when a finite family refutes it.
+
+To see this, index decisions by observable histories, including the
+scheduler's own past actions. The common finite action alphabet contains
+unit wait and every tenant/eviction-mask pair. Illegal actions fail a test.
+The serial bound gives sup_F R(F) ≤ N. For a trial factor r, each trace w
+requires legal completion by floor(r OPT(w)). Its test needs only finitely
+many table entries because time advances at least one tick and actions
+branch finitely. The set of passing policies is therefore closed in the
+compact product of finite discrete alphabets. For r equal to the supremum,
+every finite set of tests passes by finite optimality. UniversalLease.uniform proves simultaneous feasibility, and restriction
+to each F gives the reverse bound. This also works with zero spills if
+the offline comparator is held fixed. This characterization gives increasing
+lower bounds by enumeration, not a finite stopping rule for the supremum
+or an efficient construction of the infinite policy.
+
+## A lower bound even with eviction
+
+Use N≥2 simultaneous sessions, unit delta cost and capacity at least 2d.
+Every initial increment is d≥1. All but one session terminate immediately.
+The exceptional session pauses (N-1)d ticks and appends one token. Pick
+the exceptional one last in the deterministic order observed when every
+earlier session terminates. This fixes one consistent trace. The completion
+time is at least (2N-1)d+1. Serving initial turns in any fixed order and
+keeping the exceptional prefix until it returns attains the bound. Offline
+starts it first and fills the pause with the remaining initial turns,
+meeting mandatory work Nd+1. Thus the exact ratio on this family is
+2-(d+1)/(Nd+1). With d=1 and B=2 it approaches two as N grows, so no
+uniform deterministic factor below two works. This is not a matching
+upper bound on arbitrary families. UniversalLease.hidden checks the
+arithmetic identity. Run python3 check_hidden.py for four finite games.
+
+The solver skips idle actions when every remaining tenant is ready.
+Such a wait reveals no information and can be removed by shifting the
+continuation earlier, preserving all relative future arrival offsets
+because no sleeper or unarrived job remains. Otherwise the remaining
+mandatory work after a unit wait lower-bounds its completion time. Prune
+when even this lower bound cannot improve the incumbent.

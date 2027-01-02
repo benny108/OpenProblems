@@ -62,9 +62,18 @@ def solve(arrivals, worlds, B, c0=1, c1=1, zero=False):
                     v,child = visit(tuple(group),now+dt,tuple(h),tuple(sorted((*keep,i))),offline)
                     if v<best:
                         best,tree[obs] = v,(i,drop,child)
-            v,child = visit(tuple(group),now+1,hist,resident,offline)
-            if v<best:
-                best,tree[obs] = v,(None,(),child)
+            # With no pending release, idling reveals nothing. For other
+            # states even a clairvoyant waiter pays all remaining delta work.
+            if 0 in obs:
+                floor = 0
+                for j in group:
+                    left = sum(d for row,h in zip(worlds[j],hist) for d,_ in row[len(h):])
+                    ticks = now+1+c1*left
+                    floor = max(floor,ticks if offline else Fraction(ticks,opt[j]))
+                if floor<best:
+                    v,child = visit(tuple(group),now+1,hist,resident,offline)
+                    if v<best:
+                        best,tree[obs] = v,(None,(),child)
             if best==inf:
                 return inf,None
             worst = max(worst,best)
