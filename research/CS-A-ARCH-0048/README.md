@@ -32,3 +32,41 @@ and no clipping. Divide weighted risk by total positive mass for a mean.
 The independent enumeration covers 30 small configurations with dyadically
 decaying mass by exponent. There is no continuous tail or circuit result
 here. The state count can be exponential in width.
+
+## Continuous Pareto inputs including saturation
+
+Let X have survival S(x)=x^(-p) on x≥1, p>0. For adjacent levels a,b
+and midpoint m, split the nearest-neighbor integral at m. Write
+U(x)=E[1{X≥x}/X]. Integrating p x^(-p-2) gives U(x)=p S(x)/((p+1)x).
+The contribution to mean absolute relative error is
+
+    S(a)-S(m)-a(U(a)-U(m)) + b(U(m)-U(b))-S(m)+S(b)
+    = (S(a)+S(b)-2S(m))/(p+1).
+
+The saturated ray above the largest level L contributes S(L)/(p+1).
+Over the entire unbounded support the supremum error is always one.
+Accordingly report the in-range maximum and the unconditional mean separately.
+Risk.lean checks the algebra from the moment identities and the exchange
+inequality. The density integral and algorithm argument are on paper.
+
+Scaling a bin by 2^i multiplies the risk by 2^(-ip). Refinement nests the
+old grid and strictly improves a neighborhood of each new level. Therefore
+exchanging an earlier coarse and later fine bin strictly lowers the mean
+without changing label count or maximum error. All undominated allocations
+are nonincreasing. For each prefix cost and last width keep only the smallest
+risk, since the last width fixes both the minimum precision so far and the
+set of allowed suffixes. This yields tail.py for positive integer p using
+exact fractions. The derivation applies also to real p>0.
+
+Run python3 tail.py. Independent integration by Voronoi regions and exhaustive
+allocation agree on 60 parameter triples, covering 2,607 feasible allocations.
+For five payload bits, seven bins [1,128] and p=1, the frontier is
+
+| Fraction widths in increasing exponent order | In-range maximum | Unconditional mean |
+|---|---:|---:|
+| 2 2 2 2 2 2 2 | 1/9 | 0.04997485 |
+| 3 3 2 2 1 1 1 | 1/5 | 0.03509560 |
+| 3 3 2 2 2 1 0 | 1/3 | 0.03431444 |
+
+These values describe the mathematical input law and the specified prefix
+family. The computation enumerates grid gaps and is intended for small widths.
