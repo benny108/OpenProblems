@@ -251,3 +251,20 @@ choice. Coupling by histories and extension to general random tapes by
 linearity of expectation are mathematical arguments above. Run
 python3 check_pair.py to verify the offline schedules, 3,654 possible
 fast first-start patterns up to relabeling, and 38 parameter choices.
+
+### Formal history coupling
+
+Coupling.lean verifies the pathwise alternative used above. For a fixed
+tape, causal decisions agree whenever earlier action ticks and all
+increments revealed through the current tick agree. Coupling.indistinguishable
+uses strong induction to include the later first dispatch itself. Only
+the exceptional increments differ, and neither has been revealed then.
+PairWorld records the necessary physical constraints at the second
+dispatches. An unspilled peer contributes at least one token until its
+own final dispatch. Coupling.forced derives the restore cost from these
+constraints. Coupling.overlap extracts two starts from a fast baseline.
+Coupling.dichotomy combines the three results. Instantiate both orders
+of each pair with the same physical run when counting unordered worlds.
+The construction of runs satisfying the record from a concrete engine,
+offline schedules and integration over general random tapes remain
+external to Lean.
