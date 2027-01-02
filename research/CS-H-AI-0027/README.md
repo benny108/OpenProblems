@@ -445,3 +445,58 @@ enough positive c. Thus any universal sequence with k=o(N/n) must lose
 uniform relative margin or allow unbounded denominator contrast. A strict
 classification gap alone gives neither uniform control. The unrestricted
 Lower conjunct in the curated question remains unresolved.
+
+## Arbitrary mass contrast via local scale selection
+
+Keep only the relative margin assumption above. For fixed 0<r<1 we
+obtain k = Ω(2^n/(n log(n+1))) with no contrast or precision restriction.
+The main distinction from direct denominator clearing is that the degree
+in the sign-pattern count is two, independent of the number of heads.
+
+**Encode one head.** There are m=2n+1 positive masses including the
+query, of which s=n+1 are active at any input. Put g=1+r/2. Round each
+mass down to g^e with integer e, and take the least positive L such that
+g^L > 2sg/r. Sort distinct exponents. Starting at zero, accumulate the
+successive gaps capped at L, then store the resulting code per mass.
+This gives at most A=(1+(m−1)L)^m possible code vectors. Ties are
+preserved. Every pairwise gap below L is preserved exactly, and every
+larger gap remains at least L, by summing the intervening gaps.
+
+**Decode an input.** Pick the first active maximum by code, with index
+j and original rounded exponent E. Keep the active terms at code
+distance less than L from this maximum. Sum g to the power of minus
+each retained distance to obtain c≥1. Both j and c depend only on the
+code and input. Write z_j=g^(−E). The reconstructed denominator b=c/z_j
+sums precisely the retained rounded terms. The true denominator d obeys
+
+    b ≤ d ≤ g b + s g^(E−L+1) ≤ (1+r)b.
+
+Indeed each discarded term is smaller than g^(E−L+1), and b≥g^E.
+Scale.truncate verifies the sum estimate given these pointwise bounds.
+
+**Count the classifiers.** Fix the k codes. Give head i independent
+variables for the n+1 affine numerator coefficients w and all m inverse
+scales z. The reconstructed score at x is
+
+    P_x = sum_i sum_l w[i,l] z[i,j(i,x)] X_l / c(i,x),   X=(1,x).
+
+Scale.quadratic verifies that these polynomials have strictly the
+original signs under the relative margin. Allowing arbitrary real
+coefficients and scales only enlarges the set counted. There are
+p=k(3n+2) variables. If p>N the desired bound already holds. Otherwise
+[Warren's theorem, Theorem 23 in Alon, Moran and Yehudayoff](https://proceedings.mlr.press/v49/alon16.pdf)
+bounds the number of strict sign patterns of the N degree-two polynomials
+by (8eN/p)^p, where e is Euler's number. Thus universality requires
+
+    N ≤ k log2 A + p log2(8eN/p).
+
+For fixed r, L=O(log(n+1)), hence log2 A=O(n log(n+1)). If k is at
+most a sufficiently small constant times N/(n log(n+1)), the first
+term is at most N/2 and the second is o(N), a contradiction. The same
+argument works for r≥n^(−C) for fixed C, since L remains polynomial.
+The original target permits arbitrarily small margins and asks for
+Ω(N/n). Both gaps remain open.
+
+Scale663.lean imports Robust662.lean. The encoding and Warren counting
+are paper arguments. Run python3 scale.py for 8,192 exact denominator
+checks on two-bit inputs with mass ratios up to 10^60.
