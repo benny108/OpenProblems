@@ -94,3 +94,16 @@ The executable checks the first two families for n=1 through 8 and resource
 budgets 0 through 9, the parallel and serialized two-word schedules, a
 head mismatch and an overflowing multicast branch. It models abstract
 instructions rather than the full Ariadne implementation.
+
+## Joint theorem
+
+Full.lean is self-contained apart from Mathlib. The joint theorem fixes a
+single tag assignment and decoder before quantifying over issue outcomes.
+From a safe implementation, collect the enabled actions. Its decoder
+colors their combined conflict graph and every queue prefix fits. Conversely,
+a certificate supplies a common decoder and legal occupancy witnesses.
+The ranked decisions remain available after decoding because each selected
+action has a successor, and enabling that action preserves all its outcomes.
+The timer equivalence then recovers countdown safety. The other conjuncts
+give the mandatory burst and slot bounds. The theorem assumes complete
+operational input relations. It does not certify a particular RTL design.
