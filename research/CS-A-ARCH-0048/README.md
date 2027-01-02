@@ -200,3 +200,24 @@ while risks refer to nearest rounding onto that same set of values.
 The less expensive codec extends the range and increases the mean error.
 Both constructions have one gate layer in each direction. Neither result
 predicts gate count for a circuit that also rounds arbitrary inputs.
+
+## Verified allocation search
+
+Frontier.lean implements a second algorithm. For each bin its choices
+contribute label count, additive range contribution (only the last bin
+contributes), maximum gap error and additive risk. The final bin omits
+the last gap and adds the saturated ray. Equal-cost pruning keeps a
+subset covering every discarded row in all three objectives. Joining
+any fixed option preserves coverage. Induction gives the same feasibility
+answer as full enumeration for every exact budget and simultaneous triple
+of rational thresholds. This preserves attainable frontier values, not
+every encoding tied at those values. Use positive integer tail exponent,
+positive bin count and payload bits. A static split occurs as the uniform
+allocation with 2^e bins of width bits−e. Compare different bin counts
+by union followed by dominance filtering.
+
+Run python3 compare.py with Lean 4.36 and Mathlib on the import path.
+All 75 small frontiers matched fullcube.py exactly as sets of rational
+triples. The Lean code does not use the exchange-based pruning of the
+Python implementation. The probability integral interpretation remains
+a separate mathematical derivation.
