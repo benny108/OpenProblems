@@ -98,3 +98,37 @@ also have expected success at most k/m. This comparison concerns joint
 goodput and excludes a uniform tail guarantee when 1-epsilon exceeds k/m.
 Prefix.worst and Prefix.uniform verify the counting arguments. Full.lean
 collects the results. Physical trace generation remains external.
+
+## Unbounded shared-link backlog certificate
+
+This supplement removes the queue cap on one serialized link. At arrival
+epochs use W' = max(0,W+X) with W initially zero. A finite mode can encode
+the current placement, hazard class and hardware condition. Each action
+specifies a finite conditional law of (next mode, integer net work X),
+including both fetch and handoff traffic minus interarrival service.
+The guarantee only needs a common moment bound for the conditional rows.
+For unbounded negative X a conservative option is to cap the service
+credit, provided the conditional mode law is preserved.
+
+For rational r>1 let K[s,t] sum p r^X for transitions to t from s.
+The solver seeks positive h by solving (I-K)h=1 and checks K h ≤ α h
+for α<1. For each row also bound the sum of p h[t] max(0,1-r^X) by b.
+Writing z=r^W, reflection increases z r^X by at most max(0,1-r^X).
+Consequently the expected value of h[mode] r^W at the next epoch is at
+most α times its present expectation plus b. It stays bounded by
+M=max(max h,b/(1-α)) from any initial mode. Backlog.step, invariant and
+joint in Drift.lean check these algebraic steps for finite sums.
+
+For a joint deadline that is guaranteed when W≤s, either miss implies
+W≥s+1. A sufficient integer slack s is the floor of the smaller of
+f-fetch-d and g-fetch-handoff-2d, minimized across supported requests,
+using the residual convention above and nonnegative slack. The per-epoch
+joint miss probability is at most M/(min(h) r^(s+1)). This is a sufficient
+tail bound, not an exact stationary probability or a necessity test.
+synthesize enumerates stationary deterministic mode choices and supplied
+bases. Failure of the search is inconclusive.
+
+Run python3 check_drift.py to propagate exact probabilities without a
+workload cap for 41 epochs from each tested initial mode, including a
+burst mode with strictly positive one-step input. The checks cover 410
+distributions and eight independent birth-death stationary tail values.
