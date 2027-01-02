@@ -150,3 +150,7 @@ Run python3 compare.py with Lean and Mathlib available. It compares
 11,178 decisions for three resources with total budget at most four
 against both the memoized Python solver and independent enumeration
 of copy assignments followed by directed cycle elimination.
+
+### Joint decision procedure
+
+In Full.lean, Design.robust tests each defect scenario separately. Enumerate legal placements and path choices first. Keep a plan only when its maximum bridge count is within budget and the very same paths fit the channel order and all capacity and temperature rows. A zero slope requires nonnegative slack. Every other row supplies a rational upper endpoint. A scenario takes the union over feasible plans and the adversary takes the intersection over scenarios. Restrict to nonnegative rates. Empty plan lists fail even at zero. Panel.loss exhibits arbitrarily small normalized cut bounds with strictly positive bridge capacity. These are finite-model results, conditional on complete input enumeration.
