@@ -83,3 +83,37 @@ The menu adapter searches fused simultaneous utilization and serialized
 separate phases, then imposes the L1 traffic floor. The resulting rows
 feed the L2 window comparison. Sample numbers are synthetic normalized
 costs, not processor measurements.
+
+## Strict componentwise safety and adaptive refinement
+
+For an output y with a certified absolute error radius r≥0, require
+2^52 |y−x| < |x| for nonzero exact x, and exact zero for x=0.
+Guard.sharp proves that safety for the whole closed rational interval
+is equivalent to (y,r)=(0,0) or (2^52+1)r < |y|. The near-zero endpoint
+is decisive. This is a robust test given the interval, not a method of
+deriving implementation error bounds. All component tests must pass.
+
+Without input restrictions there may be no feasible policy. The scalar
+dot product of 2^(-537) and 2^(-538) is 2^(-1075). Both inputs are
+normal binary64 numbers. Every finite [binary64 output](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_math.html)
+is a multiple of 2^(-1074), so in units of the exact answer the output
+is an even integer. Guard.halfQuantum proves impossibility in these units.
+A binary64 fallback cannot repair this. The counterexample assumes error
+relative to the exact mathematical product, not a rounded reference.
+
+For feasible inputs guard.py computes the minimum expected additional
+time over a finite observation DAG with known conditional probabilities.
+The state must contain all available decision information. Actions are
+return, certified fallback if available, or an incremental modulus choice.
+Every positive-probability child must be feasible. The input must include
+all possible outcomes with positive mass for a hard guarantee. Unknown
+fallback costs or uncertified alternatives should be omitted. None means
+no admissible policy. Bell.optimal verifies the lower-bound certificate:
+any subsolution of the one-step inequalities bounds every feasible
+policy value from below by rank induction. The minimizing action attains
+equality. Use zero continuation mass at terminals and normalized mass
+otherwise. The proof also applies to nonnegative weights more generally.
+
+Run python3 guard.py for 110 threshold cases, 3,125 small policy comparisons
+and the underflow example. This does not supply empirical transition laws
+or certify the error of an actual AMX kernel.
