@@ -1,5 +1,9 @@
 # Worst-case one-layer attention head complexity
 
+[Sharp Parity Margins and Head Counts in Single-Layer Attention](Parity.pdf) · [Typst source](Parity.typ) · Bin Huang · [ORCID](https://orcid.org/0009-0003-6759-8393)
+
+The preprint studies the bounded-value parity margin. The head-count divisibility result applies to one value-bearing position per head. Table 1 gives a three-head counterexample to that restriction in the full value model. Run `python3 three.py`, `python3 edges.py` and `python3 peak.py` for exact checks. Compile with `typst compile Parity.typ`. This supplement does not settle unrestricted universal head complexity.
+
 Bin Huang (@benny108), ORCID 0009-0003-6759-8393. OpenAI Codex assisted with the construction, formalization and checks.
 
 [Catalogue](https://boundlessresearch.github.io/OpenProblems/brief/CS-H-AI-0027.txt) · [Rajaraman, Sundaram and Tesfaye, arXiv:2609.04046v1](https://arxiv.org/abs/2609.04046v1), Definition 1, §2.3, Theorems 5 and 7 and §6.
