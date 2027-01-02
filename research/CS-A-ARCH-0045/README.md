@@ -154,3 +154,20 @@ of copy assignments followed by directed cycle elimination.
 ### Joint decision procedure
 
 In Full.lean, Design.robust tests each defect scenario separately. Enumerate legal placements and path choices first. Keep a plan only when its maximum bridge count is within budget and the very same paths fit the channel order and all capacity and temperature rows. A zero slope requires nonnegative slack. Every other row supplies a rational upper endpoint. A scenario takes the union over feasible plans and the adversary takes the intersection over scenarios. Restrict to nonnegative rates. Empty plan lists fail even at zero. Panel.loss exhibits arbitrarily small normalized cut bounds with strictly positive bridge capacity. These are finite-model results, conditional on complete input enumeration.
+
+### Extracting the robust frontier
+
+Run python3 check_frontier.py for 49,152 finite threshold comparisons with
+direct copy assignment and row evaluation. The four plans include a cyclic
+dependency, a repeated link, zero thermal slope and a native-only option.
+
+For fixed temperature and hop bound, frontier.py computes each eligible
+plan's least extra-copy budget and exact rate ceiling once. Sweep the
+distinct budgets in increasing order. After processing all events at k,
+each scenario retains its best ceiling among plans feasible at k, because
+extra copies never invalidate an order. Their minimum is attainable with
+the returned plan indices and slot witnesses, and a larger rate fails in
+a minimizing scenario. Only strict improvements survive. No output means
+infeasible even at zero. Infinity denotes an unbounded rate. Supply integers
+or Fractions, all traversed capacities, and a common extra-copy increment.
+This Python extraction is checked separately from the Lean decision theorem.
