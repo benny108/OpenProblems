@@ -17,7 +17,7 @@
 ]
 #v(4pt)
 #block(inset:(x:10pt,y:4pt))[
-*Abstract.* How much signed margin can a single-layer attention classifier obtain per head on parity? We give a sharp bound for scalar values of magnitude at most one and a fixed ratio between the largest and smallest denominator of each head. A Laplace integral reduces the single-head extremum to equalizing positive increments. For heads reading values from just one position each, we characterize optimality by regular edge covers of the cube. Allowing all values changes the minimum head count from four to three on three bits at contrast five. Related constructions save a quarter of the heads in dimensions four and five. This distinguishes optimizing normalized margin from computing the correct signs.
+*Abstract.* How much signed margin can a single-layer attention classifier obtain per head on parity? We give a sharp bound for scalar values of magnitude at most one and a fixed ratio between the largest and smallest denominator of each head. A Laplace integral reduces the single-head extremum to equalizing positive increments. For heads reading values from just one position each, we characterize optimality by regular edge covers of the cube. Allowing all values changes the minimum head count from four to three on three bits at contrast five. A construction based on three group parities saves a quarter of the heads for every dimension of at least three at denominator contrast seventeen. This distinguishes optimizing normalized margin from computing the correct signs.
 ]
 = 1. Model and main result
 Write $X={0,1}^n$, $n>=2$, and $chi(x)=(-1)^(sum_i x_i)$. In the joint-embedding setting of Rajaraman, Sundaram and Tesfaye [1], a fixed query and a scalar readout give each head the form
@@ -127,8 +127,49 @@ The signed sum is therefore constant. Its average per head is $P$ by the correla
 
 For $n>=6$, $c>1$ for every finite contrast. This rules out the displayed replication scheme alone. The exact checks in `lift.py` cover 176 scores. `Lift676.lean` verifies the balancing identity given the ratios, and the six-bit obstruction.
 #pagebreak()
-= 6. Exact checks and scope
-The three-head construction can be checked without an optimizer. Table 3 gives the signed outputs of the limiting heads in Table 1. In particular, even the two vertices missed by the three edges receive the same total as the six endpoints.
+= 6. A uniform construction in all dimensions
+Instead of appending bits independently as in Section 5, we use their group parities to choose centers. This changes which mismatch values can correct each local score.
+
+*Theorem 5.* For every $n>=3$ and $R>=17$, the unrestricted value positions permit $Gamma_k=P(n,R)$ at $k=3 dot 2^(n-3)$. This is an upper bound on the least sufficient count. The contrast threshold is sufficient as well.
+
+*Construction.* Let $b=floor(n/3)$. Take three disjoint groups of $b$ coordinates each, with one distinguished coordinate in each group. Leave the at most two remaining bits outside the groups. Write $pi(x)$ for the three group parities and $K$ for its kernel. Each coset has $2^(n-3)$ members.
+#align(center)[
+#grid(columns:3,gutter:7pt,
+..(1,2,3).map(i=>block(width:42mm,stroke:0.6pt+blue,inset:7pt,radius:3pt)[
+#text(fill:blue,weight:"bold")[Group #i] \
+#text(fill:teal)[●] #i #h(4pt) ○ #(i+3) #h(4pt) ○ #(i+6) \
+#text(size:9pt)[Parity bit #i]]))
+#v(3pt)
+#text(9.5pt)[Figure 2. Nine-bit example. Filled positions are the three possible free coordinates. Every position in a group contributes to its parity.]
+]
+Head family $i$ uses free position $i$ among the three distinguished positions. Select a vector $y_i$ supported on those positions, with the following group parities. The last column gives the mismatch signs in the three groups.
+#align(center)[
+#table(columns:3,align:center,inset:(x:14pt,y:3pt),stroke:none,
+table.hline(),[Family],[Group parities],[Mismatch signs],table.hline(stroke:0.45pt),
+[1],[000],[$(0,-1,+1)$],[2],[001],[$(-1,0,+1)$],[3],[110],[$(-1,+1,0)$],table.hline())
+#text(9.5pt)[Table 3. Group order is left to right. Ungrouped bits have zero mismatch value.]
+]
+Use every $z in y_i + K$ as a center, with addition modulo two. Put $u=x+z$, let $f$ be the free coordinate and let $d$ count ones in $u$ outside $f$. In the closure take the output
+$ chi(z) ((-1)^(u_f) + delta c sum_(j!=f) s_j u_j)/(1+delta d), $
+where $s_j$ is the group sign in Table 3, or zero for an ungrouped bit. Here $delta=1/a$ as before. Use the free mass and mismatch increments of Section 5. The same perturbation scales the numerator by $1-epsilon$ without changing the denominator, provided $0<c<=1$. Each limiting head has correlation $P$ because the correction is independent of the free input bit.
+#pagebreak()
+= 7. Balancing the group parities
+*Proof of Theorem 5.* For a center $z$ the signed output equals the translate by $z$ of the signed output at center zero. Summing over $K$ kills every Walsh character except those indexed by unions of whole groups: a character outside this class changes sign on flipping two bits in one group or a single ungrouped bit. The surviving coefficients acquire a common factor $abs(K)$ and a phase $chi_S(y_i)$ in family $i$.
+
+Let $l=n-2b$ and use the positive measure $dif mu=t^(a-1)(1-t)^(l-1) dif t$ on $(0,1)$. Define
+$ B=integral_0^1 (1+t)^(2b) dif mu, quad J=integral_0^1 t(1+t)^(2b-2) dif mu, quad c=(a B)/(4b J). $
+Use the unnormalized Walsh sum and $1/(1+delta d)=a integral_0^1 t^(a-1+d) dif t$. When the free bit lies outside $S$, summation over it kills the mismatch correction and doubles the free contribution. When it lies inside, the reverse holds. For one selected group, the two free contributions have opposite phases; the remaining correction cancels between its two opposite-sign groups. For all three groups, every correction cancels by the same symmetry.
+
+For two selected groups, divide out $2a abs(K)$. The family with free bit outside contributes $B$ times its phase. In each other family one signed group lies inside and one outside. A mismatch inserts $t/(1+t)$ on a selected bit and $-t/(1-t)$ on an unselected bit, relative to the product for the nonfree bits. Their signs are opposite, yielding magnitude $2b delta c J$ per family. For pairs 12, 13 and 23 the signs of the free contributions are respectively $+,-,+$, and both corrections have the opposite sign in each case. Thus the residual is, up to sign, $B-4b delta c J=0$. The signed sum is constant.
+
+*Admissibility.* Write $I_j=integral_0^1 t^j dif mu$. Integration by parts gives $(a+j+l) I_(j+1)=(a+j) I_j$. Monotonicity of the moments implies
+$ a(I_j+2I_(j+1)+I_(j+2)) <= (4a+l) I_(j+1). $
+Multiply by $binom(2b-2,j)$ and sum from zero through $2b-2$. This gives $a B<=(4a+l)J$. Since $16a<=n-1$ and $5n<=24b+1$ for $n>=3$, we obtain $0<c<=1$. The constant signed average equals $P$ in the closure and $(1-epsilon)P$ after perturbation. This proves Theorem 5.
+
+The script `grouped.py` checks group sums for dimensions 3 through 13 at $R=17$, and directly evaluates all heads through dimension 7. `Group677.lean` checks the moment inequality, summation bound, dimension arithmetic and final cancellation identity. The character calculation above is a paper proof.
+#pagebreak()
+= 8. Exact checks and scope
+The three-head construction can be checked without an optimizer. Table 4 gives the signed outputs of the limiting heads in Table 1. In particular, even the two vertices missed by the three edges receive the same total as the six endpoints.
 #align(center)[
 #table(columns:5,align:center,inset:(x:11pt,y:3pt),stroke:none,
 table.hline(),[Input],[Head 1],[Head 2],[Head 3],[Sum],table.hline(stroke:0.45pt),
@@ -140,9 +181,9 @@ table.hline(),[Input],[Head 1],[Head 2],[Head 3],[Sum],table.hline(stroke:0.45pt
 [101],[2/15],[2/15],[2/15],[2/5],
 [110],[−4/5],[1/5],[1],[2/5],
 [111],[1/5],[−4/5],[1],[2/5],table.hline())
-#text(9.5pt)[Table 3. Exact signed contributions in the limit. The leftmost bit is coordinate one.]
+#text(9.5pt)[Table 4. Exact signed contributions in the limit. The leftmost bit is coordinate one.]
 ]
-*Reproduction.* The #link(repo)[public repository] includes four standalone Python scripts using rational arithmetic. Run each with Python 3. The script `three.py` checks the eight sums and ten positive perturbations per input. The script `peak.py` checks 756 inputs across dimensions two through seven and 119 additional mass tables, optimizing over scalar values by coefficient signs. The script `edges.py` checks 2, 9 and 272 perfect matchings in dimensions two, three and four. It also checks every multiset of one through five edges in dimension three.
+*Reproduction.* The #link(repo)[public repository] includes five standalone Python scripts using rational arithmetic. Run each with Python 3. The script `three.py` checks the eight sums and ten positive perturbations per input. The script `peak.py` checks 756 inputs across dimensions two through seven and 119 additional mass tables, optimizing over scalar values by coefficient signs. The script `edges.py` checks 2, 9 and 272 perfect matchings in dimensions two, three and four. It also checks every multiset of one through five edges in dimension three.
 
 *Formal verification.* In Lean 4.36, `Peak672.lean` verifies the algebraic envelope, aggregation and orbit identities. `Edge673.lean` verifies regularity given the character identities and nonzero transfer coefficients, and the resulting divisibility. The analytic bound, compactness argument, transfer calculation and attention realizations are mathematical proofs in this paper.
 

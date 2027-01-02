@@ -2,6 +2,8 @@
 
 [Sharp Parity Margins and Head Counts in Single-Layer Attention](Parity.pdf) · [Typst source](Parity.typ) · Bin Huang · [ORCID](https://orcid.org/0009-0003-6759-8393)
 
+Sections 6–7 prove a 3·2^(n−3) head construction approaching the optimal parity margin per head for every n≥3 and contrast cap R≥17. Run `python3 grouped.py` for exact checks. Group677.lean covers the moment and coefficient bounds and the cancellation identity. The Walsh argument is on paper.
+
 The preprint studies the bounded-value parity margin. The head-count divisibility result applies to one value-bearing position per head. Table 1 gives a three-head counterexample to that restriction in the full value model. Run `python3 three.py`, `python3 edges.py` and `python3 peak.py` for exact checks. Compile with `typst compile Parity.typ`. This supplement does not settle unrestricted universal head complexity.
 
 Bin Huang (@benny108), ORCID 0009-0003-6759-8393. OpenAI Codex assisted with the construction, formalization and checks.
