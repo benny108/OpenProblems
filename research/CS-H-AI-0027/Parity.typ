@@ -17,7 +17,7 @@
 ]
 #v(4pt)
 #block(inset:(x:10pt,y:4pt))[
-*Abstract.* How much signed margin can a single-layer attention classifier obtain per head on parity? We give a sharp bound for scalar values of magnitude at most one and a fixed ratio between the largest and smallest denominator of each head. A Laplace integral reduces the single-head extremum to equalizing positive increments. For heads reading values from just one position each, we characterize optimality by regular edge covers of the cube. Allowing all values changes the minimum head count from four to three on three bits at contrast five. This distinguishes optimizing normalized margin from computing the correct signs.
+*Abstract.* How much signed margin can a single-layer attention classifier obtain per head on parity? We give a sharp bound for scalar values of magnitude at most one and a fixed ratio between the largest and smallest denominator of each head. A Laplace integral reduces the single-head extremum to equalizing positive increments. For heads reading values from just one position each, we characterize optimality by regular edge covers of the cube. Allowing all values changes the minimum head count from four to three on three bits at contrast five. Related constructions save a quarter of the heads in dimensions four and five. This distinguishes optimizing normalized margin from computing the correct signs.
 ]
 = 1. Model and main result
 Write $X={0,1}^n$, $n>=2$, and $chi(x)=(-1)^(sum_i x_i)$. In the joint-embedding setting of Rajaraman, Sundaram and Tesfaye [1], a fixed query and a scalar readout give each head the form
@@ -102,8 +102,33 @@ Substitution gives the same signed sum $2/5$ at all eight vertices. To enter the
 
 Two heads cannot produce strictly positive parity margin. Multiplying the sum by both positive denominators gives a polynomial of degree at most two, whose parity correlation vanishes on three bits [1]. Thus three is minimal, whereas the restricted model needs four.
 #pagebreak()
-= 5. Exact checks and scope
-The three-head construction can be checked without an optimizer. Table 2 gives the signed outputs of the limiting heads in Table 1. In particular, even the two vertices missed by the three edges receive the same total as the six endpoints.
+= 5. Extending the separation beyond three bits
+The example in Table 1 can be replicated across the remaining bits if the mismatch values are adjusted. Let $n>=3$, $l=n-3$, $delta=1/a$ and define
+$ c=1/4 (3a+n-2+(a(a+1))/(a+n-1)). $
+*Proposition 4.* Whenever $c<=1$, the full value model has $Gamma_k=P(n,R)$ for $k=3 dot 2^l$. In particular, this uses three quarters of the least count under the one-position restriction. Table 2 gives explicit choices.
+
+#align(center)[
+#table(columns:5,align:center,inset:(x:10pt,y:4pt),stroke:none,
+table.hline(),[Bits],[Contrast],[Coefficient],[Heads used],[Restricted minimum],table.hline(stroke:0.45pt),
+[3],[5],[7/10],[3],[4],
+[4],[7],[13/14],[6],[8],
+[5],[17],[65/68],[12],[16],table.hline())
+#text(9.5pt)[Table 2. Sufficient counts for the full model. Minimality is proved here only for three bits.]
+]
+
+*Proof.* For each of the three rows of Table 1 and each center on the last $l$ bits, append that center to the two fixed bits of the row. Use baseline mass one at the free coordinate and zero elsewhere in the closure. Every mismatch adds $delta$ to its mass. Replace $7/10$ by $c$ with the same signs, set the appended values to zero, and multiply all values by the parity of the appended center.
+
+After signing by input parity, summing over appended centers replaces the reciprocal denominator at local distance $j$ by
+$ H_j = sum_(t=0)^l binom(l,t) (-1)^t / (1+delta(j+t))
+= a integral_0^1 u^(a+j-1) (1-u)^l dif u. $
+The integral follows by expanding the last factor. Integration by parts gives $H_0/H_1=(a+n-2)/a$ and $H_2/H_1=(a+1)/(a+n-1)$. On the six local edge endpoints, the three rows together give $H_0-(1+delta c)H_1+H_2$. On the two missed vertices they give $3(delta c - 1) H_1$. Equating these expressions yields the displayed choice of $c$.
+
+The signed sum is therefore constant. Its average per head is $P$ by the correlation calculation in Section 2, since mismatch values have zero correlation coefficient. For positive masses use the perturbation of Section 3 and multiply mismatch values by $(1-epsilon)delta/(delta+epsilon/n)$. Every numerator then scales by $1-epsilon$ while denominators stay fixed. This proves the claim.
+
+For $n>=6$, $c>1$ for every finite contrast. This rules out the displayed replication scheme alone. The exact checks in `lift.py` cover 176 scores. `Lift676.lean` verifies the balancing identity given the ratios, and the six-bit obstruction.
+#pagebreak()
+= 6. Exact checks and scope
+The three-head construction can be checked without an optimizer. Table 3 gives the signed outputs of the limiting heads in Table 1. In particular, even the two vertices missed by the three edges receive the same total as the six endpoints.
 #align(center)[
 #table(columns:5,align:center,inset:(x:11pt,y:3pt),stroke:none,
 table.hline(),[Input],[Head 1],[Head 2],[Head 3],[Sum],table.hline(stroke:0.45pt),
@@ -115,9 +140,9 @@ table.hline(),[Input],[Head 1],[Head 2],[Head 3],[Sum],table.hline(stroke:0.45pt
 [101],[2/15],[2/15],[2/15],[2/5],
 [110],[−4/5],[1/5],[1],[2/5],
 [111],[1/5],[−4/5],[1],[2/5],table.hline())
-#text(9.5pt)[Table 2. Exact signed contributions in the limit. The leftmost bit is coordinate one.]
+#text(9.5pt)[Table 3. Exact signed contributions in the limit. The leftmost bit is coordinate one.]
 ]
-*Reproduction.* The #link(repo)[public repository] includes three standalone Python scripts using rational arithmetic. Run each with Python 3. The script `three.py` checks the eight sums and ten positive perturbations per input. The script `peak.py` checks 756 inputs across dimensions two through seven and 119 additional mass tables, optimizing over scalar values by coefficient signs. The script `edges.py` checks 2, 9 and 272 perfect matchings in dimensions two, three and four. It also checks every multiset of one through five edges in dimension three.
+*Reproduction.* The #link(repo)[public repository] includes four standalone Python scripts using rational arithmetic. Run each with Python 3. The script `three.py` checks the eight sums and ten positive perturbations per input. The script `peak.py` checks 756 inputs across dimensions two through seven and 119 additional mass tables, optimizing over scalar values by coefficient signs. The script `edges.py` checks 2, 9 and 272 perfect matchings in dimensions two, three and four. It also checks every multiset of one through five edges in dimension three.
 
 *Formal verification.* In Lean 4.36, `Peak672.lean` verifies the algebraic envelope, aggregation and orbit identities. `Edge673.lean` verifies regularity given the character identities and nonzero transfer coefficients, and the resulting divisibility. The analytic bound, compactness argument, transfer calculation and attention realizations are mathematical proofs in this paper.
 
