@@ -8,6 +8,40 @@ we obtain a computer-assisted result for every real budget and every
 1 ≤ r ≤ n ≤ 14. The unrestricted conjecture remains open here.
 The Lean lemmas and the standalone certificate checker have distinct roles below.
 
+## A sharper whole-copy criterion
+
+Let k ≥ 1, r ≥ 2, k ≤ T, and choose an integer k ≤ L ≤ n with
+rT < L+1 ≤ (k+1)r. The construction in Storage.exactSparse stores
+one unit at each of the k largest nodes of a competitor and zero elsewhere.
+It dominates the competitor whenever
+
+    C(n-k,r) ≤ C(n-L,r) + (L-k+1) C(n-L,r-1).
+
+All k-copy placements have the same recovery probability by permutation
+symmetry. For k=2, r=3 and 2 ≤ T < 7/3 choose L=6. With m=n−6 the
+test reduces to C(m,2) ≥ 6m+4, true for m≥14. Storage.triplesTwenty
+proves the resulting symmetric domination for every n≥20. At n=20
+the test reads 816 ≤ 819. The sufficient test fails at n=19, which
+does not imply that two copies are suboptimal there.
+
+**Why the sharper count works.** Let H and A be nested top k and top L
+sets, and let a be a lightest node of H. If every successful r-set meets
+H the claim follows immediately. Otherwise fix a successful S avoiding H.
+For any j outside A, the set (A union {j}) minus (H union S) contains
+at least L+1−k−r nodes, each of weight at least x[j]. This extra node
+can be counted even if j belongs to S. Hence
+
+    1 + k x[a] + (L+1−k−r) x[j] ≤ T.
+
+Set d=L+1−r. Multiplying the two storage terms by r gives at least
+d times (x[a]+(r−1)x[j]), since the difference equals
+(kr−d)(x[a]−x[j]) ≥ 0. The slope condition gives r(T−1)<d.
+Consequently x[a]+(r−1)x[j]<1. Every r-set entirely outside A fails,
+as does every r-set comprising one node from (A minus H) union {a}
+and r−1 outside A. These disjoint families give the right hand side
+of the test. The left hand side counts failures for the copy placement.
+This comparison avoids overcounting sets with multiple heavy pairs.
+
 ## Whole copies for sparse reads
 
 `Storage.sparseCopies` gives a sufficient test for the following rule.

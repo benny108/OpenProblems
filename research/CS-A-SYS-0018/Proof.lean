@@ -929,3 +929,165 @@ theorem sparseCopies (hx : Feasible T x) {k : ℕ} (hk : 1 ≤ k) (hr : 2 ≤ r)
   rw [inter_comm] at q
   omega
 end Storage
+-- Bin Huang (@benny108), ORCID 0009-0003-6759-8393. OpenAI Codex assisted.
+namespace Storage
+open Finset Boundless.Problems.Curated.SymmetricStorageAllocation
+variable {n r : ℕ} {T : ℝ} {x : Fin n → ℝ}
+
+theorem gapAt {k L : ℕ} (hx : Feasible T x) (hr : 2 ≤ r)
+    (slope : (r:ℝ)*T < L+1) (cap : L+1 ≤ (k+1)*r)
+    {H A s : Finset (Fin n)} (ch : H.card = k) (ca : A.card = L)
+    (ord : ∀ i ∈ A, ∀ j ∉ A, x j ≤ x i)
+    (cs : s.card = r) (win : 1 ≤ ∑ i ∈ s,x i) (dis : Disjoint H s)
+    {a : Fin n} (ha : a ∈ A) (mn : ∀ i ∈ H, x a ≤ x i) (j) (hj : j ∉ A) :
+    x a + ((r:ℝ)-1)*x j < 1 := by
+  have cj : (insert j A).card = L+1 := by rw [card_insert_of_notMem hj,ca]
+  let D := insert j A \ (H ∪ s)
+  have size : L+1 ≤ D.card + (k+r) := by
+    have h := card_sdiff_add_card_inter (insert j A) (H ∪ s)
+    have b := card_le_card (inter_subset_right (s₁:=insert j A) (s₂:=H ∪ s))
+    rw [card_union_of_disjoint dis,ch,cs] at b
+    unfold D
+    omega
+  have b := sum_le_sum (s:=D) fun i hi => show x j ≤ x i from by
+    rcases mem_insert.mp (mem_sdiff.mp hi).1 with e|g
+    · rw [e]
+    exact ord i g j hj
+  rw [sum_const,nsmul_eq_mul] at b
+  have base := sum_le_sum (s:=H) mn
+  rw [sum_const,ch,nsmul_eq_mul] at base
+  have u := sum_le_sum_of_subset_of_nonneg (subset_univ (D ∪ (H ∪ s))) (fun i _ _ => hx.1 i)
+  rw [sum_union (show Disjoint D (H ∪ s) from sdiff_disjoint),sum_union dis] at u
+  have sz : ((L:ℝ)+1) ≤ D.card + ((k:ℝ)+r) := by exact_mod_cast size
+  have cmp : ((L:ℝ)+1) ≤ ((k:ℝ)+1)*r := by exact_mod_cast cap
+  have low : ((L:ℝ)+1)-r ≤ (k:ℝ)*r := by linarith
+  have bound : (((L:ℝ)+1)-k-r)*x j + k*x a + 1 ≤ T := by
+    linarith [mul_le_mul_of_nonneg_right sz (hx.1 j),hx.2]
+  have rp : (0:ℝ) < r := by exact_mod_cast (show 0 < r by omega)
+  have unit : 1 ≤ T := win.trans ((sum_le_sum_of_subset_of_nonneg (subset_univ s)
+    (fun i _ _ => hx.1 i)).trans hx.2)
+  have diff : 0 ≤ ((L:ℝ)+1)-r := by nlinarith
+  by_contra! fail
+  linarith [mul_le_mul_of_nonneg_left bound rp.le,
+    mul_le_mul_of_nonneg_left fail diff,
+    mul_nonneg (sub_nonneg.mpr low) (sub_nonneg.mpr (ord a ha j hj))]
+
+theorem exactSparse (hx : Feasible T x) {k L : ℕ} (hk : 1 ≤ k) (hr : 2 ≤ r)
+    (lo : (k:ℝ) ≤ T) (slope : (r:ℝ)*T < L+1)
+    (kl : k ≤ L) (cap : L+1 ≤ (k+1)*r) (size : L ≤ n)
+    (room : (n-k).choose r ≤ (n-L).choose r + (L-k+1)*(n-L).choose (r-1)) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  classical
+  obtain ⟨H,A,ch,ca,sub,oh,oa⟩ := topSets x kl size
+  let y := fun i => if i ∈ H then (1:ℝ) else 0
+  refine ⟨y,⟨fun i => by unfold y;split <;> norm_num,by simpa [y,ch] using lo⟩,
+    ⟨1,fun i => by unfold y;split <;> simp⟩,div_le_div_of_nonneg_right (Nat.cast_le.mpr ?_) (Nat.cast_nonneg _)⟩
+  let U (z : Fin n → ℝ) := univ.filter fun s : Finset (Fin n) => s.card = r ∧ 1 ≤ ∑ j ∈ s,z j
+  change (U x).card ≤ (U y).card
+  have copy (s : Finset (Fin n)) (cs : s.card = r) (i) (hi : i ∈ H) (h : i ∈ s) :
+      s ∈ U y := by
+    refine mem_filter.mpr ⟨mem_univ _,cs,?_⟩
+    have b := sum_le_sum_of_subset_of_nonneg (singleton_subset_iff.mpr h)
+      (f:=y) (fun j _ _ => by unfold y;split <;> norm_num)
+    simpa [y,hi] using b
+  have avoid (s) (hs : s ∈ U x \ U y) : Disjoint H s := by
+    obtain ⟨h,g⟩ := mem_sdiff.mp hs
+    exact disjoint_left.mpr fun i hi h' => g (copy s (mem_filter.mp h).2.1 i hi h')
+  by_cases nil : U x ⊆ U y
+  · exact card_le_card nil
+  obtain ⟨s,hs,no⟩ := not_subset.mp nil
+  obtain ⟨a,ha,mn⟩ := exists_min_image H x (card_pos.mp (by omega))
+  obtain ⟨cs,win⟩ := (mem_filter.mp hs).2
+  have gap := gapAt hx hr slope cap ch ca oa cs win (avoid s (mem_sdiff.mpr ⟨hs,no⟩)) (sub ha) mn
+  let V := powersetCard r (univ : Finset (Fin n))
+  have inV (z) : U z ⊆ V := fun t ht =>
+    mem_powersetCard.mpr ⟨subset_univ _,(mem_filter.mp ht).2.1⟩
+  have emptyH : V \ U y ⊆ powersetCard r Hᶜ := by
+    intro t ht
+    obtain ⟨p,q⟩ := mem_sdiff.mp ht
+    have c := (mem_powersetCard.mp p).2
+    exact mem_powersetCard.mpr ⟨fun i hi => mem_compl.mpr fun g => q (copy _ c i g hi),c⟩
+  have ub := card_le_card emptyH
+  rw [card_powersetCard,card_compl,Fintype.card_fin,ch] at ub
+  let M := insert a (A \ H)
+  have cm : M.card = L-k+1 := by
+    unfold M
+    rw [card_insert_of_notMem (by simp [ha]),card_sdiff_of_subset sub,ca,ch]
+  have ma : M ⊆ A := insert_subset (sub ha) sdiff_subset
+  have light (i) (hi : i ∈ M) : x i ≤ x a := by
+    rcases mem_insert.mp hi with e|h
+    · exact le_of_eq (congrArg x e)
+    exact oh a ha i (mem_sdiff.mp h).2
+  let Z := powersetCard r Aᶜ
+  let P := M ×ˢ powersetCard (r-1) Aᶜ
+  let f := fun p : Fin n × Finset (Fin n) => insert p.1 p.2
+  have shape (p) (hp : p ∈ P) : f p ∩ A = {p.1} ∧ (f p).erase p.1 = p.2 := by
+    obtain ⟨hi,ht⟩ := mem_product.mp hp
+    have out := (mem_powersetCard.mp ht).1
+    have noA : p.1 ∉ p.2 := fun h => mem_compl.mp (out h) (ma hi)
+    refine ⟨?_,by simp [f,noA]⟩
+    ext j
+    simp only [f,mem_inter,mem_insert,mem_singleton]
+    exact ⟨fun h => h.1.resolve_right fun z => mem_compl.mp (out z) h.2,
+      fun e => ⟨Or.inl e,e.symm ▸ ma hi⟩⟩
+  have inj : Set.InjOn f P := by
+    intro p hp q hq e
+    have g := (shape p hp).1
+    rw [e,(shape q hq).1] at g
+    have z := singleton_inj.mp g
+    exact Prod.ext z.symm (by rw [← (shape p hp).2,← (shape q hq).2,e,z])
+  have zero (t) (ht : t ∈ Z) : t ∩ A = ∅ := by
+    exact disjoint_iff_inter_eq_empty.mp (disjoint_left.mpr fun _ h g =>
+      mem_compl.mp ((mem_powersetCard.mp ht).1 h) g)
+  have dis : Disjoint Z (P.image f) := by
+    apply disjoint_left.mpr
+    intro t ht h
+    obtain ⟨p,hp,rfl⟩ := mem_image.mp h
+    have g := zero _ ht
+    rw [(shape p hp).1] at g
+    simp at g
+  have bad : Z ∪ P.image f ⊆ V \ U x := by
+    intro t ht
+    have prop : t.card = r ∧ (t ∩ A).card ≤ 1 ∧ ∀ j ∈ t, x j ≤ x a := by
+      rcases mem_union.mp ht with h|h
+      · exact ⟨(mem_powersetCard.mp h).2,by simp [zero _ h],fun j hj =>
+          oh a ha j fun g => mem_compl.mp ((mem_powersetCard.mp h).1 hj) (sub g)⟩
+      obtain ⟨p,hp,rfl⟩ := mem_image.mp h
+      obtain ⟨hi,ht'⟩ := mem_product.mp hp
+      obtain ⟨out,ct⟩ := mem_powersetCard.mp ht'
+      refine ⟨?_,by simp [(shape p hp).1],?_⟩
+      · unfold f
+        rw [card_insert_of_notMem (show p.1 ∉ p.2 from fun h => mem_compl.mp (out h) (ma hi)),ct]
+        omega
+      intro j hj
+      rcases mem_insert.mp hj with e|g
+      · rw [e];exact light _ hi
+      exact oh a ha j fun u => mem_compl.mp (out g) (sub u)
+    exact mem_sdiff.mpr ⟨mem_powersetCard.mpr ⟨subset_univ _,prop.1⟩,
+      fun h => (mem_filter.mp h).2.2.not_gt (rareTail hr prop.1 gap prop.2.1 prop.2.2)⟩
+  have lb := card_le_card bad
+  rw [card_union_of_disjoint dis,card_image_of_injOn inj] at lb
+  unfold Z P at lb
+  rw [card_product,cm,card_powersetCard,card_powersetCard,card_compl,Fintype.card_fin,ca] at lb
+  have a1 := card_sdiff_add_card_eq_card (inV x)
+  have a2 := card_sdiff_add_card_eq_card (inV y)
+  omega
+
+theorem triplesTwenty (hx : Feasible T x) (hn : 20 ≤ n)
+    (lo : 2 ≤ T) (hi : T < 7/3) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery 3 x ≤ recovery 3 y := by
+  apply exactSparse (k:=2) (L:=6) hx (by decide) (by decide) (by simpa)
+    (by norm_num; linarith) (by decide) (by decide) (by omega)
+  let m := n-6
+  have hm : 14 ≤ m := by unfold m; omega
+  rw [show n-2 = m+4 by unfold m; omega]
+  change (m+4).choose 3 ≤ m.choose 3 + 5 * m.choose 2
+  have d : 6*m+4 ≤ m.choose 2 := by
+    nlinarith [twiceChoose m, Nat.mul_le_mul_right m hm]
+  have rec3 (a : ℕ) : (a+1).choose 3 = a.choose 2 + a.choose 3 :=
+    Nat.choose_succ_succ _ _
+  have rec2 (a : ℕ) : (a+1).choose 2 = a + a.choose 2 := by
+    simpa using Nat.choose_succ_succ a 1
+  rw [rec3 (m+3),rec3 (m+2),rec3 (m+1),rec3 m,rec2 (m+2),rec2 (m+1),rec2 m]
+  omega
+end Storage
