@@ -69,3 +69,33 @@ panels if bridge rates lack a positive lower bound.
 Cut.lean checks the aggregate cut inequalities and the striped rate
 criterion. Run python3 mesh.py to check the actual 65,280 ordered routes,
 16 spanning trees and 425 pairs of thermal caps and bridge capacities.
+
+## Fixed-demand remapping under dedicated virtual channels
+
+For n candidate sites, enumerate injective placements of 256 actors,
+discarding defective sites and thermally infeasible mappings. Assume a
+polynomial placement test, explicit directed capacities and unit demands.
+For each ordered demand find a widest path under its length and bridge
+budgets. Dynamic programming stores the best bottleneck by endpoint,
+length and bridge count. Cycles can be removed, so both bounds can be
+capped at n−1. The length can encode stretch by multiplying the surviving
+shortest distance by the stretch bound and rounding down. Reserve one
+compatible VC per demand on every used edge. Since every route is simple,
+the resulting dependencies are disjoint chains. Select the placement
+minimizing the largest individual normalized load, breaking ties by total
+congestion (the maximum summed load on any link).
+
+For D positive demands the largest individual load at this choice is
+at most the optimum congestion by comparison to the optimal paths at
+their own placement. Summing over at most D contributions gives factor D.
+Remap.select proves the finite optimization bound for nonnegative loads.
+The Python path DP and complexity argument are external. Enumeration
+takes at most n^256 placements times polynomial routing work. For directed
+all-to-all D=65,280 is constant but very large. Neither runtime nor the
+factor is a practical scalability claim. This does not settle the case
+with a smaller fixed VC budget or a growing number of logical actors.
+
+Run python3 remap.py for 72 small directed grid cases compared against
+all admissible simple paths and placements. A separate two-demand example
+has congestion ratio 99/50. Replacing 100 and 99 by m and m−1 makes
+the ratio approach two. Thus the guarantee for two demands is sharp.
