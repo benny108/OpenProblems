@@ -132,3 +132,38 @@ Run python3 check_drift.py to propagate exact probabilities without a
 workload cap for 41 epochs from each tested initial mode, including a
 burst mode with strictly positive one-step input. The checks cover 410
 distributions and eight independent birth-death stationary tail values.
+
+## Direct tail propagation without strict contraction
+
+For the same reflected workload let T(t,j,k) be the probability of mode j
+and backlog at least integer k. Assume the transition and net input law
+depends on the current mode alone. When k>0, reflection does not affect
+the threshold event. An incoming edge from i with increment x and
+probability p contributes p T(t,i,k-x) to T(t+1,j,k).
+
+For r>1 put K[j,i] equal to the sum of p r^x over those edges. This is
+the transpose of the earlier moment matrix. Choose h≥b with K h≤h,
+where b bounds each mode probability at every time. Use all ones for
+arbitrary initial mode or the invariant law when initialized in that law.
+Starting empty, T(t,j,k)≤h[j] r^(-k) by induction. For k≤0 this is the
+boundary condition. For positive k the incoming recursion and K h≤h
+prove the next step. With integer slack s specific to each outgoing edge,
+the contribution to joint miss probability is at most
+p min(b[i],h[i] r^(-s-1)). Sum over all edges and cap at one.
+
+envelope.py minimizes sum h by exact vertex enumeration at fixed r.
+If feasible, a minimizing point exists because sublevel sets are bounded
+and closed. Componentwise minima of feasible points remain feasible,
+so any minimizer is coordinatewise least. This minimizes the bound for
+the specified boundary and base. Envelope.lean checks reflection, the
+inductive step and its iteration, closure under minima and weighted risk.
+The workload law and vertex enumeration are outside those Lean proofs.
+
+For one mode with increments +1 and -1 of probabilities 1/(m+1) and
+m/(m+1), m>1, take r=m. The multiplier equals one, so the strict drift
+test fails. Yet h=1 works and gives m^(-s-1), the exact stationary tail by
+adjacent-state balance. Run python3 check_envelope.py for seven such cases
+and 561 finite-time distribution checks in total. On the two-mode example
+of check_drift.py with r=2, slack 20 and arbitrary initial mode, the upper
+bound moves from 81/6029312 to 3/2097152. These are mathematical bounds
+on the same model. No hardware performance was measured.
