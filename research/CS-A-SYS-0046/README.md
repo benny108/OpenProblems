@@ -106,3 +106,26 @@ renting first violates the second trace's gap bound even with a later
 copy. The attainable optimum rises to 3/2. Run python3 check_dispatch.py
 for both values and 72 policy replays with offline makespan comparisons.
 The algorithm can take exponential time and assumes reserved local slots.
+
+## Crossover and finite frontier
+
+Run python3 lines.py for the layout witness. With four contiguous 32-byte
+records, two selected indices, 64-byte lines, one tenant, equal CXL and HBM
+rates of 32 bytes/tick, and RDMA at 64 bytes/tick plus one tick startup,
+indices 0 and 1 cost two ticks remotely while 0 and 2 cost four. A full copy
+costs three in either case. Thus even the direction of the comparison
+can reverse at fixed L, k, b, B and rho. Pool.crossover uses unrounded
+service times. For rounded scheduling, pass prices per tenant to batch.py.
+
+Pool.cohort compares always reading against copying at the first round.
+For a synchronous fixed cohort, use one observation per round for gaps
+(each tenant has the same gap), compute c, initial read x, subsequent
+reads xs and copy cost m. Given sparse feasibility, sparse wins exactly
+when x plus the sum of xs is below m or the initial copy misses the first
+deadline. For example c=1, x=2, xs=[6], m=4, first limit 3 and gap limit
+7 admit sparse even though copying would save four ticks in total.
+
+Full.lean contains the combined statement and proof. Pool.merge recursively
+combines alternative schedule frontiers, starting with singleton terminal
+triples. Pool.envelope shows that testing the resulting points suffices for
+every simultaneous upper bound on the three metrics.
