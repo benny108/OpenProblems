@@ -50,5 +50,18 @@ theorem sharp :
   have e2 := Build.add e1 (a:=high) (b:=tail) (by decide) (by decide) (fun a b => a || b)
   exact ⟨⟨⟨_,d3,by decide⟩,fun _ h => (show 3 ≤ (canonical \ raw).card by decide).trans (lower h)⟩,
     ⟨⟨_,e2,by decide⟩,fun _ h => (show 2 ≤ (raw \ canonical).card by decide).trans (lower h)⟩⟩
+-- Short prefix 1 has exponent 2. Prefixes 00,01 have exponents 0,1.
+def altLow := col fun a b => !a && b
+def altExtra := col fun a b => a && b
+def alt := insert x (insert altLow (insert altExtra base))
+theorem reordered :
+    (Cost raw alt 2 ∧ ∀ n, Cost raw alt n → 2 ≤ n) ∧
+    (Cost alt raw 1 ∧ ∀ n, Cost alt raw n → 1 ≤ n) := by
+  have d1 := Build.add (Build.start raw) (a:=x) (b:=y) (by decide) (by decide) (fun a b => !a && b)
+  have d2 := Build.add d1 (a:=x) (b:=y) (by decide) (by decide) (fun a b => a && b)
+  have e := Build.add (Build.start alt) (a:=altLow) (b:=altExtra) (by decide) (by decide) (fun a b => a || b)
+  exact ⟨⟨⟨_,d2,by decide⟩,fun _ h => (show 2 ≤ (alt \ raw).card by decide).trans (lower h)⟩,
+    ⟨⟨_,e,by decide⟩,fun _ h => (show 1 ≤ (raw \ alt).card by decide).trans (lower h)⟩⟩
 end Codec
 #print axioms Codec.sharp
+#print axioms Codec.reordered

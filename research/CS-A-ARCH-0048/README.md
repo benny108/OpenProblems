@@ -144,3 +144,27 @@ make that bit balanced, a contradiction. Thus both directions need
 positive area and depth, and static slicing strictly wins in this model.
 This concerns lossless conversion on valid representations, not rounding
 arbitrary real inputs or a claim about all named tapered formats.
+
+## A general obstruction and a second construction
+
+Balance.lean abstracts the complete valid code space into paired values
+A × Bool and remaining values B. For a variable-length complete prefix
+tree, take A to index maximum-precision values with the final fraction bit
+removed, and B to contain all shorter-precision values. Both groups are
+nonempty. Zero padding fixes that canonical bit at false on B. A raw wire
+can be flipped by a permutation of the payloads. No such permutation
+flips this canonical bit, because the true values cannot cover both the
+paired false values and B. Exact encoding must distinguish each pair.
+The proof excludes both directions of wire-only conversion for **any**
+bijection to the full raw bit cube. Reserved words or side metadata can
+invalidate this argument.
+
+Codec.reordered tests the alternative assignment 00→0, 01→1, 1→2.
+For leading raw bits x,y, canonical exponent high is x, low is (!x AND y),
+and the extra fraction bit is (x AND y). Inverting takes one OR. Exact
+costs are two decoder gates and one encoder gate at depth one each.
+Compared to the earlier three/two construction this moves the extra
+precision from exponent zero to exponent two. The represented set changes.
+Under a decreasing Pareto weight that move increases the mean error on
+the three binades under the shared-endpoint convention. The lossless
+codec itself does not reserve a fourth exponent's endpoint.
