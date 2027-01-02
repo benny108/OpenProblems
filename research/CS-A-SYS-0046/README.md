@@ -48,3 +48,16 @@ Induction on total emitted tokens gives the exact finite frontier under
 these conventions. Runtime may be exponential. A tail deadline on every
 token can be applied to the returned points. Lower quantiles require more
 state. Run python3 check.py for small comparisons against unpruned traversal.
+
+## Exact nearest-rank tails
+
+Pass q=Fraction(99,100) to pareto for empirical p99. For each metric with
+N observations and requested rank k=ceil(qN), only the largest N-k+1 samples
+need survive. A missing gap metric is zero. Zero padding is harmless for
+nonnegative delays. Tail.keep proves that retaining this suffix of the
+ascending order (stored largest first) preserves counts above every deadline
+capped at width. Tail.append and Tail.prune show why componentwise dominance
+remains valid under the same future delays. Tail.deadline converts the capped
+counts into rank feasibility. Sorted order, batch enumeration and Python
+implementation are outside these Lean lemmas. Run python3 check_tail.py for
+90 small comparisons including replay from complete timestamps.

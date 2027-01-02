@@ -3,8 +3,8 @@ from itertools import combinations, product
 from fractions import Fraction
 
 
-def pareto(arrivals, remote, buy, base, batch, prune=True):
-    """Worst TTFT, worst TBT, CXL duty fraction (all minimized) to a schedule.
+def pareto(arrivals, remote, buy, base, batch, prune=True, *, q=1):
+    """Nearest-rank TTFT and TBT at q, CXL duty fraction (all minimized) to a schedule.
     remote[i][t] is the serialized cost of a coalesced sparse line request.
     base[s-1] is the shared nontransfer time for s simultaneous decodes.
     """
@@ -17,8 +17,19 @@ def pareto(arrivals, remote, buy, base, batch, prune=True):
             type(x)!=int or x<=0 for x in (*buy,*base)):
         raise ValueError
     end = tuple(map(len, remote))
+    q = Fraction(str(q))
+    if not 0 < q <= 1:
+        raise ValueError("q must be in (0,1]")
+    # Retain exactly the largest N-ceil(q*N)+1 observations per metric.
+    def width(size):
+        return int((1-q)*size)+1
+    a, b = width(n), width(sum(end)-n)
+    def extend(label, ft, tb, read):
+        first = sorted((*label[:a], *ft), reverse=True)[:a]
+        gaps = sorted((*label[a:a+b], *tb), reverse=True)[:b]
+        return (*first, *gaps, label[-1]+read)
     states = [{} for _ in range(sum(end)+1)]
-    states[0][((0,)*n,0,min(arrivals),tuple(arrivals))] = {(0,0,0): ()}
+    states[0][((0,)*n,0,min(arrivals),tuple(arrivals))] = {(0,)*(a+b+1): ()}
 
     def insert(pool, key, trace):
         def dominates(a,b):
@@ -35,8 +46,8 @@ def pareto(arrivals, remote, buy, base, batch, prune=True):
     for level, layer in enumerate(states):
         for (pos,mask,now,last), labels in layer.items():
             if pos == end:
-                for (first,gap,busy), trace in labels.items():
-                    insert(result,(first,gap,Fraction(busy,now-min(arrivals))),trace)
+                for label, trace in labels.items():
+                    insert(result,(label[a-1],label[a+b-1],Fraction(label[-1],now-min(arrivals))),trace)
                 continue
             active = [i for i in range(n) if pos[i]<end[i]]
             now = max(now,min(arrivals[i] for i in active))
@@ -53,9 +64,9 @@ def pareto(arrivals, remote, buy, base, batch, prune=True):
                         times = tuple(0 if nxt[i]==end[i] else finish if i in team else last[i]
                                       for i in range(n))
                         pool = states[level+s].setdefault((nxt,bits,finish,times),{})
-                        ft = max((finish-last[i] for i in team if not pos[i]),default=0)
-                        tb = max((finish-last[i] for i in team if pos[i]),default=0)
-                        for (first,gap,busy),trace in labels.items():
-                            insert(pool,(max(first,ft),max(gap,tb),busy+read),
+                        ft = tuple(finish-last[i] for i in team if not pos[i])
+                        tb = tuple(finish-last[i] for i in team if pos[i])
+                        for label,trace in labels.items():
+                            insert(pool,extend(label,ft,tb,read),
                                    trace+((now,team,copy,finish),))
     return result
