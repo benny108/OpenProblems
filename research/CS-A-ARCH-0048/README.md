@@ -107,3 +107,40 @@ output covers exactly its required input prefix and measures its logic depth.
 It checked both constructions at all 1,021 widths from 4 to 1024. At N=16
 the (gate count, depth) pairs are (14,14) and (45,4). At N=1024 they are
 (1022,1022) and (9207,10).
+
+## Exact conversion of representable values
+
+A separate comparison uses a shared canonical interface, sign, two binary
+exponent bits and N−2 aligned fraction bits. Take normal magnitudes only,
+with exponents starting at zero. No NaNs, zero, rounding or exceptional
+values. Static payloads with one or two exponent bits convert by padding
+and projection. Both directions have zero Boolean cost with free wiring.
+For a tapered code use the prefix 0 for exponent zero with N−2 fraction
+bits and prefixes 10 and 11 for exponents one and two with N−3 bits.
+Put the common N−3 high fraction bits on fixed wires following the first
+two payload bits x,y. In the short-prefix case y is the least significant
+fraction bit. This bit order is part of the format.
+
+The three remaining canonical bits are x AND y, x AND NOT y, and
+NOT x AND y. Inverse conversion on valid inputs takes the OR of the
+first two for x and of the first and third for y. Fixing the other wires
+to zero gives four rows. Each distinct required truth column absent from
+the input costs at least one single-output gate, even with fanout and
+arbitrary two-input Boolean functions. Codec.lean proves matching lower
+and upper bounds on these four rows. The same gates work for every value
+of the forwarded bits, so the exact sizes are three and two respectively
+and each depth is one, for all N≥4. No assumption about a particular
+manufacturing process enters this comparison.
+
+More generally, consider a complete binary regime prefix tree with all
+payloads valid, distinct exponents per leaf and all leftover bits used
+for a normalized fraction. If leaf lengths vary, the last canonical
+fraction bit at maximum precision is one on strictly between zero and
+half the payloads. Indeed it is balanced only within the shortest leaves
+and zero elsewhere. It cannot be a wire or constant. Conversely a
+wire-only exact encoder must use that bit to distinguish two shortest-leaf
+values differing only there. A bijection onto all payloads would then
+make that bit balanced, a contradiction. Thus both directions need
+positive area and depth, and static slicing strictly wins in this model.
+This concerns lossless conversion on valid representations, not rounding
+arbitrary real inputs or a claim about all named tapered formats.
