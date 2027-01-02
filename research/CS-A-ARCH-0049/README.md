@@ -26,3 +26,33 @@ Run python3 cross.py to compare against direct lower envelopes at all
 breakpoints and between them for 6,561 pairs of two-plan menus with
 coefficients in {1,2,3}. Realizability by specific cache and pipeline
 schedules, power coupling and safe adaptive policies remain separate.
+
+## Three-mode overlap and tile enumeration
+
+Power.lean assumes exact normalized work m,v and positive time prices
+a,b,c for one unit of matrix-only, vector-only and paired work.
+These prices may be reciprocal frequency factors at the three active
+corners after enforcing a power limit. No arbitrary interior utilization
+is assumed. With free interleaving of independent panels and no startup,
+the paired volume z ranges from zero to min(m,v). The optimum is maximal
+overlap for c ≤ a+b and zero otherwise. Taking the max with a fixed
+memory floor preserves optimality. For any prices u ≤ a, w ≤ b, u+w ≤ c,
+the cost is at least m*u+v*w. The proof constructs attaining dual prices.
+Signed prices are allowed because the work constraints are equalities.
+
+tiles.py enumerates uniform divisor tiles with a two-level panel model.
+The L1 panel uses reduction width r, L2 uses k, and each has one INT32
+output tile. Separate reduction reserves a second staging tile and charges
+an extra INT32 write and read per reduction at both interfaces. The model
+streams each panel once per output block, processes moduli sequentially,
+and assumes reduced partials stay resident. Absolute carry plus r times
+the squared operand bound must fit positive INT32. This sufficient guard
+does not exploit cancellation. Prices are specified independently of x.
+The objective assumes complete overlap with both traffic streams.
+Different feasible k may tie. best selects the lexicographically first
+minimum. The model excludes packing, reconstruction, prologues and tails.
+It does not assert an optimum over arbitrary concave clock surfaces.
+
+Run python3 tiles.py for 11,664 exhaustive overlap checks including the
+dual bound, 60 comparisons with direct tile optimization, and 12 deliberately
+infeasible overflow cases. These are mathematical tests on synthetic inputs.
