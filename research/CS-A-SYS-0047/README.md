@@ -65,5 +65,4 @@ top-k leverage, not feature maps tailored to the response family.
 
 Exchange.lean proves the determinant exchange and two-response obstruction.
 Run python3 check_exchange.py to check all maximizers through k=m on
-four frontiers. The family embedding and compactness argument above are
-mathematical reductions outside these Lean files.
+four frontiers. Full.lean also proves compactness-based attainment, minimax selection and the least feasible query count. The family embedding and asymptotic comparison remain external.
