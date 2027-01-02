@@ -43,4 +43,58 @@ Churn.lean proves the score gap, path and loop thresholds and minimum
 over supplied candidates. Graph generation and reduction to simple
 connectors are external. Run python3 check_churn.py to compare with
 an independent reachability scan on 4,098 graphs, including marked
-self-loops and ties. The joint TTFT/TPOT throughput region remains open.
+self-loops and ties. The stationary service model is given below.
+
+## Stationary throughput with a joint miss constraint
+
+In a separate finite semi-Markov model specify the state at each decision
+epoch and all feasible combinations of node assignment and block placement.
+Include retention ages or sufficient hazard statistics, queue state and
+link occupancy. A discrete survival law S gives wake probability
+1-S(t+1)/S(t) conditional on surviving age t. If state truncation changes
+this law the resulting region applies only to the truncated model.
+
+Each action row supplies its next-state probabilities, strictly positive
+mean holding time including eviction cost, expected requests completed and
+expected number missing either deadline. Count a double miss once. Use
+finite rational data and stationary operation, allowing mixtures of closed
+classes. In particular, do not apply a disconnected optimum to a fixed
+unreachable initial state. For offered-load interpretations count drops
+as misses and require conservation of arrivals and departures. This is a
+stationary service-rate region, not a recurrence test for infinite queues.
+
+region.vertices enumerates basic feasible occupations per unit time. Set
+incoming equal to outgoing at every state, normalize mean time to one,
+and bound joint miss intensity by epsilon times request intensity. Their
+projection on request intensity is the attainable interval. Compactness
+follows from positive durations and finiteness. Extremes occur at vertices.
+Region.realize proves the two directions of stationary policy recovery,
+including a legal fallback at zero-mass states. Run python3 check_region.py
+for 176 alternating-state optima and boundary tests. Enumeration is exponential.
+
+## Shared link and a competitive obstruction
+
+Use a fluid unit-capacity link. Both transfers are available at time zero.
+Fetch work must finish by f, handoff by g≥f. Sending fetch first succeeds
+exactly when fetch≤f and fetch+handoff≤g. Independent additive upper
+errors d require headroom d and 2d respectively, assuming nonnegative
+realized service. The deadlines here are link budgets after fixed compute
+and eviction overhead. Map f to the first-token budget and g to the
+absolute deadline for a subsequent decode token in a fixed playback
+schedule with first token released at f. This makes the allowed gap g-f.
+
+For each round let one of m previously prepared prefixes return after
+a placement decision, with k hot slots, 1≤k≤m. No post-reveal migration
+can bypass the link. Set f=2, g=3, handoff=2, fetch=1 on a hit and 2 on
+a miss. Either request meets the first budget alone. Only a hit meets both.
+Preparation occurs before measurement with enough time for the same
+positive migration overhead for all policies. Clairvoyance gives success
+one. For any distribution over placement choices the hit probabilities
+sum to at most k, so some fixed next request has probability at most k/m.
+Choosing the start of a cyclic k-slot window uniformly attains k/m on
+each prefix. Thus no positive parameter-independent guaranteed fraction
+of offline joint successes exists. Repeated independent uniform returns
+also have expected success at most k/m. This comparison concerns joint
+goodput and excludes a uniform tail guarantee when 1-epsilon exceeds k/m.
+Prefix.worst and Prefix.uniform verify the counting arguments. Full.lean
+collects the results. Physical trace generation remains external.
